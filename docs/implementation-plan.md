@@ -50,7 +50,7 @@ These apply to every task:
 | 16 | `sprint/16-active-directory` | Active Directory and Samba: users, groups, AD DNS, self-service password change, project groups | v0.3.0 | done |
 | 17 | `sprint/17-config-directory` | Configuration directory with merged files; directories in the example configuration | v0.4.0 | done |
 | 18 | `sprint/18-page-layout` | Common page layout: filters and refresh in the top line, all servers on one page, closable messages, colored tables, navigation order | v0.5.0 | done |
-| 19 | `sprint/19-netbox-token` | Documentation: the NetBox token permissions | – | in progress |
+| 19 | `sprint/19-netbox-token` | NetBox token permissions; project tags without prefix; switch and firewall backups in git | – | in progress |
 
 ---
 
@@ -702,8 +702,25 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
 
 ---
 
-## Sprint 19 — NetBox Token
+## Sprint 19 — Backups
 
 - [x] **19.1** docs/netbox.md: list all object permissions the NetBox token needs, per object
   type and action, including the project tags (tags, prefixes, IP ranges, VLANs, interfaces)
   and the device comparison
+- [ ] **19.2** Project tags without prefix: the tag of project `webshop` is `webshop` in
+  Proxmox and NetBox (was `project-webshop`). Only tags that name a configured project are
+  project tags. Existing `project-<name>` tags are still recognized; NetBox tags are renamed,
+  guest tags are replaced at the next change of the guest's projects. A project must not be
+  named like `netbox.tag`
+- [ ] **19.3** Backup repositories: `backups.switches` and `backups.firewalls`, each a git
+  repository in `<data_dir>/backups/switches` and `<data_dir>/backups/firewalls` (go-git, no
+  `git` binary); one commit per backup; optional push to an upstream over SSH with a deploy
+  key and a pinned host key (`known_hosts`)
+- [ ] **19.4** Switch backups: the running configuration of an Aruba CX switch; a "Backup"
+  button on the details page creates, stores and downloads it; a central "Backup" button on
+  the Switches overview backs up all switches the user may back up. Permission
+  `switch:<name>:backup:write`, audit `switch.backup`
+- [ ] **19.5** Firewall backups: the OPNsense `config.xml`, buttons as for switches. Permission
+  `firewall:<name>:backup:write`, audit `firewall.backup`
+- [ ] **19.6** Scheduled backups: `backups.schedule` (daily time, for example `"02:00"`) backs
+  up all switches and firewalls; audited with the user `system`

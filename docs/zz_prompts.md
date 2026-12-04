@@ -634,11 +634,24 @@ Is the linux binary available somewhere? I'd like to run a few tests before fina
 
 tests passed, merge sprint 18 and tag v0.5.0
 
-## 2026-11-26 — Sprint 19 (NetBox token)
+## 2026-11-26 — Sprint 19 (Backups)
 
 don't add error 52e troubleshooting to the next sprint.
 What permissions do I need to give the token?
 
-## 2026-11-27 — Sprint 19 (NetBox token)
+## 2026-11-27 — Sprint 19 (Backups)
 
 yes, add the docs fix to sprint 19
+
+## 2026-12-04 — Sprint 19 (Backups)
+
+Other tasks for sprint 19:
+- Remove the dcdash- Prefix limitation as people want tags without that prefix
+- Backup feature:
+  - Switches and Firewalls should hve a button to create and download a backup of their configuration
+ - A central "Backup" button on the overview pages triggers the creation of backups for all firewalls respective switches. These should be stored in a subfolder in /var/lib/dcdash. Those folders should be versioned with git and if configured, pushed to the upstream repository
+
+Answers to the questions on the tag prefix, the backup repositories, the git push and a schedule:
+"I don't want any prefixes. If a project is called "webshop", the tag in proxmox and netbox
+should be "netbox"" (taken as: the tag is the project name, `webshop`); "One repo per folder";
+"SSH deploy key"; "Also scheduled".
