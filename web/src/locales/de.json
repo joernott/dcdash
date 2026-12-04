@@ -707,6 +707,7 @@
     }
   },
   "firewalls": {
+    "backupAll": "Alle Firewalls sichern",
     "firewall": "Firewall",
     "all": "Alle Firewalls",
     "back": "Alle Firewalls",
@@ -851,6 +852,7 @@
     }
   },
   "switches": {
+    "backupAll": "Alle Switches sichern",
     "switch": "Switch",
     "all": "Alle Switches",
     "back": "Alle Switches",
@@ -963,7 +965,17 @@
       "switchFailed": "{switch} konnte nicht durchsucht werden: {error}"
     }
   },
+  "backup": {
+    "device": "{name} sichern und die Sicherung herunterladen",
+    "done": "Die Konfiguration von {name} wurde gesichert und heruntergeladen.",
+    "unchanged": "Die Konfiguration von {name} ist seit der letzten Sicherung unverändert. Die Sicherung wurde heruntergeladen.",
+    "allDone": "{ok} von {total} gesichert, {changed} geändert.",
+    "failed": "Die Sicherung von {name} ist fehlgeschlagen: {error}",
+    "notPushed": "Die Sicherung wurde gespeichert, aber nicht in das Upstream-Repository übertragen: {error}"
+  },
   "errors": {
+    "no_backup": "Es gibt noch keine Sicherung.",
+    "backup_failed": "Die Sicherung konnte nicht gespeichert werden: {message}",
     "unknown": "Etwas ist schiefgegangen: {message}",
     "network_error": "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "internal_error": "Ein interner Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.",
@@ -1272,7 +1284,6 @@
     "stateOk": "Alle Projektdateien sind gültig und ihre Tags sind in NetBox.",
     "invalidFile": "Ungültige Projektdatei: {error}",
     "tagError": "Die Tags konnten nicht mit NetBox abgeglichen werden: {error}",
-    "orphaned": "Zum NetBox-Tag {tag} gibt es keine Projektdatei.",
     "breadcrumb": "Pfad",
     "sourceError": "Konnte nicht gelesen werden: {error}",
     "empty": "Zu diesem Projekt gehört noch nichts.",

@@ -20,6 +20,7 @@ import (
 
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/backup"
 	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/firewalls/opnsense"
 	"github.com/joernott/dcdash/internal/httpx"
@@ -69,6 +70,7 @@ type Backend interface {
 	Path(ctx context.Context) (local, remote netip.Addr, err error)
 	Interfaces(ctx context.Context) ([]opnsense.Interface, error)
 	Routes(ctx context.Context) ([]opnsense.Route, error)
+	ConfigBackup(ctx context.Context) ([]byte, error)
 }
 
 type fw struct {
@@ -99,6 +101,8 @@ type Service struct {
 	// settle is the wait between applying rules and checking that dcdash
 	// still reaches the firewall.
 	settle time.Duration
+	// backups of the configurations; nil without SetBackups.
+	backups *backup.Source
 }
 
 // NewService creates the service for the configured firewalls.
@@ -211,6 +215,9 @@ func errorText(err error) string {
 func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/firewalls", s.handleFirewalls)
 	s.registerDetails(mux)
+	if s.backups != nil {
+		s.backups.Register(mux, "/api/v1/firewalls", "firewall")
+	}
 }
 
 // FirewallView describes a firewall in GET /api/v1/firewalls.

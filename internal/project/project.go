@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Package project manages projects: groups of objects (guests, addresses, VLANs, ...) marked
-// with the tag project-<name> in Proxmox and NetBox. Projects are defined in YAML files, one
+// with the project name as tag in Proxmox and NetBox. Projects are defined in YAML files, one
 // per project (see docs/adr/0007-projects.md).
 package project
 
@@ -22,9 +22,6 @@ import (
 	"github.com/joernott/dcdash/internal/directories/ad"
 )
 
-// TagPrefix is the prefix of project tags.
-const TagPrefix = "project-"
-
 // DefaultColor is the NetBox tag color of projects without color.
 const DefaultColor = "9e9e9e"
 
@@ -40,11 +37,12 @@ type Project struct {
 	Groups map[string][]string `yaml:"groups" json:"-"`
 }
 
-// Tag returns the tag of the project, project-<name>.
-func (p Project) Tag() string { return TagPrefix + p.Name }
+// Tag returns the tag of the project in Proxmox and NetBox: its name (task 19.2; dcdash
+// 0.5 and earlier used project-<name>).
+func (p Project) Tag() string { return p.Name }
 
 var (
-	// The tag project-<name> must be a Proxmox tag ([a-z0-9_][a-z0-9_+.-]*)
+	// The tag (the name, or project-<name> of older versions) must be a Proxmox tag ([a-z0-9_][a-z0-9_+.-]*)
 	// and a NetBox slug (at most 100 characters); Proxmox limits tags to 64
 	// characters in dcdash.
 	namePattern  = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,53}[a-z0-9])?$`)
@@ -53,13 +51,6 @@ var (
 
 // ValidName reports whether s is a valid project name.
 func ValidName(s string) bool { return namePattern.MatchString(s) }
-
-// NameOfTag returns the project name of a tag, or false if it is no project
-// tag.
-func NameOfTag(tag string) (string, bool) {
-	name, ok := strings.CutPrefix(tag, TagPrefix)
-	return name, ok && ValidName(name)
-}
 
 // maxFileSize limits a project file.
 const maxFileSize = 64 << 10

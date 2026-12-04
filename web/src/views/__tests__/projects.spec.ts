@@ -37,7 +37,7 @@ const webshop = {
   title: 'Webshop',
   color: '2196f3',
   description: 'New shop',
-  tag: 'project-webshop',
+  tag: 'webshop',
   canWrite: true,
 }
 
@@ -63,7 +63,7 @@ describe('Projects', () => {
       200,
       {
         projects: [webshop],
-        state: { errors: ['x.yaml: color "nope"'], orphaned: ['project-old'] },
+        state: { errors: ['x.yaml: color "nope"'] },
       },
     ])
     const r = router()
@@ -71,9 +71,8 @@ describe('Projects', () => {
     const w = mountWith(ProjectsView, { global: { plugins: [r] } })
     await flushPromises()
     expect(w.text()).toContain('Webshop')
-    expect(w.text()).toContain('project-webshop')
+    expect(w.text()).toContain('webshop')
     expect(w.text()).toContain('Invalid project file: x.yaml: color "nope"')
-    expect(w.text()).toContain('The NetBox tag project-old has no project file.')
   })
 
   it('shows a project and adds and removes NetBox objects', async () => {
@@ -187,7 +186,7 @@ describe('Projects', () => {
             ...webshop,
             name: 'intranet',
             title: 'Intranet',
-            tag: 'project-intranet',
+            tag: 'intranet',
             canWrite: false,
           },
         ],
@@ -207,7 +206,7 @@ describe('Projects', () => {
         cluster: 'lab',
         type: 'qemu',
         vmid: 101,
-        tags: ['prod', 'project-webshop', 'project-intranet'],
+        projects: ['webshop', 'intranet'],
         canWrite: true,
       },
     })

@@ -19,10 +19,8 @@ import (
 )
 
 // Projects of guests (task 12.8.3, docs/adr/0007-projects.md): a guest's
-// projects are its Proxmox tags project-<name>.
-
-// ProjectPrefix is the prefix of project tags.
-const ProjectPrefix = "project-"
+// projects are its Proxmox tags that name a configured project (task 19.2), or
+// project-<name> as in dcdash 0.5 and earlier.
 
 // Projects knows the configured projects (the project module).
 type Projects interface {
@@ -32,11 +30,24 @@ type Projects interface {
 // SetProjects connects the project module; nil if there is none.
 func (s *Service) SetProjects(p Projects) { s.projects = p }
 
+// projectExists is the Exists of the project module, or nil.
+func (s *Service) projectExists() func(string) bool {
+	if s.projects == nil {
+		return nil
+	}
+	return s.projects.Exists
+}
+
 // projectsOfTags returns the project names of tags.
-func projectsOfTags(tags []string) []string {
+func (s *Service) projectsOfTags(tags []string) []string {
+	return projectsOfTags(tags, s.projectExists())
+}
+
+// projectsOfTags returns the project names of tags; exists may be nil.
+func projectsOfTags(tags []string, exists func(string) bool) []string {
 	var out []string
 	for _, t := range tags {
-		if n, ok := strings.CutPrefix(t, ProjectPrefix); ok && n != "" {
+		if n, ok := netbox.ProjectOfTag(t, exists); ok {
 			out = append(out, n)
 		}
 	}
@@ -97,7 +108,7 @@ func (s *Service) handleProjects(w http.ResponseWriter, r *http.Request) {
 	if cfg["tags"] == nil {
 		tags = nil
 	}
-	cur := projectsOfTags(tags)
+	cur := s.projectsOfTags(tags)
 	want := slices.Compact(slices.Sorted(slices.Values(req.Projects)))
 	added := slices.DeleteFunc(slices.Clone(want), func(p string) bool { return slices.Contains(cur, p) })
 	removed := slices.DeleteFunc(slices.Clone(cur), func(p string) bool { return slices.Contains(want, p) })
@@ -114,10 +125,9 @@ func (s *Service) handleProjects(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusOK, out)
 		return
 	}
-	next := slices.DeleteFunc(tags, func(t string) bool { return strings.HasPrefix(t, ProjectPrefix) })
-	for _, p := range want {
-		next = append(next, ProjectPrefix+p)
-	}
+	exists := s.projectExists()
+	next := slices.DeleteFunc(tags, func(t string) bool { _, ok := netbox.ProjectOfTag(t, exists); return ok })
+	next = append(next, want...)
 	form := url.Values{"tags": {strings.Join(next, ";")}}
 	if d, ok := cfg["digest"].(string); ok && d != "" {
 		form.Set("digest", d)
@@ -178,7 +188,7 @@ func (s *Service) ProjectGuests(ctx context.Context, tag string) ([]project.Gues
 			continue
 		}
 		for _, r := range rs {
-			if (r.Type == TypeQEMU || r.Type == TypeLXC) && slices.Contains(splitTags(r.Tags), tag) {
+			if (r.Type == TypeQEMU || r.Type == TypeLXC) && slices.ContainsFunc(splitTags(r.Tags), func(t string) bool { return t == tag || t == netbox.LegacyProjectPrefix+tag }) {
 				out = append(out, project.Guest{Cluster: name, Type: r.Type, VMID: r.VMID, Name: r.Name, Node: r.Node, Status: r.Status})
 			}
 		}

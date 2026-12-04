@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/backup"
 	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/firewalls"
 	"github.com/joernott/dcdash/internal/firewalls/opnsense/opnfake"
@@ -35,6 +37,7 @@ var testUsers = map[string][]string{
 	"vpn":    {"firewall:fw1:wireguard/laptop-*:operate", "firewall:fw1:ipsec/*:operate"},
 	"netops": {"firewall:fw1:*:read", "firewall:fw1:alias/dns_*:write", "firewall:fw1:rule/lan:write", "firewall:fw1:system:operate"},
 	"other":  {"dhcp:*:*:admin"},
+	"backup": {"firewall:*:*:read", "firewall:fw1:backup:write"},
 }
 
 type apiEnv struct {
@@ -42,6 +45,8 @@ type apiEnv struct {
 	srv      *httptest.Server
 	svc      *firewalls.Service
 	audit    *audit.Log
+	// backupDir is the backup repository of the firewalls.
+	backupDir string
 }
 
 // newAPIEnv creates fw1 and fw2 (wrong secret in dcdash's configuration). Rule changes are
@@ -71,6 +76,12 @@ func newAPIEnv(t *testing.T) *apiEnv {
 		t.Fatal(err)
 	}
 	e.svc.SetSettle(0)
+	e.backupDir = filepath.Join(t.TempDir(), "firewalls")
+	repo, err := backup.Open(e.backupDir, config.BackupRepo{}, zerolog.Nop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.SetBackups(repo)
 	mux := http.NewServeMux()
 	e.svc.Register(mux)
 	authz := auth.NewAuthorizer(rbac.NewResolver("", nil), e.audit)

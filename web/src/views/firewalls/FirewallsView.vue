@@ -14,6 +14,7 @@ import BaseSelect from '@/components/ui/BaseSelect.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import LinkButtons from '@/components/ui/LinkButtons.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import { useBackup } from '@/backup/backup'
 import { formatBytes, type FirewallInfo } from '@/firewalls/firewalls'
 import { systemStyle } from '@/systems'
 
@@ -78,6 +79,10 @@ function selectTab(next: Tab) {
   void router.replace({ query: { tab: next } })
 }
 
+// Backups (task 19.5): one firewall on its page, all on the overview.
+const backups = useBackup('firewalls')
+const canBackupAll = computed(() => firewalls.value.some((f) => backups.can(f.name)))
+
 function sshUrl(host: string) {
   return `ssh://${host}`
 }
@@ -111,6 +116,25 @@ onMounted(load)
           v-model="filter"
           :label="t('firewalls.firewall')"
           :options="filterOptions"
+        />
+        <IconButton
+          v-if="name && current && backups.can(current.name)"
+          icon="download"
+          :label="t('backup.device', { name: current.name })"
+          size="md"
+          variant="secondary"
+          :loading="backups.busy.value === current.name"
+          :disabled="current.status !== 'ok'"
+          @click="backups.one(current.name)"
+        />
+        <IconButton
+          v-else-if="!name && canBackupAll"
+          icon="backup"
+          :label="t('firewalls.backupAll')"
+          size="md"
+          variant="secondary"
+          :loading="backups.busy.value === '*'"
+          @click="backups.all"
         />
         <IconButton
           icon="refresh"

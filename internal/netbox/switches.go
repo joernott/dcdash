@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
-	"strings"
 
 	"github.com/joernott/dcdash/internal/audit"
 )
@@ -204,12 +203,5 @@ type taggedVLAN struct {
 	Tags []Tag  `json:"tags"`
 }
 
-// SwitchPortProjects returns the project names of the interface (its tags with the
-// project prefix, without it).
-func SwitchPortProjects(i DeviceInterface) []string {
-	out := []string{}
-	for _, t := range ProjectsOf(i.Tags) {
-		out = append(out, strings.TrimPrefix(t, ProjectPrefix))
-	}
-	return out
-}
+// SwitchPortProjects returns the projects (names) of the interface.
+func (s *Service) SwitchPortProjects(i DeviceInterface) []string { return s.projectsOf(i.Tags) }

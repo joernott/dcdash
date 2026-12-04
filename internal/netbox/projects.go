@@ -31,16 +31,59 @@ type ProjectTag struct {
 type TagSync struct {
 	Created []string `json:"created"`
 	Updated []string `json:"updated"`
-	// Orphaned are tags with the prefix that have no project; they are not
-	// deleted.
-	Orphaned []string `json:"orphaned"`
+	// Renamed are the tags project-<name> of dcdash 0.5 and earlier that were renamed to
+	// <name>; their objects keep the tag.
+	Renamed []string `json:"renamed"`
 }
 
-// SyncProjectTags creates and updates the project tags in NetBox. Tags with
-// prefix but without project are reported as orphaned. Without write-back,
-// nothing is written; missing and changed tags are then reported as errors.
-func (s *Service) SyncProjectTags(ctx context.Context, prefix string, want []ProjectTag) (TagSync, error) {
-	out := TagSync{Created: []string{}, Updated: []string{}, Orphaned: []string{}}
+// LegacyProjectPrefix is the prefix of project tags in dcdash 0.5 and earlier
+// (project-<name>). Such tags of configured projects are still recognized.
+const LegacyProjectPrefix = "project-"
+
+// Projects knows the configured projects (the project module). The tag of a
+// project is its name.
+type Projects interface {
+	Exists(name string) bool
+}
+
+// SetProjects connects the project module; nil if there is none.
+func (s *Service) SetProjects(p Projects) { s.projects = p }
+
+// ProjectOfTag returns the project of a tag: the tag itself if it names a
+// project, or <name> for a tag project-<name> of dcdash 0.5 and earlier.
+// exists may be nil (no projects).
+func ProjectOfTag(tag string, exists func(string) bool) (string, bool) {
+	if exists == nil || tag == "" {
+		return "", false
+	}
+	if exists(tag) {
+		return tag, true
+	}
+	if n, ok := strings.CutPrefix(tag, LegacyProjectPrefix); ok && n != "" && exists(n) {
+		return n, true
+	}
+	return "", false
+}
+
+// projectExists is the Exists of the project module, or nil.
+func (s *Service) projectExists() func(string) bool {
+	if s.projects == nil {
+		return nil
+	}
+	return s.projects.Exists
+}
+
+// SyncProjectTags creates and updates the project tags in NetBox. A tag
+// project-<name> of dcdash 0.5 and earlier is renamed to <name> if there is no
+// tag <name> yet. Without write-back, nothing is written; missing and changed
+// tags are then reported as errors.
+func (s *Service) SyncProjectTags(ctx context.Context, want []ProjectTag) (TagSync, error) {
+	out := TagSync{Created: []string{}, Updated: []string{}, Renamed: []string{}}
+	for _, w := range want {
+		if w.Slug == s.cfg.Tag {
+			return out, fmt.Errorf("the project %q has the name of the dcdash tag (netbox.tag); rename the project", w.Slug)
+		}
+	}
 	have, err := s.client.Tags(ctx)
 	if err != nil {
 		return out, err
@@ -52,10 +95,17 @@ func (s *Service) SyncProjectTags(ctx context.Context, prefix string, want []Pro
 	var missing []string
 	for _, w := range want {
 		cur, ok := bySlug[w.Slug]
+		legacy, isLegacy := bySlug[LegacyProjectPrefix+w.Slug]
 		body := map[string]any{"name": w.Name, "color": w.Color, "description": w.Description}
 		switch {
 		case !ok && !s.cfg.WriteBack, ok && !s.cfg.WriteBack && (cur.Name != w.Name || cur.Color != w.Color || cur.Description != w.Description):
 			missing = append(missing, w.Slug)
+		case !ok && isLegacy:
+			body["slug"] = w.Slug
+			if err := s.client.Update(ctx, pathTags, legacy.ID, body, nil); err != nil {
+				return out, fmt.Errorf("rename the tag %s to %s: %w", legacy.Slug, w.Slug, err)
+			}
+			out.Renamed = append(out.Renamed, legacy.Slug)
 		case !ok:
 			body["slug"] = w.Slug
 			if err := s.client.Create(ctx, pathTags, body, nil); err != nil {
@@ -69,20 +119,11 @@ func (s *Service) SyncProjectTags(ctx context.Context, prefix string, want []Pro
 			out.Updated = append(out.Updated, w.Slug)
 		}
 	}
-	for _, t := range have {
-		if strings.HasPrefix(t.Slug, prefix) && !slices.ContainsFunc(want, func(w ProjectTag) bool { return w.Slug == t.Slug }) {
-			out.Orphaned = append(out.Orphaned, t.Slug)
-		}
-	}
-	slices.Sort(out.Orphaned)
 	if len(missing) > 0 {
 		return out, fmt.Errorf("NetBox: write-back is off and these project tags are missing or differ: %s", strings.Join(missing, ", "))
 	}
 	return out, nil
 }
-
-// ProjectPrefix is the prefix of project tags (see internal/project).
-const ProjectPrefix = "project-"
 
 // tagIDs returns the IDs of tags by slug. Unknown slugs are left out.
 func (s *Service) tagIDs(ctx context.Context) (map[string]int64, error) {
@@ -98,10 +139,11 @@ func (s *Service) tagIDs(ctx context.Context) (map[string]int64, error) {
 }
 
 // projectTagBody returns the tags of an object with its project tags
-// replaced by projects (slugs project-<name>), or nil if nothing changes.
-// Other tags are kept. Projects whose tag doesn't exist in NetBox are left
-// out and returned as missing.
-func projectTagBody(current []Tag, projects []string, ids map[string]int64) (tags []any, missing []string) {
+// replaced by projects (names, which are the tag slugs), or nil if nothing
+// changes. Other tags are kept. Projects whose tag doesn't exist in NetBox are
+// left out and returned as missing.
+func (s *Service) projectTagBody(current []Tag, projects []string, ids map[string]int64) (tags []any, missing []string) {
+	exists := s.projectExists()
 	want := map[string]bool{}
 	for _, p := range projects {
 		if _, ok := ids[p]; ok {
@@ -113,7 +155,7 @@ func projectTagBody(current []Tag, projects []string, ids map[string]int64) (tag
 	changed := false
 	have := map[string]bool{}
 	for _, t := range current {
-		if strings.HasPrefix(t.Slug, ProjectPrefix) && !want[t.Slug] {
+		if _, isProject := ProjectOfTag(t.Slug, exists); isProject && !want[t.Slug] {
 			changed = true
 			continue
 		}
@@ -135,16 +177,17 @@ func projectTagBody(current []Tag, projects []string, ids map[string]int64) (tag
 	return tags, missing
 }
 
-// ProjectsOf returns the project tags (slugs) of a list of tags.
-func ProjectsOf(tags []Tag) []string {
-	var out []string
+// projectsOf returns the projects (names) of a list of tags.
+func (s *Service) projectsOf(tags []Tag) []string {
+	exists := s.projectExists()
+	out := []string{}
 	for _, t := range tags {
-		if strings.HasPrefix(t.Slug, ProjectPrefix) {
-			out = append(out, t.Slug)
+		if n, ok := ProjectOfTag(t.Slug, exists); ok {
+			out = append(out, n)
 		}
 	}
 	slices.Sort(out)
-	return out
+	return slices.Compact(out)
 }
 
 // addressProjects returns the project names on the NetBox objects of
@@ -163,9 +206,7 @@ func (s *Service) addressProjects(ctx context.Context, addrs []string) ([]string
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range ProjectsOf(ip.Tags) {
-			out = append(out, strings.TrimPrefix(t, ProjectPrefix))
-		}
+		out = append(out, s.projectsOf(ip.Tags)...)
 	}
 	slices.Sort(out)
 	return slices.Compact(out), nil
@@ -197,7 +238,7 @@ func (s *Service) CheckAddressProjects(w http.ResponseWriter, r *http.Request, a
 		return false
 	}
 	for _, p := range *want {
-		if _, ok := ids[ProjectPrefix+p]; !ok {
+		if _, ok := ids[p]; !ok || s.projects == nil || !s.projects.Exists(p) {
 			httpx.WriteError(w, http.StatusBadRequest, "unknown_project", fmt.Sprintf("unknown project %q", p))
 			return false
 		}
@@ -219,11 +260,7 @@ func (s *Service) tagProjects(ctx context.Context, msg string, ip IPAddress, pro
 	if err != nil {
 		return err
 	}
-	slugs := make([]string, 0, len(projects))
-	for _, p := range projects {
-		slugs = append(slugs, ProjectPrefix+p)
-	}
-	tags, _ := projectTagBody(ip.Tags, slugs, ids)
+	tags, _ := s.projectTagBody(ip.Tags, projects, ids)
 	if tags == nil {
 		return nil
 	}

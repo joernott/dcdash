@@ -17,6 +17,15 @@ the database with **AES-256-GCM**:
 - Secrets that only need to be compared are **hashed instead**: recovery codes and session
   tokens are never stored in plain text or in a reversible form.
 
+### Configuration backups
+
+The backups of switches and firewalls in `<data_dir>/backups` contain their secrets (password
+hashes, shared keys, VPN and certificate keys) **unencrypted**; the directories have mode
+`0700`, the files `0600`. Downloading a backup needs `backup:write` on the device, not just
+`read`. dcdash pushes them only over SSH, with a deploy key and a pinned host key
+(`known_hosts`); it has no HTTPS remotes and no way to skip the host key check. Restrict
+access to the upstream repositories like access to the devices. See [backups.md](backups.md).
+
 ### The encryption key
 
 ```yaml
@@ -422,6 +431,7 @@ and `vlan/<id>`:
 | `switch:<name>:port/<port>:operate` | Enabling and disabling the port |
 | `switch:<name>:port/<port>:write` | Changing the description and VLANs of the port |
 | `switch:<name>:vlan/<id>:write` | Creating, renaming and deleting the VLAN |
+| `switch:<name>:backup:write` | Creating a backup of the configuration and downloading it |
 
 Changing an uplink can cut off a switch; give `write` on uplink ports only to network
 administrators. dcdash refuses to delete VLANs that ports use and VLAN 1. The switch
@@ -440,6 +450,7 @@ The instance is the firewall name; resources are `system`, `wireguard/<peer>`,
 | `firewall:<name>:ipsec/<connection>:read`, `:operate` | Seeing an IPsec tunnel, restarting it |
 | `firewall:<name>:alias/<name>:read`, `:write` | Seeing an alias, creating, changing and deleting it |
 | `firewall:<name>:rule/<interface>:read`, `:write` | Seeing the rules of an interface, creating, changing and deleting them |
+| `firewall:<name>:backup:write` | Creating a backup of the configuration and downloading it |
 
 A user sees a firewall with `read` on any of its resources. Rule changes are applied with a
 savepoint: if dcdash can't reach the firewall afterwards, OPNsense restores the previous rules
@@ -531,7 +542,9 @@ entry can't be stored, it is written to the application log as an error instead.
 | `firewall.service.restart`, `firewall.wireguard.update`, `firewall.ipsec.restart` | A service or IPsec tunnel was restarted, or a WireGuard peer enabled or disabled; `target` is `<firewall>/service/<id>`, `<firewall>/ipsec/<connection>` or `<firewall>/wireguard/<peer>` |
 | `firewall.alias.create`, `firewall.alias.update`, `firewall.alias.delete` | An alias change; `target` is `<firewall>/alias/<name>`, `details` contain type, content and the previous values |
 | `firewall.rule.create`, `firewall.rule.update`, `firewall.rule.delete` | A filter rule change; `target` is `<firewall>/rule/<interface>`, `details` contain the rule, the previous rule and `rolledBack` if dcdash couldn't reach the firewall afterwards and OPNsense restores the rules (the result is then a failure), or `lockedOut` if that happens on a firewall without savepoints (the change stays) |
-| `project.tags` | dcdash created or changed project tags in NetBox; actor `dcdash`, `details` list the created, changed and orphaned tags |
+| `switch.backup`, `firewall.backup` | A configuration backup; `target` is the device, `details` contain the file, the commit, whether it changed and was pushed, the push error and the error. Scheduled backups have the actor `dcdash` and `details.scheduled` |
+| `switch.backup.download`, `firewall.backup.download` | A user downloaded a stored backup; `target` is the device |
+| `project.tags` | dcdash created or changed project tags in NetBox; actor `dcdash`, `details` list the created, changed and renamed tags |
 
 ## Security review
 

@@ -36,6 +36,7 @@ function guest(over: Record<string, unknown>) {
     status: 'running',
     template: false,
     tags: [],
+    projects: [],
     pool: '',
     lock: '',
     haState: '',

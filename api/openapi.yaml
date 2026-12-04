@@ -29,13 +29,13 @@ tags:
   - name: netbox
     description: "NetBox: VLANs, prefixes and free addresses; write-back of changes"
   - name: projects
-    description: "Projects: groups of objects with the tag project-<name>"
+    description: "Projects: groups of objects tagged with the project name"
   - name: firewalls
-    description: "OPNsense firewalls: health, VPN, aliases and filter rules"
+    description: "OPNsense firewalls: health, VPN, aliases, filter rules and backups"
   - name: directories
     description: "Active Directory domains (Windows and Samba): users, groups and passwords"
   - name: switches
-    description: "Aruba CX switches: inventory, health, ports, VLANs and MAC addresses"
+    description: "Aruba CX switches: inventory, health, ports, VLANs, MAC addresses and backups"
 
 paths:
   /healthz:
@@ -1870,7 +1870,8 @@ paths:
       operationId: setGuestProjects
       summary: Set the projects of a guest
       description: |
-        Replaces the projects of a guest, its Proxmox tags `project-<name>`; other tags are kept.
+        Replaces the projects of a guest, its Proxmox tags with the project names (and `project-<name>`
+        of dcdash 0.5 and earlier); other tags are kept.
         Needs `write` on the guest and `project:<name>:objects:write` on every added and
         removed project. The guest is then written to NetBox. Audited as `project.assign` and
         `project.unassign`.
@@ -2109,6 +2110,71 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/switches/backup:
+    post:
+      tags: [switches]
+      operationId: backupAllSwitches
+      summary: Back up all switches
+      description: |
+        Reads the configuration (the running configuration in CLI format) of every switch the user may back up
+        (`switch:<name>:backup:write`) and commits the changed files in one commit to the
+        repository `<data_dir>/backups/switches`, which is pushed to its upstream if configured
+        (`backups.switches`). A switch that can't be read is listed with its error. Audited as
+        `switch.backup` per switch.
+      responses:
+        "200":
+          description: The result per switch.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupAllResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/switches/{switch}/backup:
+    post:
+      tags: [switches]
+      operationId: backupSwitch
+      summary: Back up a switch
+      description: |
+        Reads the configuration (the running configuration in CLI format) of the switch and commits it to the backup
+        repository, as for all switches. Needs `switch:<name>:backup:write`. Audited as
+        `switch.backup`. Download the file with GET.
+      parameters:
+        - $ref: "#/components/parameters/SwitchName"
+      responses:
+        "200":
+          description: The backup is stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/Upstream" }
+        default:
+          $ref: "#/components/responses/Error"
+    get:
+      tags: [switches]
+      operationId: downloadSwitchBackup
+      summary: Download the last backup of a switch
+      description: |
+        The last stored backup as a file (`<name>.cfg`). It contains secrets, so it needs
+        `switch:<name>:backup:write` like creating one. Audited as `switch.backup.download`;
+        `no_backup` (404) if there is none yet.
+      parameters:
+        - $ref: "#/components/parameters/SwitchName"
+      responses:
+        "200":
+          description: The backup file.
+          content:
+            text/plain:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/switches/macs:
     get:
       tags: [switches]
@@ -2149,6 +2215,71 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/firewalls/backup:
+    post:
+      tags: [firewalls]
+      operationId: backupAllFirewalls
+      summary: Back up all firewalls
+      description: |
+        Reads the configuration (config.xml) of every firewall the user may back up
+        (`firewall:<name>:backup:write`) and commits the changed files in one commit to the
+        repository `<data_dir>/backups/firewalls`, which is pushed to its upstream if configured
+        (`backups.firewalls`). A firewall that can't be read is listed with its error. Audited as
+        `firewall.backup` per firewall.
+      responses:
+        "200":
+          description: The result per firewall.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupAllResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/firewalls/{firewall}/backup:
+    post:
+      tags: [firewalls]
+      operationId: backupFirewall
+      summary: Back up a firewall
+      description: |
+        Reads the configuration (config.xml) of the firewall and commits it to the backup
+        repository, as for all firewalls. Needs `firewall:<name>:backup:write`. Audited as
+        `firewall.backup`. Download the file with GET.
+      parameters:
+        - $ref: "#/components/parameters/FirewallName"
+      responses:
+        "200":
+          description: The backup is stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/Upstream" }
+        default:
+          $ref: "#/components/responses/Error"
+    get:
+      tags: [firewalls]
+      operationId: downloadFirewallBackup
+      summary: Download the last backup of a firewall
+      description: |
+        The last stored backup as a file (`<name>.xml`). It contains secrets, so it needs
+        `firewall:<name>:backup:write` like creating one. Audited as `firewall.backup.download`;
+        `no_backup` (404) if there is none yet.
+      parameters:
+        - $ref: "#/components/parameters/FirewallName"
+      responses:
+        "200":
+          description: The backup file.
+          content:
+            application/xml:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/firewalls/{firewall}/health:
     get:
       tags: [firewalls]
@@ -2479,8 +2610,7 @@ paths:
       summary: List the projects
       description: |
         The projects the user may read (`project:<name>:objects:read`). Users with access to all
-        projects also get the state: invalid project files, tag synchronization errors and
-        orphaned tags.
+        projects also get the state: invalid project files and tag synchronization errors.
       responses:
         "200":
           description: Projects.
@@ -3599,7 +3729,7 @@ components:
         title: { type: string }
         color: { type: string, description: 6 hex digits, examples: [2196f3] }
         description: { type: string }
-        tag: { type: string, examples: [project-webshop] }
+        tag: { type: string, description: The tag in Proxmox and NetBox, the project name., examples: [webshop] }
         canWrite: { type: boolean, description: The user may assign objects to the project. }
 
     ProjectList:
@@ -3609,11 +3739,10 @@ components:
         projects: { type: array, items: { $ref: "#/components/schemas/Project" } }
         state:
           type: object
-          required: [errors, orphaned]
+          required: [errors]
           properties:
             errors: { type: array, items: { type: string }, description: Invalid project files. }
             tagError: { type: string, description: The last tag synchronization to NetBox failed. }
-            orphaned: { type: array, items: { type: string }, description: NetBox tags with the prefix but without project file. }
 
     ProjectObjectType:
       type: string
@@ -3829,9 +3958,28 @@ components:
             ui: { type: string }
             ssh: { type: string }
 
+    BackupResult:
+      type: object
+      description: The backup of a switch or firewall in its git repository.
+      required: [name, file, commit, changed, pushed]
+      properties:
+        name: { type: string, description: The switch or firewall. }
+        file: { type: string, description: "The file in the repository, <name>.cfg or <name>.xml.", examples: [sw1.cfg] }
+        commit: { type: string, description: The commit with the file; the previous one if nothing changed. }
+        changed: { type: boolean, description: False if the configuration was unchanged (no new commit). }
+        pushed: { type: boolean, description: The commit is on the upstream; false without upstream. }
+        pushError: { type: string, description: The push failed; the commit is kept and pushed with the next backup. }
+        error: { type: string, description: The configuration could not be read or committed. }
+
+    BackupAllResult:
+      type: object
+      required: [results]
+      properties:
+        results: { type: array, items: { $ref: "#/components/schemas/BackupResult" } }
+
     ProxmoxGuest:
       type: object
-      required: [type, vmid, name, node, status, template, tags, pool, lock, haState, cpu, maxCpu, mem, maxMem, disk, maxDisk, uptime]
+      required: [type, vmid, name, node, status, template, tags, projects, pool, lock, haState, cpu, maxCpu, mem, maxMem, disk, maxDisk, uptime]
       properties:
         type: { type: string, enum: [qemu, lxc] }
         vmid: { type: integer }
@@ -3842,6 +3990,12 @@ components:
         tags:
           type: array
           items: { type: string }
+        projects:
+          type: array
+          items: { type: string }
+          description: >-
+            Projects of the guest: its tags that name a configured project, or `project-<name>`
+            as written by dcdash 0.5 and earlier.
         pool: { type: string }
         lock: { type: string }
         haState: { type: string }
@@ -4077,7 +4231,7 @@ components:
         projects:
           type: array
           items: { type: string }
-          description: Projects of the new guest, added as tags project-<name>; each needs `project:<name>:objects:write`.
+          description: Projects of the new guest, added as tags with the project name; each needs `project:<name>:objects:write`.
         tags:
           type: array
           items: { type: string }

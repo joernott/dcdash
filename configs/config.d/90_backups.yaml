@@ -1,0 +1,16 @@
+# Backups of switches and firewalls (see docs/backups.md). The configurations are kept in
+# git repositories in <data_dir>/backups/switches and <data_dir>/backups/firewalls, one
+# commit per backup. Without a remote, the repositories stay on this host. The backups
+# contain secrets: give the upstream repositories restricted access.
+
+backups:
+#  schedule: "02:00"           # daily, local time; empty: only from the web interface
+#  switches:
+#    remote: git@git.example.com:network/switch-backups.git
+#    branch: main
+#    ssh_key: "file:/etc/dcdash/backup-deploy-key"
+#    known_hosts: /etc/dcdash/backup-known-hosts
+#  firewalls:
+#    remote: ssh://git@git.example.com:2222/network/firewall-backups.git
+#    ssh_key: "file:/etc/dcdash/backup-deploy-key"
+#    known_hosts: /etc/dcdash/backup-known-hosts

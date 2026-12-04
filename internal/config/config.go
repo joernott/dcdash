@@ -40,6 +40,7 @@ type Config struct {
 	Switches    Switches    `yaml:"switches"`
 	Firewalls   Firewalls   `yaml:"firewalls"`
 	Directories Directories `yaml:"directories"`
+	Backups     Backups     `yaml:"backups"`
 	Projects    Projects    `yaml:"projects"`
 	Status      Status      `yaml:"status"`
 	Metrics     Metrics     `yaml:"metrics"`
@@ -136,6 +137,7 @@ func Parse(r io.Reader) (*Config, error) {
 	cfg.Switches.applyDefaults()
 	cfg.Firewalls.applyDefaults()
 	cfg.Directories.applyDefaults()
+	cfg.Backups.applyDefaults()
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -223,6 +225,7 @@ func (c *Config) Validate() error {
 	}
 	c.NetBox.validate(c.Proxmox, add)
 	c.Projects.validate(add)
+	c.Backups.validate(add)
 	c.Status.validate(add)
 	c.Metrics.validate(add)
 	if !c.Security.EncryptionKey.IsSet() {

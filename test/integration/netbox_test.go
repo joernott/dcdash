@@ -8,6 +8,7 @@ import (
 	"context"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -205,9 +206,11 @@ func TestNetBox(t *testing.T) {
 		t.Fatalf("delete reservation: %+v", res)
 	}
 
-	// Projects (task 12.8): the tag is created, a prefix found by search, tagged and listed.
-	ptag := "project-it-" + suffix
-	sync, err := svc.SyncProjectTags(ctx, "project-it-"+suffix, []netbox.ProjectTag{{Slug: ptag, Name: "IT " + suffix, Color: "2196f3"}})
+	// Projects (tasks 12.8, 19.2): the tag (the project name) is created, a prefix found by
+	// search, tagged and listed.
+	ptag := "it-" + suffix
+	svc.SetProjects(projectNames{ptag})
+	sync, err := svc.SyncProjectTags(ctx, []netbox.ProjectTag{{Slug: ptag, Name: "IT " + suffix, Color: "2196f3"}})
 	if err != nil || len(sync.Created) != 1 {
 		t.Fatalf("project tags: %+v %v", sync, err)
 	}
@@ -234,3 +237,8 @@ func TestNetBox(t *testing.T) {
 		t.Fatalf("untag prefix: %v", err)
 	}
 }
+
+// projectNames implements netbox.Projects.
+type projectNames []string
+
+func (p projectNames) Exists(name string) bool { return slices.Contains(p, name) }

@@ -160,7 +160,7 @@ func (c *Client) discover(ctx context.Context) error {
 		c.prefix = "/rest/" + c.version
 		return nil
 	}
-	rep, err := c.send(ctx, http.MethodGet, "/rest", nil, "", session{})
+	rep, err := c.send(ctx, http.MethodGet, "/rest", nil, "", "application/json", session{})
 	if err != nil {
 		return err
 	}
@@ -253,14 +253,29 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 			return fmt.Errorf("aoscx: %s %s: %w", method, path, err)
 		}
 	}
+	rep, err := c.request(ctx, method, path, payload, "application/json")
+	if err != nil {
+		return err
+	}
+	if out != nil && len(bytes.TrimSpace(rep.data)) > 0 {
+		if err := json.Unmarshal(rep.data, out); err != nil {
+			return fmt.Errorf("aoscx: %s %s: decode: %w", method, path, err)
+		}
+	}
+	return nil
+}
+
+// request sends a request in the session, logging in again once if the session
+// expired, and returns a 2xx answer.
+func (c *Client) request(ctx context.Context, method, path string, payload []byte, accept string) (reply, error) {
 	for attempt := 0; ; attempt++ {
 		prefix, sess, err := c.ensure(ctx)
 		if err != nil {
-			return err
+			return reply{}, err
 		}
-		rep, err := c.send(ctx, method, prefix+path, payload, "application/json", sess)
+		rep, err := c.send(ctx, method, prefix+path, payload, "application/json", accept, sess)
 		if err != nil {
-			return err
+			return reply{}, err
 		}
 		if rep.status == http.StatusUnauthorized && attempt == 0 {
 			// The session timed out (idle 20 minutes, at most 8 hours).
@@ -269,14 +284,9 @@ func (c *Client) Do(ctx context.Context, method, path string, body, out any) err
 			continue
 		}
 		if rep.status < 200 || rep.status > 299 {
-			return &Error{Method: method, Path: path, Status: rep.status, Text: shorten(rep.data)}
+			return reply{}, &Error{Method: method, Path: path, Status: rep.status, Text: shorten(rep.data)}
 		}
-		if out != nil && len(bytes.TrimSpace(rep.data)) > 0 {
-			if err := json.Unmarshal(rep.data, out); err != nil {
-				return fmt.Errorf("aoscx: %s %s: decode: %w", method, path, err)
-			}
-		}
-		return nil
+		return rep, nil
 	}
 }
 
@@ -285,7 +295,7 @@ func (c *Client) Get(ctx context.Context, path string, out any) error {
 	return c.Do(ctx, http.MethodGet, path, nil, out)
 }
 
-func (c *Client) send(ctx context.Context, method, path string, payload []byte, contentType string, sess session) (reply, error) {
+func (c *Client) send(ctx context.Context, method, path string, payload []byte, contentType, accept string, sess session) (reply, error) {
 	var r io.Reader
 	if payload != nil {
 		r = bytes.NewReader(payload)
@@ -297,7 +307,7 @@ func (c *Client) send(ctx context.Context, method, path string, payload []byte, 
 	if payload != nil {
 		req.Header.Set("Content-Type", contentType)
 	}
-	req.Header.Set("Accept", "application/json")
+	req.Header.Set("Accept", accept)
 	if sess.csrf != "" {
 		req.Header.Set("x-csrf-token", sess.csrf)
 	}
@@ -341,7 +351,7 @@ func (c *Client) Close(ctx context.Context) error {
 	if c.session == 0 {
 		return nil
 	}
-	rep, err := c.send(ctx, http.MethodPost, c.prefix+"/logout", nil, "", c.current())
+	rep, err := c.send(ctx, http.MethodPost, c.prefix+"/logout", nil, "", "application/json", c.current())
 	c.drop()
 	if err != nil {
 		return err

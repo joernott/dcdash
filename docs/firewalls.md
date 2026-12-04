@@ -53,6 +53,7 @@ anything. Everything else works the same on 26.1 and 26.7.
    | Firewall: Alias: Edit | Aliases |
    | Firewall: Rules [new] | Filter rules |
    | Status: Interfaces, Diagnostics: Routing tables | Filter rules on OPNsense 26.7 and later (lockout guard) |
+   | Diagnostics: Configuration History | Configuration backups ([backups.md](backups.md)) |
 
    Without a privilege, the part is shown as not available; the rest works.
 
@@ -140,6 +141,13 @@ If the firewall is unreachable after a change anyway, the page says so and the a
 records the change with `lockedOut`. Repair the rules in the firewall's web interface or on
 its console.
 
+## Backups
+
+The archive icon on the overview backs up the configuration (`config.xml`) of all firewalls,
+the download icon on the details page backs up one firewall and downloads the file. dcdash
+keeps the backups in a git repository and can push them upstream and back up daily; see
+[backups.md](backups.md).
+
 ## Permissions
 
 Permissions have the form `firewall:<firewall>:<resource>:<action>`:
@@ -153,6 +161,7 @@ Permissions have the form `firewall:<firewall>:<resource>:<action>`:
 | `firewall:<firewall>:ipsec/<connection>:read`, `:operate` | Seeing an IPsec tunnel, restarting it |
 | `firewall:<firewall>:alias/<name>:read`, `:write` | Seeing an alias, creating, changing and deleting it |
 | `firewall:<firewall>:rule/<interface>:read`, `:write` | Seeing the rules of an interface, creating, changing and deleting them |
+| `firewall:<firewall>:backup:write` | Creating a backup of the configuration and downloading it |
 
 Examples: `firewall:*:wireguard/*:operate` (all WireGuard peers of all firewalls),
 `firewall:fw-core:alias/blocklist_*:write` (the blocklist aliases), `firewall:fw-core:rule/lan:write`
@@ -168,3 +177,4 @@ Examples: `firewall:*:wireguard/*:operate` (all WireGuard peers of all firewalls
 | `firewall.ipsec.restart` | `target` is `<firewall>/ipsec/<connection>` |
 | `firewall.alias.create`, `firewall.alias.update`, `firewall.alias.delete` | `target` is `<firewall>/alias/<name>`; `details` contain type, content and the previous values |
 | `firewall.rule.create`, `firewall.rule.update`, `firewall.rule.delete` | `target` is `<firewall>/rule/<interface>`; `details` contain the rule, the previous rule, `rolledBack` if OPNsense restores the previous rules, and `lockedOut` if dcdash can't reach the firewall after a change without savepoint |
+| `firewall.backup`, `firewall.backup.download` | A backup was created or downloaded, see [backups.md](backups.md#audit) |

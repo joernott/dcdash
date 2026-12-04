@@ -307,4 +307,53 @@ describe('FirewallsView', () => {
     expect(w.findAll('button').some((b) => buttonName(b) === 'Create rule')).toBe(false)
     w.unmount()
   })
+
+  it('backs up a firewall and downloads the backup', async () => {
+    const created = vi.fn<(obj: Blob) => string>(() => 'blob:backup')
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: created,
+        revokeObjectURL: vi.fn<(url: string) => void>(),
+      }),
+    )
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const result = { name: 'fw1', file: 'fw1.xml', commit: 'abc', changed: true, pushed: false }
+    api.on('POST /api/v1/firewalls/{firewall}/backup', () => [200, result])
+    api.on('GET /api/v1/firewalls/{firewall}/backup', () => [200, new Blob(['<opnsense/>'])])
+    const { w } = await setup('/firewalls/fw1')
+    await w.get('button[aria-label="Back up fw1 and download the backup"]').trigger('click')
+    await flushPromises()
+    expect(created).toHaveBeenCalledOnce()
+    expect(click).toHaveBeenCalledOnce()
+    expect(lastToast()).toBe('The configuration of fw1 was backed up and downloaded.')
+    click.mockRestore()
+    w.unmount()
+  })
+
+  it('backs up all firewalls and reports failures', async () => {
+    api.on('POST /api/v1/firewalls/backup', () => [
+      200,
+      {
+        results: [
+          { name: 'fw1', file: 'fw1.xml', commit: 'abc', changed: false, pushed: false },
+          {
+            name: 'fw2',
+            file: 'fw2.xml',
+            commit: '',
+            changed: false,
+            pushed: false,
+            error: 'unreachable',
+          },
+        ],
+      },
+    ])
+    const { w } = await setup('/firewalls')
+    await w.get('button[aria-label="Back up all firewalls"]').trigger('click')
+    await flushPromises()
+    const messages = useToastStore().toasts.map((x) => x.message)
+    expect(messages).toContain('1 of 2 backed up, 0 changed.')
+    expect(messages).toContain('The backup of fw2 failed: unreachable')
+    w.unmount()
+  })
 })

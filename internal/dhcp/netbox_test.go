@@ -38,7 +38,7 @@ func TestReservationProjects(t *testing.T) {
 	testUsers["projectops"] = []string{"dhcp:kea4-a:192.0.2.0/24:write", "project:webshop:objects:write"}
 	e := newAPIEnv(t, nil)
 	f, nb := nbfake.NewService(t, e.audit)
-	f.Seed(nbfake.Tags, nbfake.Object{"name": "Webshop", "slug": "project-webshop"})
+	f.Seed(nbfake.Tags, nbfake.Object{"name": "Webshop", "slug": "webshop"})
 	e.svc.SetNetBox(nb)
 	path := base + "/kea4-a/reservations"
 	ps := []string{"webshop"}

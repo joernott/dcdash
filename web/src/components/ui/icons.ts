@@ -7,7 +7,9 @@ import {
   faArrowsRotate,
   faBoltLightning,
   faBookmark,
+  faBoxArchive,
   faDisplay,
+  faDownload,
   faKey,
   faLockOpen,
   faMagnifyingGlass,
@@ -71,6 +73,8 @@ export const icons = {
   password: fa(faKey),
   members: fa(faUsers),
   close: fa(faXmark),
+  backup: fa(faBoxArchive),
+  download: fa(faDownload),
 } satisfies Record<string, Icon>
 
 export type IconName = keyof typeof icons

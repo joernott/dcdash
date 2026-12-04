@@ -6,6 +6,47 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-04
+
+### Upgrade notes
+
+- **Project tags have no prefix any more:** the tag of the project `webshop` is `webshop` in
+  Proxmox and NetBox, no longer `project-webshop`. dcdash renames the NetBox tags when it
+  synchronizes them (the objects keep them) and still recognizes `project-<name>` on guests
+  until their projects are changed. Every tag that names a project now counts as a project
+  tag, so avoid project names that are used as other tags. A project can't be named like
+  `netbox.tag`.
+- **Backups reveal secrets:** roles with `switch:*:*:write` or `firewall:*:*:write` (or
+  `<name>:*:write`) now also allow creating and downloading configuration backups, which
+  contain the devices' secrets. Narrow such roles to the resources they need if that is not
+  intended.
+
+### Added
+
+- **Backups of switches and firewalls** ([docs/backups.md](docs/backups.md)): the archive
+  icon on the Switches and Firewalls overviews backs up all devices, the download icon on the
+  details page backs up one device and downloads the file (Aruba CX running configuration,
+  OPNsense `config.xml`). The backups are kept in git repositories in
+  `<data_dir>/backups/switches` and `/firewalls`, one commit per backup, and are pushed over
+  SSH with a deploy key and a pinned host key if `backups.*.remote` is set.
+  `backups.schedule` backs up all devices daily. New permissions
+  `switch:<switch>:backup:write` and `firewall:<firewall>:backup:write`, audit actions
+  `switch.backup`, `firewall.backup` and `*.backup.download`, API endpoints
+  `POST /api/v1/{switches,firewalls}/backup`, `POST` and `GET .../{name}/backup`. The OPNsense
+  API user needs the privilege "Diagnostics: Configuration History" for backups.
+
+### Changed
+
+- **Projects:** tags without the `project-` prefix. The projects page no longer lists orphaned
+  tags. `GET /api/v1/proxmox/clusters/{cluster}/resources` and the guest endpoint list the
+  `projects` of each guest.
+
+### Fixed
+
+- **Documentation:** `docs/netbox.md` lists all object
+  permissions of the NetBox token, including those for project tags (prefixes, IP ranges,
+  VLANs, interfaces, tags) and the device comparison.
+
 ## [0.5.0] - 2026-11-26
 
 ### Changed
@@ -297,7 +338,8 @@ TOTP, roles and an audit log.
   [docs/security.md](https://github.com/joernott/dcdash/blob/v0.1.0/docs/security.md#security-review) for the results and the known
   limitations.
 
-[Unreleased]: https://github.com/joernott/dcdash/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/joernott/dcdash/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/joernott/dcdash/releases/tag/v0.6.0
 [0.5.0]: https://github.com/joernott/dcdash/releases/tag/v0.5.0
 [0.4.0]: https://github.com/joernott/dcdash/releases/tag/v0.4.0
 [0.3.0]: https://github.com/joernott/dcdash/releases/tag/v0.3.0

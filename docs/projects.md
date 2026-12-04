@@ -2,7 +2,7 @@
 
 A project groups the objects that belong together: virtual machines and containers, IP
 addresses, DHCP reservations, DNS names, VLANs, prefixes, IP ranges and switch ports. They are
-marked with the tag `project-<name>` in Proxmox and NetBox. The design is described in
+marked with a tag in Proxmox and NetBox: the project name, for example `webshop`. The design is described in
 [ADR 0007](adr/0007-projects.md).
 
 ## Defining projects
@@ -13,7 +13,7 @@ most 55 characters.
 
 ```yaml
 # /etc/dcdash/projects/webshop.yaml
-title: Webshop relaunch   # display name and name of the NetBox tag; default project-<name>
+title: Webshop relaunch   # display name and name of the NetBox tag; default <name>
 color: 2196f3             # color of the NetBox tag (6 hex digits); default 9e9e9e
 description: The new web shop
 groups:                   # Active Directory groups of the project, by directory
@@ -28,8 +28,20 @@ dcdash reads the directory at startup and every `projects.reload_interval` (defa
 minute), so new and changed files take effect without a restart. An invalid file is skipped;
 the overview page and the projects page show the error. dcdash never writes the files.
 
-Deleting a file removes the project from dcdash. Its tag stays in NetBox and on the objects;
-the projects page lists it as orphaned. Delete it in NetBox when it is no longer needed.
+Deleting a file removes the project from dcdash. Its tag stays in NetBox and on the objects,
+but dcdash no longer treats it as a project tag. Delete it in NetBox when it is no longer
+needed.
+
+**Tags and project names.** Because the tag is the project name, every tag that names a
+configured project is a project tag: if a guest already has the tag `dev` and a project `dev`
+is created, the guest belongs to it. Choose project names that aren't used as other tags. A
+project can't be named like the dcdash tag in NetBox (`netbox.tag`).
+
+**Tags of dcdash 0.5 and earlier.** These versions used the tag `project-<name>`. dcdash still
+recognizes it on objects of configured projects. In NetBox, it renames the tag
+`project-<name>` to `<name>` when it synchronizes the tags, if there is no tag `<name>` yet; the
+objects keep the tag. In Proxmox, a guest keeps `project-<name>` until its projects are changed
+in dcdash; then it gets `<name>` instead.
 
 ### Active Directory groups
 
@@ -42,16 +54,16 @@ not changed by dcdash; manage their members on the Directories page.
 
 ## Tags in NetBox
 
-For every project, dcdash creates the NetBox tag `project-<name>` with the title, color and
+For every project, dcdash creates the NetBox tag `<name>` with the title, color and
 description of the file and keeps it up to date. This needs NetBox with `write_back: true`
-and the permission to add and change tags (see [netbox.md](netbox.md)). The audit log records
+and the permission to add and change tags (see [netbox.md](netbox.md#token-permissions)). The audit log records
 the changes as `project.tags`.
 
 ## Assigning objects
 
 | Object | Where | Stored as |
 |---|---|---|
-| Virtual machine or container | Creation wizard (last step), guest page ("Change projects") | Proxmox tag `project-<name>`; written to the NetBox VM and the addresses on its interfaces |
+| Virtual machine or container | Creation wizard (last step), guest page ("Change projects") | Proxmox tag `<name>`; written to the NetBox VM and the addresses on its interfaces |
 | DHCP reservation | Reservation dialog | Tag on the NetBox addresses of the reservation |
 | DNS `A`/`AAAA` record | Record dialog | Tag on the NetBox address of the record |
 | VLAN, prefix, IP address, IP range, switch port, NetBox VM without guest | Project page, "Add NetBox objects" | Tag on the NetBox object |
@@ -70,7 +82,7 @@ Without NetBox, projects group only guests.
 ## Project pages
 
 "Projects" in the menu lists the projects the user may see. Users with access to all projects
-also see invalid project files, synchronization errors and orphaned tags.
+also see invalid project files and synchronization errors.
 
 The page of a project shows its guests (from all Proxmox clusters, linked to their pages;
 guests the user may not see are listed without details) and its NetBox objects by type: VMs

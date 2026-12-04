@@ -16,6 +16,7 @@ import (
 
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/backup"
 	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/httpx"
 	"github.com/joernott/dcdash/internal/netbox"
@@ -49,6 +50,7 @@ type Backend interface {
 	RenameVLAN(ctx context.Context, id int, name string) error
 	DeleteVLAN(ctx context.Context, id int) error
 	MACs(ctx context.Context) ([]aoscx.MACEntry, error)
+	RunningConfig(ctx context.Context) ([]byte, error)
 	SaveConfig(ctx context.Context) error
 	Close(ctx context.Context) error
 }
@@ -78,6 +80,8 @@ type Service struct {
 	now      func() time.Time
 	// nb receives port and VLAN changes; nil if not configured.
 	nb *netbox.Service
+	// backups of the configurations; nil without SetBackups.
+	backups *backup.Source
 }
 
 // NewService creates the service for the configured switches.
@@ -197,6 +201,9 @@ func errorText(err error) string {
 func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/switches", s.handleSwitches)
 	s.registerNetwork(mux)
+	if s.backups != nil {
+		s.backups.Register(mux, "/api/v1/switches", "switch")
+	}
 }
 
 // SwitchView describes a switch in GET /api/v1/switches.

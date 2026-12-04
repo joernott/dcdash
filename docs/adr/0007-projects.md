@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-19
-- Task: 12.8.1
+- Task: 12.8.1; amended by task 19.2 (tags without prefix, see the end)
 
 ## Context
 
@@ -78,3 +78,18 @@ their NetBox addresses. Without NetBox, projects group only guests.
   same privilege as other option changes (`VM.Config.Options`).
 - The project page queries NetBox by tag for each object type; large projects are paged by
   NetBox and loaded in full (limit 50,000 objects per type, as for other lists).
+
+## Amendment: tags without prefix (task 19.2, 2026-12-04)
+
+Users want project tags without the `project-` prefix. Since dcdash 0.6, the tag of a project
+is its name (`webshop`, not `project-webshop`), in Proxmox and NetBox.
+
+- **Which tags are project tags:** only tags that name a configured project. Without a prefix,
+  dcdash can't recognize tags of deleted projects, so "orphaned" tags are no longer reported,
+  and a tag that existed before a project of the same name was created joins that project.
+- **Migration:** `project-<name>` is still recognized for configured projects. The tag
+  synchronization renames the NetBox tag `project-<name>` to `<name>` (the objects keep it) if
+  `<name>` doesn't exist yet. A guest's Proxmox tag is replaced the next time its projects are
+  changed in dcdash.
+- A project can't have the name of the dcdash tag (`netbox.tag`); the tag synchronization
+  reports this as an error.

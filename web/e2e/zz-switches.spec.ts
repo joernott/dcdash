@@ -81,4 +81,15 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
     .getByRole('button', { name: 'Delete' })
     .click()
   await expect(page.getByText('VLAN 4001 was deleted.')).toBeVisible()
+
+  // Backups (task 19.4): the running configuration is stored in git and downloaded.
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Back up sw1 and download the backup' }).click()
+  expect((await download).suggestedFilename()).toBe('sw1.cfg')
+  await expect(
+    page.getByText('The configuration of sw1 was backed up and downloaded.'),
+  ).toBeVisible()
+  await page.getByRole('link', { name: '← All switches' }).click()
+  await page.getByRole('button', { name: 'Back up all switches' }).click()
+  await expect(page.getByText('1 of 1 backed up, 0 changed.')).toBeVisible()
 })

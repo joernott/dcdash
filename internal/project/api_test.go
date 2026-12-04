@@ -35,7 +35,7 @@ var testUsers = map[string][]string{
 type guests struct{}
 
 func (guests) ProjectGuests(_ context.Context, tag string) ([]project.Guest, []error) {
-	if tag != "project-webshop" {
+	if tag != "webshop" {
 		return nil, nil
 	}
 	return []project.Guest{
@@ -66,6 +66,7 @@ func newEnv(t *testing.T) *env {
 	f.Seed(nbfake.Prefixes, nbfake.Object{"prefix": "192.0.2.0/24"})
 	s := project.New(ctx, config.Projects{Dir: dir}, nb, auditLog, zerolog.Nop())
 	s.SetGuestSource(guests{})
+	nb.SetProjects(s)
 	mux := http.NewServeMux()
 	s.Register(mux)
 	authz := auth.NewAuthorizer(rbac.NewResolver("", nil), auditLog)

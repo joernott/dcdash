@@ -73,13 +73,7 @@ onMounted(async () => {
         <li v-if="list.state.tagError" class="text-danger">
           {{ t('projects.tagError', { error: list.state.tagError }) }}
         </li>
-        <li v-for="o in list.state.orphaned" :key="o" class="text-warning">
-          {{ t('projects.orphaned', { tag: o }) }}
-        </li>
-        <li
-          v-if="!list.state.errors.length && !list.state.tagError && !list.state.orphaned.length"
-          class="text-success"
-        >
+        <li v-if="!list.state.errors.length && !list.state.tagError" class="text-success">
           {{ t('projects.stateOk') }}
         </li>
       </ul>

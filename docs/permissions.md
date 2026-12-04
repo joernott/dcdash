@@ -101,6 +101,7 @@ Instance: the switch name (`switches[].name`). Resources: `port/<interface>` (fo
 | `switch:<switch>:port/<interface>:operate` | Enabling and disabling the port |
 | `switch:<switch>:port/<interface>:write` | Changing the description and the VLANs of the port |
 | `switch:<switch>:vlan/<id>:write` | Creating, renaming and deleting the VLAN |
+| `switch:<switch>:backup:write` | Creating a backup of the configuration and downloading it (see [backups.md](backups.md)) |
 
 Every user with a permission on the switch sees all its VLANs and its inventory.
 
@@ -120,6 +121,7 @@ Instance: the firewall name (`firewalls[].name`).
 | `firewall:<firewall>:alias/<name>:write` | Creating, changing and deleting the alias |
 | `firewall:<firewall>:rule/<interface>:read` | Seeing the filter rules of the interface |
 | `firewall:<firewall>:rule/<interface>:write` | Creating, changing and deleting the rules of the interface (see the lockout guard in [firewalls.md](firewalls.md#lockout-guard)) |
+| `firewall:<firewall>:backup:write` | Creating a backup of the configuration and downloading it (see [backups.md](backups.md)) |
 
 ## Directories
 

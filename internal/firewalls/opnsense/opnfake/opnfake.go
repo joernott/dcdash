@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"html"
 	"net/http"
 	"slices"
 	"strconv"
@@ -244,6 +245,14 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request, seg []string, bod
 	post := r.Method == http.MethodPost
 	ok := func(v any) bool { writeJSON(w, http.StatusOK, v); return true }
 	switch cmd {
+	case "core/backup/download":
+		if post || arg != "this" {
+			return false
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Disposition", "attachment; filename=config-fake.xml")
+		_, _ = w.Write([]byte(s.configXML()))
+		return true
 	case "core/firmware/status":
 		return ok(map[string]any{"status": "none", "product": map[string]any{"product_version": s.Version, "product_name": s.Product}})
 	case "diagnostics/system/system_time":
@@ -593,4 +602,17 @@ func random() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// configXML renders a config.xml with the aliases, so that a change shows in the
+// backup. Called with s held.
+func (s *Server) configXML() string {
+	var b strings.Builder
+	b.WriteString("<?xml version=\"1.0\"?>\n<opnsense>\n  <system>\n    <hostname>" + html.EscapeString(s.Product) + "</hostname>\n  </system>\n  <aliases>\n")
+	for _, a := range s.Aliases {
+		b.WriteString("    <alias><name>" + html.EscapeString(a.Name) + "</name><content>" +
+			html.EscapeString(strings.Join(a.Content, " ")) + "</content></alias>\n")
+	}
+	b.WriteString("  </aliases>\n</opnsense>\n")
+	return b.String()
 }

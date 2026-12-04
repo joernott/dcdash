@@ -212,6 +212,8 @@ type Guest struct {
 	Status   string   `json:"status"`
 	Template bool     `json:"template"`
 	Tags     []string `json:"tags"`
+	// Projects are the projects of the guest: its tags that name a configured project.
+	Projects []string `json:"projects"`
 	Pool     string   `json:"pool"`
 	Lock     string   `json:"lock"`
 	HAState  string   `json:"haState"`
@@ -254,10 +256,15 @@ func splitTags(s string) []string {
 	return out
 }
 
-func toGuest(r Resource) Guest {
-	return Guest{
+func (s *Service) toGuest(r Resource) Guest {
+	tags := splitTags(r.Tags)
+	projects := s.projectsOfTags(tags)
+	if projects == nil {
+		projects = []string{}
+	}
+	return Guest{Projects: projects,
 		Type: r.Type, VMID: r.VMID, Name: r.Name, Node: r.Node, Status: r.Status, Template: r.Template != 0,
-		Tags: splitTags(r.Tags), Pool: r.Pool, Lock: r.Lock, HAState: r.HAState, CPU: r.CPU, MaxCPU: r.MaxCPU,
+		Tags: tags, Pool: r.Pool, Lock: r.Lock, HAState: r.HAState, CPU: r.CPU, MaxCPU: r.MaxCPU,
 		Mem: r.Mem, MaxMem: r.MaxMem, Disk: r.Disk, MaxDisk: r.MaxDisk, Uptime: r.Uptime,
 	}
 }
@@ -280,7 +287,7 @@ func (s *Service) handleResources(w http.ResponseWriter, r *http.Request) {
 			inv.Nodes = append(inv.Nodes, Node{Name: x.Node, Status: x.Status, CPU: x.CPU, MaxCPU: x.MaxCPU,
 				Mem: x.Mem, MaxMem: x.MaxMem, Disk: x.Disk, MaxDisk: x.MaxDisk, Uptime: x.Uptime, Links: c.linksOf(x.Node)})
 		case IsGuestType(x.Type) && can(guestResource(x.Type, x.VMID)):
-			inv.Guests = append(inv.Guests, toGuest(x))
+			inv.Guests = append(inv.Guests, s.toGuest(x))
 		case x.Type == "storage" && can("storage/"+x.Node+"/"+x.Storage):
 			inv.Storage = append(inv.Storage, Storage{Name: x.Storage, Node: x.Node, Status: x.Status, Disk: x.Disk, MaxDisk: x.MaxDisk})
 		}
@@ -352,7 +359,7 @@ func (s *Service) handleGuest(w http.ResponseWriter, r *http.Request) {
 		upstreamError(w, r, err)
 		return
 	}
-	g := toGuest(res)
+	g := s.toGuest(res)
 	g.Name = configName(cfg, g.Name)
 	if live := liveStatus(st); live != "" {
 		g.Status = live
