@@ -1297,7 +1297,8 @@ export interface paths {
     get?: never
     /**
      * Set the projects of a guest
-     * @description Replaces the projects of a guest, its Proxmox tags `project-<name>`; other tags are kept.
+     * @description Replaces the projects of a guest, its Proxmox tags with the project names (and `project-<name>`
+     *     of dcdash 0.5 and earlier); other tags are kept.
      *     Needs `write` on the guest and `project:<name>:objects:write` on every added and
      *     removed project. The guest is then written to NetBox. Audited as `project.assign` and
      *     `project.unassign`.
@@ -1706,8 +1707,7 @@ export interface paths {
     /**
      * List the projects
      * @description The projects the user may read (`project:<name>:objects:read`). Users with access to all
-     *     projects also get the state: invalid project files, tag synchronization errors and
-     *     orphaned tags.
+     *     projects also get the state: invalid project files and tag synchronization errors.
      */
     get: operations['listProjects']
     put?: never
@@ -2395,7 +2395,10 @@ export interface components {
        */
       color: string
       description: string
-      /** @example project-webshop */
+      /**
+       * @description The tag in Proxmox and NetBox
+       * @example webshop
+       */
       tag: string
       /** @description The user may assign objects to the project. */
       canWrite: boolean
@@ -2407,8 +2410,6 @@ export interface components {
         errors: string[]
         /** @description The last tag synchronization to NetBox failed. */
         tagError?: string
-        /** @description NetBox tags with the prefix but without project file. */
-        orphaned: string[]
       }
     }
     /** @enum {string} */
@@ -2593,6 +2594,8 @@ export interface components {
       status: string
       template: boolean
       tags: string[]
+      /** @description Projects of the guest: its tags that name a configured project, or `project-<name>` as written by dcdash 0.5 and earlier. */
+      projects: string[]
       pool: string
       lock: string
       haState: string
@@ -2830,7 +2833,7 @@ export interface components {
       /** @description Start the guest when it's ready. */
       start?: boolean
       description?: string
-      /** @description Projects of the new guest, added as tags project-<name>; each needs `project:<name>:objects:write`. */
+      /** @description Projects of the new guest, added as tags with the project name; each needs `project:<name>:objects:write`. */
       projects?: string[]
       tags?: string[]
     }

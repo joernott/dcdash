@@ -1272,7 +1272,6 @@
     "stateOk": "Alle Projektdateien sind gültig und ihre Tags sind in NetBox.",
     "invalidFile": "Ungültige Projektdatei: {error}",
     "tagError": "Die Tags konnten nicht mit NetBox abgeglichen werden: {error}",
-    "orphaned": "Zum NetBox-Tag {tag} gibt es keine Projektdatei.",
     "breadcrumb": "Pfad",
     "sourceError": "Konnte nicht gelesen werden: {error}",
     "empty": "Zu diesem Projekt gehört noch nichts.",

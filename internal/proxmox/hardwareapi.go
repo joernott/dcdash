@@ -270,10 +270,10 @@ func (s *Service) handleOptions(w http.ResponseWriter, r *http.Request) {
 		var cur []string
 		for _, e := range entries {
 			if e.Key == "tags" && e.Value != nil {
-				cur = projectsOfTags(splitTags(fmt.Sprint(e.Value)))
+				cur = s.projectsOfTags(splitTags(fmt.Sprint(e.Value)))
 			}
 		}
-		next := projectsOfTags(splitTags(nv))
+		next := s.projectsOfTags(splitTags(nv))
 		added := slices.DeleteFunc(slices.Clone(next), func(p string) bool { return slices.Contains(cur, p) })
 		removed := slices.DeleteFunc(slices.Clone(cur), func(p string) bool { return slices.Contains(next, p) })
 		if !s.checkProjects(w, r, added) {

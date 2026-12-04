@@ -44,7 +44,7 @@ action is needed for every row.
 | IPAM: VLAN | view, add, change, delete | VLAN names in the wizard; VLANs created and deleted on switches; project tags on VLANs |
 | DCIM: Device | view, change | Switches (`switches[].netbox_device`) and the comparison of nodes and switches; change: "Update NetBox" sets the cluster, primary IP and serial number |
 | DCIM: Interface | view, change | Switch ports and the primary IP of nodes; change: switch port changes, project tags on ports |
-| Extras: Tag | view, add, change | The `dcdash` tag (create it beforehand); add and change: the project tags `project-<name>` |
+| Extras: Tag | view, add, change | The `dcdash` tag (create it beforehand); add and change: the project tags (the project names) |
 
 dcdash deletes virtual machines and VLANs only if they have the `dcdash` tag. To enforce that
 in NetBox, give the delete action for these two types in a separate permission with the

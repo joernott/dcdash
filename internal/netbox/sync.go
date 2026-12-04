@@ -57,7 +57,7 @@ type Guest struct {
 	MemoryMiB int64
 	Disks     []GuestDisk
 	Networks  []GuestNetwork
-	// Projects are the project tags of the guest (project-<name>).
+	// Projects are the projects of the guest (names, which are the NetBox tag slugs).
 	Projects []string
 }
 
@@ -197,7 +197,7 @@ func (s *Service) syncGuest(ctx context.Context, msg string, g Guest, changes *[
 	vm, err := s.findVM(ctx, clusterID, g.VMID, g.OldName, g.Name)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		tags, _ := projectTagBody([]Tag{{ID: tag, Slug: s.cfg.Tag}}, g.Projects, ids)
+		tags, _ := s.projectTagBody([]Tag{{ID: tag, Slug: s.cfg.Tag}}, g.Projects, ids)
 		if tags == nil {
 			tags = []any{tag}
 		}
@@ -229,7 +229,7 @@ func (s *Service) syncGuest(ctx context.Context, msg string, g Guest, changes *[
 		if f := s.cfg.VMIDField; f != "" && fmt.Sprint(vm.CustomFields[f]) != strconv.Itoa(g.VMID) {
 			body["custom_fields"] = map[string]any{f: g.VMID}
 		}
-		if tags, _ := projectTagBody(vm.Tags, g.Projects, ids); tags != nil {
+		if tags, _ := s.projectTagBody(vm.Tags, g.Projects, ids); tags != nil {
 			body["tags"] = tags
 		}
 		if len(body) > 0 {
@@ -257,7 +257,7 @@ func (s *Service) tagAddresses(ctx context.Context, msg string, vmID int64, proj
 		return err
 	}
 	for _, ip := range ips {
-		tags, _ := projectTagBody(ip.Tags, projects, ids)
+		tags, _ := s.projectTagBody(ip.Tags, projects, ids)
 		if tags == nil {
 			continue
 		}

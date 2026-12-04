@@ -6,6 +6,21 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- **Project tags have no prefix any more:** the tag of the project `webshop` is `webshop` in
+  Proxmox and NetBox, no longer `project-webshop`. dcdash renames the NetBox tags when it
+  synchronizes them (the objects keep them) and still recognizes `project-<name>` on guests
+  until their projects are changed. Every tag that names a project now counts as a project
+  tag, so avoid project names that are used as other tags. A project can't be named like
+  `netbox.tag`.
+
+### Changed
+
+- **Projects:** tags without the `project-` prefix. The projects page no longer lists orphaned
+  tags. `GET /api/v1/proxmox/clusters/{cluster}/resources` and the guest endpoint list the
+  `projects` of each guest.
+
 ### Fixed
 
 - **Documentation:** `docs/netbox.md` lists all object

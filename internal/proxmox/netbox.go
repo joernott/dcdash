@@ -28,12 +28,10 @@ func (s *Service) SetNetBox(nb *netbox.Service) { s.netbox = nb }
 var ctDiskPattern = regexp.MustCompile(`^(rootfs|mp\d+)$`)
 
 // netboxGuest builds the NetBox state of a guest from its configuration.
-func netboxGuest(cluster, typ string, vmid int, cfg map[string]any) netbox.Guest {
+func netboxGuest(cluster, typ string, vmid int, cfg map[string]any, exists func(string) bool) netbox.Guest {
 	g := netbox.Guest{Cluster: cluster, VMID: vmid, Name: configName(cfg, strconv.Itoa(vmid)), Container: typ == TypeLXC}
 	if t, ok := cfg["tags"]; ok && t != nil {
-		for _, p := range projectsOfTags(splitTags(fmt.Sprint(t))) {
-			g.Projects = append(g.Projects, ProjectPrefix+p)
-		}
+		g.Projects = projectsOfTags(splitTags(fmt.Sprint(t)), exists)
 	}
 	num := func(k string, def float64) float64 {
 		if v, err := strconv.ParseFloat(fmt.Sprint(cfg[k]), 64); err == nil && cfg[k] != nil {
@@ -118,7 +116,7 @@ func (s *Service) syncNetBox(ctx context.Context, base audit.Entry, c *Cluster, 
 	if err != nil {
 		return s.netbox.Failed(ctx, base, c.Name()+"/"+guestResource(typ, vmid), fmt.Errorf("read the configuration: %w", err))
 	}
-	g := netboxGuest(c.Name(), typ, vmid, cfg)
+	g := netboxGuest(c.Name(), typ, vmid, cfg, s.projectExists())
 	g.OldName = oldName
 	return s.netbox.SyncGuest(ctx, base, g)
 }
@@ -161,7 +159,7 @@ func (s *Service) NetBoxGuests(ctx context.Context, cluster string) ([]netbox.Gu
 				errs[i] = fmt.Errorf("%s/%d: %w", r.Type, r.VMID, err)
 				return
 			}
-			out[i] = netboxGuest(cluster, r.Type, r.VMID, cfg)
+			out[i] = netboxGuest(cluster, r.Type, r.VMID, cfg, s.projectExists())
 		})
 	}
 	wg.Wait()
@@ -193,7 +191,7 @@ func (s *Service) NetBoxGuest(ctx context.Context, cluster string, container boo
 	if err != nil {
 		return netbox.Guest{}, err
 	}
-	return netboxGuest(cluster, typ, vmid, cfg), nil
+	return netboxGuest(cluster, typ, vmid, cfg, s.projectExists()), nil
 }
 
 // NetBoxNodes returns the nodes of a cluster with their addresses, for the device comparison

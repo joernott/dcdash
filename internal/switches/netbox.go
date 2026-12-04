@@ -34,7 +34,7 @@ func (s *Service) netboxPorts(ctx context.Context, x *sw) (map[string]*PortNetBo
 	}
 	out := make(map[string]*PortNetBox, len(ifcs))
 	for name, i := range ifcs {
-		out[name] = &PortNetBox{ID: i.ID, Projects: netbox.SwitchPortProjects(i)}
+		out[name] = &PortNetBox{ID: i.ID, Projects: s.nb.SwitchPortProjects(i)}
 	}
 	return out, nil
 }

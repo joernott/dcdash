@@ -161,7 +161,7 @@ func (s *Service) SetObjectProject(ctx context.Context, base audit.Entry, typ st
 		return Object{}, ErrNoTag
 	}
 	var want []string
-	for _, p := range ProjectsOf(o.Tags) {
+	for _, p := range s.projectsOf(o.Tags) {
 		if p != tag {
 			want = append(want, p)
 		}
@@ -169,7 +169,7 @@ func (s *Service) SetObjectProject(ctx context.Context, base audit.Entry, typ st
 	if add {
 		want = append(want, tag)
 	}
-	if tags, _ := projectTagBody(o.Tags, want, ids); tags != nil {
+	if tags, _ := s.projectTagBody(o.Tags, want, ids); tags != nil {
 		verb := "remove from "
 		if add {
 			verb = "add to "

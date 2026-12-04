@@ -252,6 +252,7 @@ describe('Deleting a guest', () => {
         status,
         template: false,
         tags: [],
+        projects: [],
         pool: '',
         lock: '',
         haState: '',

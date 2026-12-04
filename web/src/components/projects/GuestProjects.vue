@@ -11,15 +11,15 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import { netboxFailure } from '@/netbox/netbox'
-import { projectsOfTags, useProjectsStore } from '@/stores/projects'
+import { useProjectsStore } from '@/stores/projects'
 import { useToastStore } from '@/stores/toast'
 
-/** The projects of a guest (its tags project-<name>), with a dialog to change them. */
+/** The projects of a guest (its tags with project names), with a dialog to change them. */
 const props = defineProps<{
   cluster: string
   type: 'qemu' | 'lxc'
   vmid: number
-  tags: string[]
+  projects: string[]
   canWrite: boolean
 }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -29,7 +29,7 @@ const { t } = i18n
 const store = useProjectsStore()
 const toast = useToastStore()
 
-const current = computed(() => projectsOfTags(props.tags))
+const current = computed(() => [...props.projects].sort())
 const open = ref(false)
 const selected = ref<string[]>([])
 const busy = ref(false)

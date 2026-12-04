@@ -23,7 +23,7 @@ func TestNetBoxGuest(t *testing.T) {
 		"net1": "virtio=bc:24:11:00:00:02,bridge=vmbr0", "net0": "virtio=BC:24:11:00:00:01,bridge=vmbr0,tag=100",
 		"net10":     "e1000=BC:24:11:00:00:0A,bridge=vmbr1",
 		"ipconfig0": "ip=192.0.2.50/24,gw=192.0.2.1,ip6=2001:db8::50/64", "ipconfig1": "ip=dhcp,ip6=auto",
-	})
+	}, nil)
 	want := netbox.Guest{Cluster: "lab", VMID: 5000, Name: "app1", VCPUs: 8, MemoryMiB: 4096,
 		Disks: []netbox.GuestDisk{{Name: "scsi0", SizeMiB: 20480}, {Name: "virtio1", SizeMiB: 512}},
 		Networks: []netbox.GuestNetwork{
@@ -39,7 +39,7 @@ func TestNetBoxGuest(t *testing.T) {
 		"hostname": "ct1", "cores": float64(2), "rootfs": "local-lvm:vm-5001-disk-0,size=8G",
 		"mp0":  "local-lvm:vm-5001-disk-1,mp=/data,size=16G",
 		"net0": "name=eth0,bridge=vmbr0,hwaddr=BC:24:11:00:00:03,ip=192.0.2.51/24,gw=192.0.2.1,tag=150,type=veth",
-	})
+	}, nil)
 	want = netbox.Guest{Cluster: "lab", VMID: 5001, Name: "ct1", Container: true, VCPUs: 2, MemoryMiB: 512,
 		Disks:    []netbox.GuestDisk{{Name: "mp0", SizeMiB: 16384}, {Name: "rootfs", SizeMiB: 8192}},
 		Networks: []netbox.GuestNetwork{{Name: "eth0", MAC: "BC:24:11:00:00:03", VLAN: 150, Addresses: []string{"192.0.2.51/24"}}}}

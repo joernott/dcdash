@@ -707,7 +707,7 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
 - [x] **19.1** docs/netbox.md: list all object permissions the NetBox token needs, per object
   type and action, including the project tags (tags, prefixes, IP ranges, VLANs, interfaces)
   and the device comparison
-- [ ] **19.2** Project tags without prefix: the tag of project `webshop` is `webshop` in
+- [x] **19.2** Project tags without prefix: the tag of project `webshop` is `webshop` in
   Proxmox and NetBox (was `project-webshop`). Only tags that name a configured project are
   project tags. Existing `project-<name>` tags are still recognized; NetBox tags are renamed,
   guest tags are replaced at the next change of the guest's projects. A project must not be

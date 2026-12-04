@@ -1272,7 +1272,6 @@
     "stateOk": "All project files are valid and their tags are in NetBox.",
     "invalidFile": "Invalid project file: {error}",
     "tagError": "The tags could not be synchronized to NetBox: {error}",
-    "orphaned": "The NetBox tag {tag} has no project file.",
     "breadcrumb": "Path",
     "sourceError": "Could not be read: {error}",
     "empty": "Nothing belongs to this project yet.",

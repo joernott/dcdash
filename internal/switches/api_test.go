@@ -193,7 +193,7 @@ func TestNetBoxWriteBack(t *testing.T) {
 	ctx := context.Background()
 	e := newAPIEnv(t, true)
 	dev := e.nb.Seed(nbfake.Devices, nbfake.Object{"name": "sw1-nb"})
-	project := e.nb.Seed(nbfake.Tags, nbfake.Object{"name": "Webshop", "slug": "project-webshop"})
+	project := e.nb.Seed(nbfake.Tags, nbfake.Object{"name": "Webshop", "slug": "webshop"})
 	e.nb.Seed(nbfake.DevIfaces, nbfake.Object{"name": "1/1/2", "device": dev, "tags": []int64{project}})
 	e.nb.Seed(nbfake.DevIfaces, nbfake.Object{"name": "1/1/5", "device": dev})
 	e.nb.Seed(nbfake.VLANs, nbfake.Object{"vid": int64(10), "name": "servers"})

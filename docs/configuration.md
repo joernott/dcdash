@@ -520,7 +520,7 @@ them: dcdash never checks a login against `directories`. See
 
 ## projects
 
-Projects group objects with the tag `project-<name>`. See [projects.md](projects.md).
+Projects group objects with a tag, the project name. See [projects.md](projects.md).
 
 | Key | Type | Default | Description |
 |---|---|---|---|

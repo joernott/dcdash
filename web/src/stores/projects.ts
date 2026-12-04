@@ -7,17 +7,6 @@ import { api, unwrap, type Schemas } from '@/api/client'
 
 export type Project = Schemas['Project']
 
-/** The tag prefix of projects. */
-export const PROJECT_PREFIX = 'project-'
-
-/** The project names of Proxmox tags. */
-export function projectsOfTags(tags: string[]): string[] {
-  return tags
-    .filter((t) => t.startsWith(PROJECT_PREFIX))
-    .map((t) => t.slice(PROJECT_PREFIX.length))
-    .sort()
-}
-
 export const useProjectsStore = defineStore('projects', () => {
   const projects = ref<Project[]>([])
   const loaded = ref(false)

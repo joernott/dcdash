@@ -33,6 +33,8 @@ type Service struct {
 	records      RecordSource
 	nodes        NodeSource
 	switches     SwitchSource
+	// projects are the configured projects; nil without projects.
+	projects Projects
 }
 
 // NewService creates the module.

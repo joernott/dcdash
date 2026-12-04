@@ -531,7 +531,7 @@ entry can't be stored, it is written to the application log as an error instead.
 | `firewall.service.restart`, `firewall.wireguard.update`, `firewall.ipsec.restart` | A service or IPsec tunnel was restarted, or a WireGuard peer enabled or disabled; `target` is `<firewall>/service/<id>`, `<firewall>/ipsec/<connection>` or `<firewall>/wireguard/<peer>` |
 | `firewall.alias.create`, `firewall.alias.update`, `firewall.alias.delete` | An alias change; `target` is `<firewall>/alias/<name>`, `details` contain type, content and the previous values |
 | `firewall.rule.create`, `firewall.rule.update`, `firewall.rule.delete` | A filter rule change; `target` is `<firewall>/rule/<interface>`, `details` contain the rule, the previous rule and `rolledBack` if dcdash couldn't reach the firewall afterwards and OPNsense restores the rules (the result is then a failure), or `lockedOut` if that happens on a firewall without savepoints (the change stays) |
-| `project.tags` | dcdash created or changed project tags in NetBox; actor `dcdash`, `details` list the created, changed and orphaned tags |
+| `project.tags` | dcdash created or changed project tags in NetBox; actor `dcdash`, `details` list the created, changed and renamed tags |
 
 ## Security review
 

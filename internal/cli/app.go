@@ -215,8 +215,11 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		}
 		nb.SetDeviceSources(ns, sws)
 	}
-	// Projects (task 12.8): groups of objects with the tag project-<name>.
+	// Projects (tasks 12.8, 19.2): groups of objects tagged with the project name.
 	projects := project.New(ctx, cfg.Projects, nb, auditLog, log)
+	if nb != nil {
+		nb.SetProjects(projects)
+	}
 	a.runners = append(a.runners, projects.Run)
 	a.statusChecks = append(a.statusChecks, projects.StatusChecks()...)
 	a.routes = append(a.routes, projects.Register)

@@ -4,6 +4,7 @@ package nbfake
 
 import (
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -30,5 +31,13 @@ func NewService(t testing.TB, auditLog *audit.Log) (*Server, *netbox.Service) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	nb.SetProjects(Projects{"webshop", "intranet"})
 	return f, nb
 }
+
+// Projects implements netbox.Projects with a list of project names. NewService
+// uses the projects webshop and intranet.
+type Projects []string
+
+// Exists reports whether name is in the list.
+func (p Projects) Exists(name string) bool { return slices.Contains(p, name) }

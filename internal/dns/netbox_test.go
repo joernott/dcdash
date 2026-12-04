@@ -51,7 +51,7 @@ func TestRecordsWrittenToNetBox(t *testing.T) {
 func TestRecordProjects(t *testing.T) {
 	e := newAPIEnv(t)
 	f, nb := nbfake.NewService(t, e.audit)
-	f.Seed(nbfake.Tags, nbfake.Object{"name": "Webshop", "slug": "project-webshop"})
+	f.Seed(nbfake.Tags, nbfake.Object{"name": "Webshop", "slug": "webshop"})
 	e.svc.SetNetBox(nb)
 	path := base + "/cf/zones/example.org/records"
 	var rs dns.RecordSet

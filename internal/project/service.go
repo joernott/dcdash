@@ -33,9 +33,8 @@ type Service struct {
 	errs     []string
 	// synced is the state of the projects that was last synchronized to
 	// NetBox successfully; empty if the next load must synchronize.
-	synced   string
-	tagErr   string
-	orphaned []string
+	synced string
+	tagErr string
 
 	// guests lists the guests of a project; nil without Proxmox.
 	guests GuestSource
@@ -98,9 +97,8 @@ func (s *Service) syncTags(ctx context.Context, ps []Project, state string) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	res, err := s.nb.SyncProjectTags(ctx, TagPrefix, want)
+	res, err := s.nb.SyncProjectTags(ctx, want)
 	s.mu.Lock()
-	s.orphaned = res.Orphaned
 	if err != nil {
 		s.tagErr = err.Error()
 		s.synced = ""
@@ -111,11 +109,11 @@ func (s *Service) syncTags(ctx context.Context, ps []Project, state string) {
 	if err != nil {
 		s.log.Warn().Err(err).Msg("project tags not synchronized to NetBox")
 	}
-	if len(res.Created)+len(res.Updated) == 0 && err == nil {
+	if len(res.Created)+len(res.Updated)+len(res.Renamed) == 0 && err == nil {
 		return
 	}
 	e := audit.Entry{Actor: "dcdash", ActorSource: "system", Action: AuditTags, Target: "netbox", Result: audit.ResultSuccess,
-		Details: map[string]any{"created": res.Created, "updated": res.Updated, "orphaned": res.Orphaned}}
+		Details: map[string]any{"created": res.Created, "updated": res.Updated, "renamed": res.Renamed}}
 	if err != nil {
 		e.Result = audit.ResultFailure
 		e.Details["error"] = err.Error()
@@ -177,14 +175,13 @@ func (s *Service) Exists(name string) bool {
 type State struct {
 	Errors   []string `json:"errors"`
 	TagError string   `json:"tagError,omitempty"`
-	Orphaned []string `json:"orphaned"`
 }
 
 // State returns the load and synchronization state.
 func (s *Service) State() State {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return State{Errors: append([]string{}, s.errs...), TagError: s.tagErr, Orphaned: append([]string{}, s.orphaned...)}
+	return State{Errors: append([]string{}, s.errs...), TagError: s.tagErr}
 }
 
 // StatusChecks returns the check for the overview page.

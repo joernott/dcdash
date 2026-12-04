@@ -254,7 +254,7 @@ type CreateRequest struct {
 	Start       bool     `json:"start,omitempty"`
 	Description string   `json:"description,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
-	// Projects are added as tags project-<name>; each needs write on the
+	// Projects are added as tags with the project name; each needs write on the
 	// project.
 	Projects []string `json:"projects,omitempty"`
 }
@@ -837,14 +837,16 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		writeRequestError(w, r, err)
 		return
 	}
-	// Projects are tags project-<name> (task 12.8.3); also project tags given
-	// as tags need the project permission.
+	// Projects are tags with the project name (tasks 12.8.3, 19.2); also project tags
+	// given as tags need the project permission.
+	projects := slices.Concat(req.Projects, s.projectsOfTags(req.Tags))
 	for _, p := range req.Projects {
-		if !slices.Contains(req.Tags, ProjectPrefix+p) {
-			req.Tags = append(req.Tags, ProjectPrefix+p)
+		if !slices.Contains(req.Tags, p) {
+			req.Tags = append(req.Tags, p)
 		}
 	}
-	if !s.checkProjects(w, r, projectsOfTags(req.Tags)) {
+	slices.Sort(projects)
+	if !s.checkProjects(w, r, slices.Compact(projects)) {
 		return
 	}
 	ctx := r.Context()

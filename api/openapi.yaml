@@ -29,7 +29,7 @@ tags:
   - name: netbox
     description: "NetBox: VLANs, prefixes and free addresses; write-back of changes"
   - name: projects
-    description: "Projects: groups of objects with the tag project-<name>"
+    description: "Projects: groups of objects tagged with the project name"
   - name: firewalls
     description: "OPNsense firewalls: health, VPN, aliases and filter rules"
   - name: directories
@@ -1870,7 +1870,8 @@ paths:
       operationId: setGuestProjects
       summary: Set the projects of a guest
       description: |
-        Replaces the projects of a guest, its Proxmox tags `project-<name>`; other tags are kept.
+        Replaces the projects of a guest, its Proxmox tags with the project names (and `project-<name>`
+        of dcdash 0.5 and earlier); other tags are kept.
         Needs `write` on the guest and `project:<name>:objects:write` on every added and
         removed project. The guest is then written to NetBox. Audited as `project.assign` and
         `project.unassign`.
@@ -2479,8 +2480,7 @@ paths:
       summary: List the projects
       description: |
         The projects the user may read (`project:<name>:objects:read`). Users with access to all
-        projects also get the state: invalid project files, tag synchronization errors and
-        orphaned tags.
+        projects also get the state: invalid project files and tag synchronization errors.
       responses:
         "200":
           description: Projects.
@@ -3599,7 +3599,7 @@ components:
         title: { type: string }
         color: { type: string, description: 6 hex digits, examples: [2196f3] }
         description: { type: string }
-        tag: { type: string, examples: [project-webshop] }
+        tag: { type: string, description: The tag in Proxmox and NetBox, the project name., examples: [webshop] }
         canWrite: { type: boolean, description: The user may assign objects to the project. }
 
     ProjectList:
@@ -3609,11 +3609,10 @@ components:
         projects: { type: array, items: { $ref: "#/components/schemas/Project" } }
         state:
           type: object
-          required: [errors, orphaned]
+          required: [errors]
           properties:
             errors: { type: array, items: { type: string }, description: Invalid project files. }
             tagError: { type: string, description: The last tag synchronization to NetBox failed. }
-            orphaned: { type: array, items: { type: string }, description: NetBox tags with the prefix but without project file. }
 
     ProjectObjectType:
       type: string
@@ -3831,7 +3830,7 @@ components:
 
     ProxmoxGuest:
       type: object
-      required: [type, vmid, name, node, status, template, tags, pool, lock, haState, cpu, maxCpu, mem, maxMem, disk, maxDisk, uptime]
+      required: [type, vmid, name, node, status, template, tags, projects, pool, lock, haState, cpu, maxCpu, mem, maxMem, disk, maxDisk, uptime]
       properties:
         type: { type: string, enum: [qemu, lxc] }
         vmid: { type: integer }
@@ -3842,6 +3841,12 @@ components:
         tags:
           type: array
           items: { type: string }
+        projects:
+          type: array
+          items: { type: string }
+          description: >-
+            Projects of the guest: its tags that name a configured project, or `project-<name>`
+            as written by dcdash 0.5 and earlier.
         pool: { type: string }
         lock: { type: string }
         haState: { type: string }
@@ -4077,7 +4082,7 @@ components:
         projects:
           type: array
           items: { type: string }
-          description: Projects of the new guest, added as tags project-<name>; each needs `project:<name>:objects:write`.
+          description: Projects of the new guest, added as tags with the project name; each needs `project:<name>:objects:write`.
         tags:
           type: array
           items: { type: string }

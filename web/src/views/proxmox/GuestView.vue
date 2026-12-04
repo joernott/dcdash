@@ -180,7 +180,7 @@ onBeforeUnmount(() => clearInterval(timer))
               :cluster="cluster"
               :type="type"
               :vmid="vmid"
-              :tags="guest.tags"
+              :projects="guest.projects"
               :can-write="session.can(`proxmox:${cluster}:${type}/${vmid}:write`)"
               @changed="load"
             />
