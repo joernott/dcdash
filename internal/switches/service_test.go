@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/backup"
 	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/netbox"
 	"github.com/joernott/dcdash/internal/netbox/nbfake"
@@ -36,6 +38,7 @@ var testUsers = map[string][]string{
 	"operator": {"switch:sw1:port/*:operate"},
 	"netops":   {"switch:sw1:*:read", "switch:sw1:port/1/1/5:write", "switch:sw1:vlan/4*:write"},
 	"other":    {"dhcp:*:*:admin"},
+	"backup":   {"switch:*:*:read", "switch:sw1:backup:write"},
 }
 
 type apiEnv struct {
@@ -44,6 +47,8 @@ type apiEnv struct {
 	svc      *switches.Service
 	audit    *audit.Log
 	nb       *nbfake.Server
+	// backupDir is the backup repository of the switches.
+	backupDir string
 }
 
 // newAPIEnv creates sw1 (NetBox device "sw1-nb" if withNetBox) and sw2 (wrong password in
@@ -73,6 +78,12 @@ func newAPIEnv(t *testing.T, withNetBox ...bool) *apiEnv {
 	if e.svc, err = switches.NewService(cfgs, auditLog, zerolog.Nop()); err != nil {
 		t.Fatal(err)
 	}
+	e.backupDir = filepath.Join(t.TempDir(), "switches")
+	repo, err := backup.Open(e.backupDir, config.BackupRepo{}, zerolog.Nop())
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.svc.SetBackups(repo)
 	if len(withNetBox) > 0 && withNetBox[0] {
 		var nb *netbox.Service
 		e.nb, nb = nbfake.NewService(t, auditLog)

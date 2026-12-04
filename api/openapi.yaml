@@ -31,11 +31,11 @@ tags:
   - name: projects
     description: "Projects: groups of objects tagged with the project name"
   - name: firewalls
-    description: "OPNsense firewalls: health, VPN, aliases and filter rules"
+    description: "OPNsense firewalls: health, VPN, aliases, filter rules and backups"
   - name: directories
     description: "Active Directory domains (Windows and Samba): users, groups and passwords"
   - name: switches
-    description: "Aruba CX switches: inventory, health, ports, VLANs and MAC addresses"
+    description: "Aruba CX switches: inventory, health, ports, VLANs, MAC addresses and backups"
 
 paths:
   /healthz:
@@ -2110,6 +2110,71 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/switches/backup:
+    post:
+      tags: [switches]
+      operationId: backupAllSwitches
+      summary: Back up all switches
+      description: |
+        Reads the configuration (the running configuration in CLI format) of every switch the user may back up
+        (`switch:<name>:backup:write`) and commits the changed files in one commit to the
+        repository `<data_dir>/backups/switches`, which is pushed to its upstream if configured
+        (`backups.switches`). A switch that can't be read is listed with its error. Audited as
+        `switch.backup` per switch.
+      responses:
+        "200":
+          description: The result per switch.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupAllResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/switches/{switch}/backup:
+    post:
+      tags: [switches]
+      operationId: backupSwitch
+      summary: Back up a switch
+      description: |
+        Reads the configuration (the running configuration in CLI format) of the switch and commits it to the backup
+        repository, as for all switches. Needs `switch:<name>:backup:write`. Audited as
+        `switch.backup`. Download the file with GET.
+      parameters:
+        - $ref: "#/components/parameters/SwitchName"
+      responses:
+        "200":
+          description: The backup is stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/Upstream" }
+        default:
+          $ref: "#/components/responses/Error"
+    get:
+      tags: [switches]
+      operationId: downloadSwitchBackup
+      summary: Download the last backup of a switch
+      description: |
+        The last stored backup as a file (`<name>.cfg`). It contains secrets, so it needs
+        `switch:<name>:backup:write` like creating one. Audited as `switch.backup.download`;
+        `no_backup` (404) if there is none yet.
+      parameters:
+        - $ref: "#/components/parameters/SwitchName"
+      responses:
+        "200":
+          description: The backup file.
+          content:
+            text/plain:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/switches/macs:
     get:
       tags: [switches]
@@ -2150,6 +2215,71 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/firewalls/backup:
+    post:
+      tags: [firewalls]
+      operationId: backupAllFirewalls
+      summary: Back up all firewalls
+      description: |
+        Reads the configuration (config.xml) of every firewall the user may back up
+        (`firewall:<name>:backup:write`) and commits the changed files in one commit to the
+        repository `<data_dir>/backups/firewalls`, which is pushed to its upstream if configured
+        (`backups.firewalls`). A firewall that can't be read is listed with its error. Audited as
+        `firewall.backup` per firewall.
+      responses:
+        "200":
+          description: The result per firewall.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupAllResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/firewalls/{firewall}/backup:
+    post:
+      tags: [firewalls]
+      operationId: backupFirewall
+      summary: Back up a firewall
+      description: |
+        Reads the configuration (config.xml) of the firewall and commits it to the backup
+        repository, as for all firewalls. Needs `firewall:<name>:backup:write`. Audited as
+        `firewall.backup`. Download the file with GET.
+      parameters:
+        - $ref: "#/components/parameters/FirewallName"
+      responses:
+        "200":
+          description: The backup is stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/Upstream" }
+        default:
+          $ref: "#/components/responses/Error"
+    get:
+      tags: [firewalls]
+      operationId: downloadFirewallBackup
+      summary: Download the last backup of a firewall
+      description: |
+        The last stored backup as a file (`<name>.xml`). It contains secrets, so it needs
+        `firewall:<name>:backup:write` like creating one. Audited as `firewall.backup.download`;
+        `no_backup` (404) if there is none yet.
+      parameters:
+        - $ref: "#/components/parameters/FirewallName"
+      responses:
+        "200":
+          description: The backup file.
+          content:
+            application/xml:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/firewalls/{firewall}/health:
     get:
       tags: [firewalls]
@@ -3827,6 +3957,25 @@ components:
           properties:
             ui: { type: string }
             ssh: { type: string }
+
+    BackupResult:
+      type: object
+      description: The backup of a switch or firewall in its git repository.
+      required: [name, file, commit, changed, pushed]
+      properties:
+        name: { type: string, description: The switch or firewall. }
+        file: { type: string, description: "The file in the repository, <name>.cfg or <name>.xml.", examples: [sw1.cfg] }
+        commit: { type: string, description: The commit with the file; the previous one if nothing changed. }
+        changed: { type: boolean, description: False if the configuration was unchanged (no new commit). }
+        pushed: { type: boolean, description: The commit is on the upstream; false without upstream. }
+        pushError: { type: string, description: The push failed; the commit is kept and pushed with the next backup. }
+        error: { type: string, description: The configuration could not be read or committed. }
+
+    BackupAllResult:
+      type: object
+      required: [results]
+      properties:
+        results: { type: array, items: { $ref: "#/components/schemas/BackupResult" } }
 
     ProxmoxGuest:
       type: object

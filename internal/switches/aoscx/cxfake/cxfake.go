@@ -10,7 +10,10 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -172,6 +175,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, filter(map[string]any{
 			"hostname": s.Hostname, "platform_name": s.Platform, "software_version": s.Firmware, "boot_time": s.BootTime,
 		}, r))
+	case path == "/configs/running-config" && r.Method == http.MethodGet:
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte(s.runningConfig()))
 	case path == "/system/subsystems" && r.Method == http.MethodGet:
 		out := map[string]any{}
 		for k, p := range s.Subsystems {
@@ -242,4 +248,21 @@ func random() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+// runningConfig renders a CLI configuration from the hostname, the VLANs and the port
+// descriptions, so that a change shows in the backup. Called with s held.
+func (s *Server) runningConfig() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "!\n!Version ArubaOS-CX %s\nhostname %s\n", s.Firmware, s.Hostname)
+	for _, id := range slices.Sorted(maps.Keys(s.VLANs)) {
+		fmt.Fprintf(&b, "vlan %d\n    name %s\n", id, s.VLANs[id].Name)
+	}
+	for _, n := range slices.Sorted(maps.Keys(s.Ports)) {
+		fmt.Fprintf(&b, "interface %s\n", n)
+		if d := s.Ports[n].Description; d != "" {
+			fmt.Fprintf(&b, "    description %s\n", d)
+		}
+	}
+	return b.String()
 }

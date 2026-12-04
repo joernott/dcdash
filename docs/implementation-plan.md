@@ -712,15 +712,15 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   project tags. Existing `project-<name>` tags are still recognized; NetBox tags are renamed,
   guest tags are replaced at the next change of the guest's projects. A project must not be
   named like `netbox.tag`
-- [ ] **19.3** Backup repositories: `backups.switches` and `backups.firewalls`, each a git
+- [x] **19.3** Backup repositories: `backups.switches` and `backups.firewalls`, each a git
   repository in `<data_dir>/backups/switches` and `<data_dir>/backups/firewalls` (go-git, no
   `git` binary); one commit per backup; optional push to an upstream over SSH with a deploy
   key and a pinned host key (`known_hosts`)
-- [ ] **19.4** Switch backups: the running configuration of an Aruba CX switch; a "Backup"
+- [x] **19.4** Switch backups: the running configuration of an Aruba CX switch; a "Backup"
   button on the details page creates, stores and downloads it; a central "Backup" button on
   the Switches overview backs up all switches the user may back up. Permission
   `switch:<name>:backup:write`, audit `switch.backup`
-- [ ] **19.5** Firewall backups: the OPNsense `config.xml`, buttons as for switches. Permission
+- [x] **19.5** Firewall backups: the OPNsense `config.xml`, buttons as for switches. Permission
   `firewall:<name>:backup:write`, audit `firewall.backup`
-- [ ] **19.6** Scheduled backups: `backups.schedule` (daily time, for example `"02:00"`) backs
-  up all switches and firewalls; audited with the user `system`
+- [x] **19.6** Scheduled backups: `backups.schedule` (daily time, for example `"02:00"`) backs
+  up all switches and firewalls; audited with the actor `dcdash` and the source `system`

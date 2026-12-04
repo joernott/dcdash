@@ -211,6 +211,10 @@ uptime and two tabs:
 Changes take effect immediately and are saved to the startup configuration, which takes a
 few seconds. See [switches.md](switches.md).
 
+**Backups:** the archive icon on the overview backs up the configuration of all switches you
+may back up; the download icon on the details page backs up one switch and downloads the
+file. See [backups.md](backups.md).
+
 ## Firewalls
 
 The Firewalls page shows every firewall with its version, uptime, memory and the UI and SSH
@@ -225,7 +229,9 @@ of a firewall opens its details page with four tabs:
   the change with a savepoint: if dcdash can't reach the firewall afterwards, OPNsense
   restores the previous rules within a minute, and the page tells you.
 
-See [firewalls.md](firewalls.md).
+The archive icon on the overview backs up the configuration of all firewalls you may back
+up; the download icon on the details page backs up one firewall and downloads the file. See
+[firewalls.md](firewalls.md) and [backups.md](backups.md).
 
 ## Directories
 

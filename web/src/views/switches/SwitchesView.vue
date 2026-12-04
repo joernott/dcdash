@@ -15,6 +15,7 @@ import BaseSelect from '@/components/ui/BaseSelect.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import LinkButtons from '@/components/ui/LinkButtons.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import { useBackup } from '@/backup/backup'
 import { uptimeDays, type SwitchInfo } from '@/switches/switches'
 
 /**
@@ -105,6 +106,10 @@ function selectTab(next: Tab) {
   void router.replace({ query: { tab: next } })
 }
 
+// Backups (task 19.4): one switch on its page, all on the overview.
+const backups = useBackup('switches')
+const canBackupAll = computed(() => switches.value.some((s) => backups.can(s.name)))
+
 function sshUrl(host: string) {
   return `ssh://${host}`
 }
@@ -160,6 +165,15 @@ onMounted(load)
             :disabled="!macQuery.trim()"
           />
           <IconButton
+            v-if="canBackupAll"
+            icon="backup"
+            :label="t('switches.backupAll')"
+            size="md"
+            variant="secondary"
+            :loading="backups.busy.value === '*'"
+            @click="backups.all"
+          />
+          <IconButton
             icon="refresh"
             :label="t('home.refresh')"
             size="md"
@@ -169,15 +183,26 @@ onMounted(load)
           />
         </div>
       </form>
-      <IconButton
-        v-else
-        icon="refresh"
-        :label="t('home.refresh')"
-        size="md"
-        variant="secondary"
-        :loading="loading"
-        @click="refresh"
-      />
+      <div v-else class="flex gap-3">
+        <IconButton
+          v-if="current && backups.can(current.name)"
+          icon="download"
+          :label="t('backup.device', { name: current.name })"
+          size="md"
+          variant="secondary"
+          :loading="backups.busy.value === current.name"
+          :disabled="current.status !== 'ok'"
+          @click="backups.one(current.name)"
+        />
+        <IconButton
+          icon="refresh"
+          :label="t('home.refresh')"
+          size="md"
+          variant="secondary"
+          :loading="loading"
+          @click="refresh"
+        />
+      </div>
     </div>
 
     <p

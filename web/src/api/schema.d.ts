@@ -1449,6 +1449,58 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/switches/backup': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Back up all switches
+     * @description Reads the configuration (the running configuration in CLI format) of every switch the user may back up
+     *     (`switch:<name>:backup:write`) and commits the changed files in one commit to the
+     *     repository `<data_dir>/backups/switches`, which is pushed to its upstream if configured
+     *     (`backups.switches`). A switch that can't be read is listed with its error. Audited as
+     *     `switch.backup` per switch.
+     */
+    post: operations['backupAllSwitches']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/switches/{switch}/backup': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Download the last backup of a switch
+     * @description The last stored backup as a file (`<name>.cfg`). It contains secrets, so it needs
+     *     `switch:<name>:backup:write` like creating one. Audited as `switch.backup.download`;
+     *     `no_backup` (404) if there is none yet.
+     */
+    get: operations['downloadSwitchBackup']
+    put?: never
+    /**
+     * Back up a switch
+     * @description Reads the configuration (the running configuration in CLI format) of the switch and commits it to the backup
+     *     repository, as for all switches. Needs `switch:<name>:backup:write`. Audited as
+     *     `switch.backup`. Download the file with GET.
+     */
+    post: operations['backupSwitch']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/switches/macs': {
     parameters: {
       query?: never
@@ -1486,6 +1538,58 @@ export interface paths {
     get: operations['listFirewalls']
     put?: never
     post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/firewalls/backup': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Back up all firewalls
+     * @description Reads the configuration (config.xml) of every firewall the user may back up
+     *     (`firewall:<name>:backup:write`) and commits the changed files in one commit to the
+     *     repository `<data_dir>/backups/firewalls`, which is pushed to its upstream if configured
+     *     (`backups.firewalls`). A firewall that can't be read is listed with its error. Audited as
+     *     `firewall.backup` per firewall.
+     */
+    post: operations['backupAllFirewalls']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/firewalls/{firewall}/backup': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Download the last backup of a firewall
+     * @description The last stored backup as a file (`<name>.xml`). It contains secrets, so it needs
+     *     `firewall:<name>:backup:write` like creating one. Audited as `firewall.backup.download`;
+     *     `no_backup` (404) if there is none yet.
+     */
+    get: operations['downloadFirewallBackup']
+    put?: never
+    /**
+     * Back up a firewall
+     * @description Reads the configuration (config.xml) of the firewall and commits it to the backup
+     *     repository, as for all firewalls. Needs `firewall:<name>:backup:write`. Audited as
+     *     `firewall.backup`. Download the file with GET.
+     */
+    post: operations['backupFirewall']
     delete?: never
     options?: never
     head?: never
@@ -2583,6 +2687,29 @@ export interface components {
         ui?: string
         ssh?: string
       }
+    }
+    /** @description The backup of a switch or firewall in its git repository. */
+    BackupResult: {
+      /** @description The switch or firewall. */
+      name: string
+      /**
+       * @description The file in the repository, <name>.cfg or <name>.xml.
+       * @example sw1.cfg
+       */
+      file: string
+      /** @description The commit with the file; the previous one if nothing changed. */
+      commit: string
+      /** @description False if the configuration was unchanged (no new commit). */
+      changed: boolean
+      /** @description The commit is on the upstream; false without upstream. */
+      pushed: boolean
+      /** @description The push failed; the commit is kept and pushed with the next backup. */
+      pushError?: string
+      /** @description The configuration could not be read or committed. */
+      error?: string
+    }
+    BackupAllResult: {
+      results: components['schemas']['BackupResult'][]
     }
     ProxmoxGuest: {
       /** @enum {string} */
@@ -6568,6 +6695,84 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  backupAllSwitches: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The result per switch. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackupAllResult']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      default: components['responses']['Error']
+    }
+  }
+  downloadSwitchBackup: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Switch name from the configuration. */
+        switch: components['parameters']['SwitchName']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The backup file. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'text/plain': string
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      default: components['responses']['Error']
+    }
+  }
+  backupSwitch: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Switch name from the configuration. */
+        switch: components['parameters']['SwitchName']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The backup is stored. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackupResult']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
   searchSwitchMACs: {
     parameters: {
       query: {
@@ -6616,6 +6821,84 @@ export interface operations {
         }
       }
       401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  backupAllFirewalls: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The result per firewall. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackupAllResult']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      default: components['responses']['Error']
+    }
+  }
+  downloadFirewallBackup: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Firewall name from the configuration. */
+        firewall: components['parameters']['FirewallName']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The backup file. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/xml': string
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      default: components['responses']['Error']
+    }
+  }
+  backupFirewall: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Firewall name from the configuration. */
+        firewall: components['parameters']['FirewallName']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The backup is stored. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackupResult']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      502: components['responses']['Upstream']
       default: components['responses']['Error']
     }
   }

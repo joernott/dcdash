@@ -707,6 +707,7 @@
     }
   },
   "firewalls": {
+    "backupAll": "Back up all firewalls",
     "firewall": "Firewall",
     "all": "All firewalls",
     "back": "All firewalls",
@@ -851,6 +852,7 @@
     }
   },
   "switches": {
+    "backupAll": "Back up all switches",
     "switch": "Switch",
     "all": "All switches",
     "back": "All switches",
@@ -963,7 +965,17 @@
       "switchFailed": "{switch} could not be searched: {error}"
     }
   },
+  "backup": {
+    "device": "Back up {name} and download the backup",
+    "done": "The configuration of {name} was backed up and downloaded.",
+    "unchanged": "The configuration of {name} is unchanged since the last backup. The backup was downloaded.",
+    "allDone": "{ok} of {total} backed up, {changed} changed.",
+    "failed": "The backup of {name} failed: {error}",
+    "notPushed": "The backup was stored, but not pushed to the upstream repository: {error}"
+  },
   "errors": {
+    "no_backup": "There is no backup yet.",
+    "backup_failed": "The backup could not be stored: {message}",
     "unknown": "Something went wrong: {message}",
     "network_error": "The server cannot be reached. Check your connection and try again.",
     "internal_error": "An internal error occurred. Please try again later.",

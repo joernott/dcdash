@@ -147,6 +147,13 @@ as `netbox.sync`.
 The "Projects" column shows the projects of each port's NetBox interface; "Change projects"
 adds the port to projects or removes it (see [projects.md](projects.md)).
 
+## Backups
+
+The archive icon on the overview backs up the running configuration of all switches, the
+download icon on the details page backs up one switch and downloads the file. dcdash keeps
+the backups in a git repository and can push them upstream and back up daily; see
+[backups.md](backups.md).
+
 ## Health
 
 The overview page shows each switch with model, host name and firmware, or why it isn't
@@ -170,6 +177,7 @@ Permissions have the form `switch:<switch>:<resource>:<action>`. Resources are
 | `switch:<switch>:port/<port>:operate` | Enabling and disabling the port |
 | `switch:<switch>:port/<port>:write` | Changing the description and VLANs of the port |
 | `switch:<switch>:vlan/<id>:write` | Creating, renaming and deleting the VLAN |
+| `switch:<switch>:backup:write` | Creating a backup of the configuration and downloading it |
 
 Examples: `switch:*:port/1/1/*:operate` (enable and disable the ports of the first member of
 all switches), `switch:sw-core:vlan/4*:write` (VLANs 4, 40-49 and 400-4094 on sw-core). A
@@ -182,3 +190,4 @@ to network administrators. See [security.md](security.md#switch-permissions).
 |---|---|
 | `switch.port.update` | `target` is `<switch>/<port>`; `details` contain the state before and after, the change, whether the configuration was saved, and the outcome of the NetBox write-back |
 | `switch.vlan.create`, `switch.vlan.update`, `switch.vlan.delete` | `target` is `<switch>/vlan/<id>`; `details` contain the ID, the name (and the previous name), whether the configuration was saved, and the NetBox outcome |
+| `switch.backup`, `switch.backup.download` | A backup was created or downloaded, see [backups.md](backups.md#audit) |

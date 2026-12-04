@@ -32,6 +32,7 @@ one configuration. Hidden files, subdirectories and other extensions (`*.yaml.dp
 | `60_dhcp.yaml` | `dhcp` |
 | `70_firewalls.yaml` | `firewalls` |
 | `80_switches.yaml` | `switches` |
+| `90_backups.yaml` | `backups` |
 
 The names are only a convention: one file with everything works as well as one file per
 switch. Merging follows three rules:
@@ -490,6 +491,20 @@ OPNsense firewalls, reached over their REST API. Default: no firewalls. See
 | `firewalls[].api_secret` | secret | none | API secret of the key. Required. |
 | `firewalls[].timeout` | duration | `30s` | Timeout of a single request. `0` uses the default. Must not be negative. |
 | `firewalls[].protected_interfaces` | list of strings | none | Interface keys (`lan`, `opt1`, ...) whose rules dcdash doesn't change on a firewall without savepoints (OPNsense 26.7 and later), in addition to the interface it detects itself. Needed if dcdash reaches the firewall through a proxy or NAT. See [firewalls.md](firewalls.md#lockout-guard). |
+
+## backups
+
+Backups of the switch and firewall configurations in git repositories below
+`<data_dir>/backups`. Default: local repositories only, backups only on request. See
+[backups.md](backups.md).
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `backups.schedule` | string | empty | Daily time of the backup of all switches and firewalls, `"HH:MM"` in the local time of the host. Empty: only on request. |
+| `backups.switches.remote`, `backups.firewalls.remote` | string | empty | Upstream repository, `ssh://user@host[:port]/path` or `user@host:path` (port 22). Empty: the repository stays on this host. Only SSH. |
+| `backups.switches.branch`, `backups.firewalls.branch` | string | `main` | Branch that is pushed. |
+| `backups.switches.ssh_key`, `backups.firewalls.ssh_key` | secret | none | Private SSH key (OpenSSH or PEM format, without passphrase) of the deploy key, usually `file:/etc/dcdash/...`. Required with a remote. |
+| `backups.switches.known_hosts`, `backups.firewalls.known_hosts` | string | none | Path of a `known_hosts` file with the host key of the git server. Required with a remote. |
 
 ## directories
 

@@ -156,11 +156,11 @@ roles:
   - name: switch-operator
     groups: [dcdash-vm]
     require_totp: false
-    permissions: ["switch:sw1:*:read", "switch:sw1:port/1/1/5:write", "switch:sw1:vlan/4*:write"]
+    permissions: ["switch:sw1:*:read", "switch:sw1:port/1/1/5:write", "switch:sw1:vlan/4*:write", "switch:sw1:backup:write"]
   - name: firewall-operator
     groups: [dcdash-vm]
     require_totp: false
-    permissions: ["firewall:fw1:*:read", "firewall:fw1:wireguard/*:operate", "firewall:fw1:alias/e2e_*:write", "firewall:fw1:rule/lan:write"]
+    permissions: ["firewall:fw1:*:read", "firewall:fw1:wireguard/*:operate", "firewall:fw1:alias/e2e_*:write", "firewall:fw1:rule/lan:write", "firewall:fw1:backup:write"]
 $FULL_ROLES
 proxmox:
   clusters:

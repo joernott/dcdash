@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"slices"
 
 	"github.com/rs/zerolog"
@@ -13,6 +14,7 @@ import (
 	"github.com/joernott/dcdash/docs"
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/backup"
 	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/dhcp"
 	"github.com/joernott/dcdash/internal/directories"
@@ -133,11 +135,19 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		a.statusChecks = append(a.statusChecks, dhcpSvc.StatusChecks()...)
 		a.routes = append(a.routes, dhcpSvc.Register)
 	}
+	// Backups of switches and firewalls (tasks 19.3–19.6).
+	var backupJobs []backup.Job
 	if len(cfg.Firewalls) > 0 {
 		fwSvc, err := firewalls.NewService(cfg.Firewalls, auditLog, log)
 		if err != nil {
 			return nil, err
 		}
+		repo, err := backup.Open(filepath.Join(cfg.DataDir, "backups", "firewalls"), cfg.Backups.Firewalls, log)
+		if err != nil {
+			return nil, err
+		}
+		fwSvc.SetBackups(repo)
+		backupJobs = append(backupJobs, fwSvc.BackupJob())
 		a.statusChecks = append(a.statusChecks, fwSvc.StatusChecks()...)
 		a.routes = append(a.routes, fwSvc.Register)
 	}
@@ -156,10 +166,20 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		if err != nil {
 			return nil, err
 		}
+		repo, err := backup.Open(filepath.Join(cfg.DataDir, "backups", "switches"), cfg.Backups.Switches, log)
+		if err != nil {
+			return nil, err
+		}
+		swSvc.SetBackups(repo)
+		backupJobs = append(backupJobs, swSvc.BackupJob())
 		a.statusChecks = append(a.statusChecks, swSvc.StatusChecks()...)
 		a.routes = append(a.routes, swSvc.Register)
 		a.closers = append(a.closers, swSvc.Close)
 		switchSvc = swSvc
+	}
+	if h, m, ok := cfg.Backups.ScheduleTime(); ok && len(backupJobs) > 0 {
+		daily := backup.Daily(h, m, log.With().Str("component", "backup").Logger(), backupJobs...)
+		a.runners = append(a.runners, func(ctx context.Context) error { daily(ctx); return nil })
 	}
 	if pve != nil {
 		// The creation wizard adds DHCP reservations and DNS records (task 11.14).

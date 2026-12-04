@@ -62,4 +62,12 @@ test('firewall health, VPN, aliases and rules', async ({ page }) => {
   await expect(page.getByText('The rules were applied.')).toBeVisible({ timeout: 15_000 })
   await expect(rules.getByRole('row').filter({ hasText: 'e2e ssh' })).toContainText('any:22')
   await expectAccessible(page, 'Firewall rules')
+
+  // Backups (task 19.5): config.xml is stored in git and downloaded.
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Back up fw1 and download the backup' }).click()
+  expect((await download).suggestedFilename()).toBe('fw1.xml')
+  await expect(
+    page.getByText('The configuration of fw1 was backed up and downloaded.'),
+  ).toBeVisible()
 })
