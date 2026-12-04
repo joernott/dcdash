@@ -4,7 +4,7 @@
 #   description: The new web shop
 #   groups:                  # Active Directory groups per directory (20_directories.yaml)
 #     lab: [webshop-admins]
-# The tag project-<name> marks the project's objects in Proxmox and NetBox.
+# The project name is the tag that marks the project's objects in Proxmox and NetBox.
 
 projects:
   dir: /etc/dcdash/projects
