@@ -724,3 +724,5 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   `firewall:<name>:backup:write`, audit `firewall.backup`
 - [x] **19.6** Scheduled backups: `backups.schedule` (daily time, for example `"02:00"`) backs
   up all switches and firewalls; audited with the actor `dcdash` and the source `system`
+- [x] **19.7** Dependency audit: update `cross-spawn` to 7.1.2 (GHSA-ghv9-86vm-4v8m,
+  GHSA-m6qr-m48x-3xhh; dev tooling only)
