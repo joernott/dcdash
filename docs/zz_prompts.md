@@ -655,3 +655,5 @@ Answers to the questions on the tag prefix, the backup repositories, the git pus
 "I don't want any prefixes. If a project is called "webshop", the tag in proxmox and netbox
 should be "netbox"" (taken as: the tag is the project name, `webshop`); "One repo per folder";
 "SSH deploy key"; "Also scheduled".
+
+yes, please squash that into main and release v0.6.0
