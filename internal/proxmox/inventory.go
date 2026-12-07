@@ -194,7 +194,9 @@ func ParseUPID(s string) (UPID, error) {
 
 // VMID returns the guest ID of the task, or 0.
 func (u UPID) VMID() int {
-	n, err := strconv.Atoi(u.ID)
+	// Deleting a backup ("imgdel") has the ID "<vmid>@<storage>".
+	id, _, _ := strings.Cut(u.ID, "@")
+	n, err := strconv.Atoi(id)
 	if err != nil || n <= 0 {
 		return 0
 	}

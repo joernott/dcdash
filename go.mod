@@ -9,11 +9,13 @@ require (
 	github.com/go-git/go-git/v5 v5.19.4
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
+	github.com/klauspost/compress v1.20.5
 	github.com/miekg/dns v1.1.74
 	github.com/pkg/sftp v1.13.13
 	github.com/prometheus/client_golang v1.25.0
 	github.com/rs/zerolog v1.35.1
 	github.com/spf13/cobra v1.10.2
+	github.com/ulikunitz/xz v0.5.18
 	github.com/yuin/goldmark v1.8.7
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/crypto v0.60.0

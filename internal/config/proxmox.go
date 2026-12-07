@@ -35,6 +35,8 @@ type ProxmoxCluster struct {
 	Console ProxmoxConsole `yaml:"console"`
 	// Provisioning allows creating and deleting guests (optional).
 	Provisioning ProxmoxProvisioning `yaml:"provisioning"`
+	// Backups limits the storages that hold backups of guests (optional).
+	Backups ProxmoxBackups `yaml:"backups"`
 	// Links: web interface, SSH and RDP of the system, shown on its overview tile.
 	Links `yaml:",inline"`
 	// NodeLinks are the web interface and SSH of each node, shown on the node tiles of the
@@ -129,8 +131,23 @@ func (p Proxmox) validate(add func(string, ...any)) {
 			}
 		}
 		c.Provisioning.validate(pre+".provisioning", add)
+		for j, s := range c.Backups.Storages {
+			if !pveStorageIDPattern.MatchString(s) {
+				add("%s.backups.storages[%d] %q: not a storage ID", pre, j, s)
+			}
+		}
 	}
 }
+
+// ProxmoxBackups configures the backups of guests (tasks 20.4–20.8).
+type ProxmoxBackups struct {
+	// Storages are the storages dcdash lists backups from and creates backups on.
+	// Empty: all enabled storages of the guest's node with the content "backup".
+	Storages []string `yaml:"storages"`
+}
+
+// pveStorageIDPattern is a Proxmox storage ID.
+var pveStorageIDPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._-]*$`)
 
 // ForNode returns the links with "{node}" replaced by node.
 func (l Links) ForNode(node string) Links {
