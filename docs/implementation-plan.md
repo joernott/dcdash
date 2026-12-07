@@ -730,9 +730,10 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
 
 ## Sprint 20 — Snapshots and Proxmox backups
 
-- [ ] **20.1** Library updates: Go modules (lego 5.9.0, miekg/dns 1.1.74, x/crypto 0.60.0,
+- [x] **20.1** Library updates: Go modules (lego 5.9.0, miekg/dns 1.1.74, x/crypto 0.60.0,
   modernc sqlite 1.64.0 and indirect modules), npm packages within their major versions,
-  Node 26.14.0; check whether TypeScript 7 works with vue-tsc
+  Node 26.14.0; check whether TypeScript 7 works with vue-tsc (it doesn't: vue-tsc 3.4 can't
+  load TypeScript 7, so TypeScript stays at 6.0)
 - [ ] **20.2** Guest page in tabs (`?tab=`): "Overview" (the details, usage, disks and network
   devices), "Options", "Configuration", "Backups", "Snapshots"
 - [ ] **20.3** Snapshots: list, create (name, description, with RAM for running VMs), roll
