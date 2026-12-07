@@ -31,7 +31,12 @@ const NOTES_VARIABLES = ['cluster', 'guestname', 'node', 'vmid']
 
 /** Backup notes: at most 1024 characters, only known {{variables}}. */
 export function validNotes(notes: string): boolean {
-  if (notes.length > 1024 || /[\u0000-\u0009\u000b-\u001f\u007f]/.test(notes)) return false
+  // Control characters other than line feeds are not allowed.
+  const control = [...notes].some((c) => {
+    const code = c.charCodeAt(0)
+    return (code < 0x20 && c !== '\n') || code === 0x7f
+  })
+  if (notes.length > 1024 || control) return false
   const rest = notes.replace(/\{\{([a-z]+)\}\}/g, (m, v: string) =>
     NOTES_VARIABLES.includes(v) ? '' : m,
   )
