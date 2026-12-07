@@ -10,7 +10,10 @@ import { availableActions, guestPermission, type Guest, type PowerAction } from 
 import { useProxmoxClustersStore } from '@/stores/proxmoxClusters'
 import { useSessionStore } from '@/stores/session'
 
-/** Buttons for the power actions and the console the user may use on a guest. */
+/**
+ * Buttons for the power actions, the console, a backup and a snapshot the user may use
+ * on a guest.
+ */
 const props = withDefaults(
   defineProps<{
     cluster: string
@@ -19,7 +22,7 @@ const props = withDefaults(
   }>(),
   { size: 'sm' },
 )
-const emit = defineEmits<{ action: [action: PowerAction] }>()
+const emit = defineEmits<{ action: [action: PowerAction]; backup: []; snapshot: [] }>()
 
 const { t } = useI18n()
 const session = useSessionStore()
@@ -35,18 +38,20 @@ const ACTION_ICONS: Record<PowerAction, { icon: IconName; tone?: 'success' | 'da
   stop: { icon: 'stop' },
 }
 
-const actions = computed(() =>
-  session.can(guestPermission(props.cluster, props.guest.type, props.guest.vmid, 'operate'))
-    ? availableActions(props.guest)
-    : [],
-)
+const can = (action: Parameters<typeof guestPermission>[3]) =>
+  session.can(guestPermission(props.cluster, props.guest.type, props.guest.vmid, action))
+
+const actions = computed(() => (can('operate') ? availableActions(props.guest) : []))
 const canConsole = computed(
   () =>
     props.guest.status === 'running' &&
     // Terminals need a console user; VNC works with the API token.
     (props.guest.type === 'qemu' || clusters.terminals(props.cluster)) &&
-    session.can(guestPermission(props.cluster, props.guest.type, props.guest.vmid, 'console')),
+    can('console'),
 )
+// Proxmox refuses both while the guest is locked (e.g. by a running backup).
+const canBackup = computed(() => !props.guest.lock && can('operate'))
+const canSnapshot = computed(() => !props.guest.lock && !props.guest.template && can('write'))
 </script>
 
 <template>
@@ -78,5 +83,19 @@ const canConsole = computed(
     >
       <AppIcon name="console" />
     </RouterLink>
+    <IconButton
+      v-if="canBackup"
+      icon="backup"
+      :label="t('proxmox.backups.create')"
+      :size="props.size"
+      @click="emit('backup')"
+    />
+    <IconButton
+      v-if="canSnapshot"
+      icon="snapshot"
+      :label="t('proxmox.snapshots.create')"
+      :size="props.size"
+      @click="emit('snapshot')"
+    />
   </div>
 </template>

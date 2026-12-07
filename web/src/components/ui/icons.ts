@@ -8,6 +8,8 @@ import {
   faBoltLightning,
   faBookmark,
   faBoxArchive,
+  faCamera,
+  faClockRotateLeft,
   faDisplay,
   faDownload,
   faKey,
@@ -19,7 +21,7 @@ import {
   faUsers,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
-import { faMoon, faTrashCan } from '@fortawesome/free-regular-svg-icons'
+import { faFile, faFolder, faMoon, faTrashCan } from '@fortawesome/free-regular-svg-icons'
 
 /** An icon: its view box and the SVG paths, filled with the current text color. */
 export interface Icon {
@@ -75,6 +77,10 @@ export const icons = {
   close: fa(faXmark),
   backup: fa(faBoxArchive),
   download: fa(faDownload),
+  snapshot: fa(faCamera),
+  restore: fa(faClockRotateLeft),
+  folder: fa(faFolder),
+  file: fa(faFile),
 } satisfies Record<string, Icon>
 
 export type IconName = keyof typeof icons

@@ -131,12 +131,16 @@ auth:
     group_base_dn: "ou=groups,dc=dcdash,dc=test"
 roles:
   # bob: no TOTP required, power actions and consoles (no node shell), creating and
-  # deleting guests with IDs 5000-5999;
+  # deleting guests with IDs 5000-5999, snapshots and backups of db (102);
   # alice is in dashroot (root, TOTP required).
   - name: vm-operator
     groups: [dcdash-vm]
     require_totp: false
     permissions: ["proxmox:*:*:console"]
+  - name: vm-backups
+    groups: [dcdash-vm]
+    require_totp: false
+    permissions: ["proxmox:lab:qemu/102:admin"]
   - name: vm-creator
     groups: [dcdash-vm]
     require_totp: false

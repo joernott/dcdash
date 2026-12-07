@@ -6,8 +6,10 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
+import BackupDialog from '@/components/proxmox/BackupDialog.vue'
 import GuestActions from '@/components/proxmox/GuestActions.vue'
 import PowerActionDialog from '@/components/proxmox/PowerActionDialog.vue'
+import SnapshotDialog from '@/components/proxmox/SnapshotDialog.vue'
 import TaskList from '@/components/proxmox/TaskList.vue'
 import UsageBar from '@/components/proxmox/UsageBar.vue'
 import IconButton from '@/components/ui/IconButton.vue'
@@ -40,6 +42,8 @@ const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
 const dialog = useTemplateRef<InstanceType<typeof PowerActionDialog>>('dialog')
+const backupDialog = useTemplateRef<InstanceType<typeof BackupDialog>>('backupDialog')
+const snapshotDialog = useTemplateRef<InstanceType<typeof SnapshotDialog>>('snapshotDialog')
 
 const clusterStore = useProxmoxClustersStore()
 const clusters = computed(() => clusterStore.clusters.map((c) => c.name))
@@ -312,6 +316,8 @@ onBeforeUnmount(() => clearInterval(timer))
             :cluster="cluster"
             :guest="row as Guest"
             @action="(a) => act(row as Guest, a)"
+            @backup="backupDialog?.ask(cluster, row as Guest)"
+            @snapshot="snapshotDialog?.ask(cluster, row as Guest)"
           />
         </template>
       </DataTable>
@@ -319,5 +325,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
     <TaskList v-if="cluster" :cluster="cluster" />
     <PowerActionDialog ref="dialog" @done="load" />
+    <BackupDialog ref="backupDialog" @done="load" />
+    <SnapshotDialog ref="snapshotDialog" @done="load" />
   </div>
 </template>

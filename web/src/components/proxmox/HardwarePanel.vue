@@ -36,6 +36,8 @@ const props = defineProps<{
   canWrite: boolean
   /** admin on the VM (deleting disks). */
   canAdmin: boolean
+  /** devices: disks and network devices (overview); options: the options; unset: both. */
+  part?: 'devices' | 'options'
 }>()
 const emit = defineEmits<{ changed: [] }>()
 
@@ -338,9 +340,11 @@ defineExpose({ load })
 </script>
 
 <template>
-  <section aria-labelledby="hardware-title" class="flex flex-col gap-4">
+  <section :aria-labelledby="`${id}-title`" class="flex flex-col gap-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 id="hardware-title" class="text-lg font-semibold">{{ t('proxmox.hardware.title') }}</h2>
+      <h2 :id="`${id}-title`" class="text-lg font-semibold">
+        {{ part === 'options' ? t('proxmox.hardware.optionsTitle') : t('proxmox.hardware.title') }}
+      </h2>
       <BaseButton
         v-if="editable && hw && pendingKeys.length"
         variant="secondary"
@@ -370,9 +374,9 @@ defineExpose({ load })
         {{ t('proxmox.hardware.notConfigurable') }}
       </p>
 
-      <div class="flex flex-col gap-2">
+      <div v-if="part !== 'devices'" class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 :id="`${id}-options`" class="font-semibold">
+          <h3 :id="`${id}-options`" :class="part === 'options' ? 'sr-only' : 'font-semibold'">
             {{ t('proxmox.hardware.optionsTitle') }}
           </h3>
           <BaseButton
@@ -419,7 +423,7 @@ defineExpose({ load })
         </DataTable>
       </div>
 
-      <div class="flex flex-col gap-2">
+      <div v-if="part !== 'options'" class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-semibold">{{ t('proxmox.hardware.disks') }}</h3>
           <BaseButton v-if="editable" variant="secondary" size="sm" @click="diskDialog?.create(hw)">
@@ -504,7 +508,7 @@ defineExpose({ load })
         </DataTable>
       </div>
 
-      <div class="flex flex-col gap-2">
+      <div v-if="part !== 'options'" class="flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-semibold">{{ t('proxmox.hardware.networks') }}</h3>
           <BaseButton v-if="editable" variant="secondary" size="sm" @click="netDialog?.create(hw)">
