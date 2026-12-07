@@ -92,7 +92,9 @@ cluster, choose it at the top.
 - **Power actions:** start, shut down (asks the guest operating system), stop (immediately,
   like pulling the plug), reboot, suspend and resume. dcdash asks for confirmation and
   follows the Proxmox task until it's done.
-- **Details:** click a guest's name for its configuration, current usage and recent tasks.
+- **Details:** click a guest's name. The tabs show the overview (state, usage, disks and
+  network devices), the options of a VM, the configuration, the backups and the snapshots;
+  recent tasks are listed below.
 - **Console:** VMs open a graphical console (VNC) in the browser. The toolbar sends
   Ctrl+Alt+Del and switches to full screen. Containers open a terminal.
 - **Node shell:** a root shell on a node, with the "Shell" button on the node's tile. It
@@ -101,10 +103,10 @@ cluster, choose it at the top.
 - **Create:** if your administrator allows it for the cluster, "Create" opens a wizard for
   a virtual machine from a template, a virtual machine from an ISO image, or a container. You
   choose the name, the resources, one or more network devices and, for templates and containers, the login
-  (password or SSH keys) and IP settings. Leave the ID empty to get the next free one. After
+  (password or SSH keys) and IP settings. Leave the ID empty to get the next free one.
   If you may add DHCP reservations or DNS records, two more steps add them for the new
-  guest.
-  "Create", the page shows the progress of each step; it continues if you close the page.
+  guest. After "Create", the page shows the progress of each step; it continues if you
+  close the page.
   If a step fails, check the guest and delete it if necessary.
 - **Delete:** on the guest's page, for stopped guests. You type the name to confirm. The
   guest and its disks are deleted; this can't be undone.
@@ -113,6 +115,14 @@ cluster, choose it at the top.
   network devices, if you may change the VM. Changes Proxmox can't apply to a running VM are
   marked as pending and take effect when the VM is started again. See
   [proxmox.md](proxmox.md#changing-virtual-machines).
+- **Snapshots:** the camera button (in the list and on the guest's page) saves the state of
+  the disks, for a running VM optionally with the memory. The "Snapshots" tab rolls back to a
+  snapshot (changes since then are lost) or deletes one.
+- **Backups:** the archive button backs the guest up to a backup storage. The "Backups" tab
+  lists the backups; restore one over the stopped guest (type its name to confirm) or as a new
+  guest, or delete one. For backups on a Proxmox Backup Server, click the time to browse the
+  files: a click on a file downloads it, ticked files and directories download as tar.gz,
+  tar.xz, tar or zip. See [proxmox.md](proxmox.md#snapshots-and-backups).
 
 ## DNS
 

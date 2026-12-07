@@ -343,6 +343,14 @@ See [proxmox.md](proxmox.md#creating-and-deleting-guests).
 *Ranges* are lists of numbers and ranges `"<from>-<to>"`. *Sizes* are a number with a binary
 unit `K`, `M`, `G` or `T` (also `MiB`, `GiB`): `512M`, `32G`.
 
+### proxmox.clusters[].backups
+
+Backups of guests (see [proxmox.md](proxmox.md#snapshots-and-backups)).
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `storages` | list of strings | all | Backup storages that are listed and offered for new backups. Empty: all active storages of the guest's node with the content `backup`. |
+
 ## dns
 
 DNS providers: Cloudflare accounts, bind9 primaries and the DNS of Active Directory domains.

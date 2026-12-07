@@ -528,6 +528,11 @@ entry can't be stored, it is written to the application log as an error instead.
 | `proxmox.guest.configure` | Options of a VM were changed, removed or reverted; `details` contain the node, the keys (`set`, `delete`, `revert`, not the values) and the Proxmox task ID or the error |
 | `proxmox.disk.create`, `.update`, `.resize`, `.attach`, `.detach`, `.delete` | A disk of a VM was added, changed, grown, attached, detached or deleted; `details` contain the node, the disk key, the volume or storage and size, and the task ID or the error |
 | `proxmox.network.create`, `.update`, `.delete` | A network device of a VM was added, changed or removed; `details` contain the node, the device key, the MAC address, bridge and VLAN, and the task ID or the error |
+| `proxmox.snapshot.create`, `.rollback`, `.delete` | A snapshot was created, rolled back to or deleted; `details` contain the node, guest name, snapshot name (for `create` also the description and whether the memory was saved, for `rollback` whether the guest is started) and the task ID or the error |
+| `proxmox.backup.create` | A backup was started; `details` contain the node, guest name, storage, mode, notes, protection and the task ID or the error |
+| `proxmox.backup.restore` | A backup was restored; `target` is the replaced or new guest, `details` contain the node, the volume, its time, the source guest, whether it replaced the guest (`replace`), the storage, the new name, whether it is started, and the task ID or the error |
+| `proxmox.backup.delete` | A backup was deleted; `details` contain the node, guest name, volume, its time and the task ID or the error |
+| `proxmox.backup.download` | Files of a backup were downloaded; `details` contain the node, the volume, the paths and, for archives, the format |
 | `proxmox.console.open` | Opening a console or node shell failed (`result` `failure`) |
 | `proxmox.console.start`, `proxmox.console.end` | A console session started and ended; `details` contain the duration, the bytes in both directions and why it ended |
 | `dns.record.create`, `dns.record.update`, `dns.record.delete` | A record change; `target` is `<provider>/<zone>`, `details` contain name, type, TTL, content and record ID, the previous values for updates (and the error on failure) |

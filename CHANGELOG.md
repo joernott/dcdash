@@ -6,6 +6,36 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- **New rights in existing roles:** `operate` on a guest now also allows backing it up,
+  `write` creating, rolling back and deleting snapshots, `console` browsing and downloading
+  the files of its backups (they contain the content of its disks), and `admin` restoring and
+  deleting its backups. Check roles with `console` or `admin` on many guests. The API token
+  needs `Datastore.AllocateSpace` on the backup storages for backups (see
+  [docs/proxmox.md](docs/proxmox.md#snapshots-and-backups)).
+
+### Added
+
+- **Tabs on the guest page:** Overview (details, usage, disks and network devices), Options,
+  Configuration, Backups and Snapshots; the tab is kept in the address (`?tab=`).
+- **Snapshots** ([docs/proxmox.md](docs/proxmox.md#snapshots-and-backups)): create (with the
+  memory of a running VM), roll back and delete. The camera button in the list of guests and
+  on the guest page creates one.
+- **Backups:** the archive button backs a guest up to a backup storage (mode, notes,
+  protection; older backups are never pruned). The Backups tab lists the guest's backups and
+  restores one over the stopped guest or as a new guest, or deletes one. New option
+  `proxmox.clusters[].backups.storages` limits the storages.
+- **Files in backups on a Proxmox Backup Server:** browse the directories of a backup, download
+  a file with a click, or download the ticked files and directories as tar.gz, tar.xz, tar or
+  zip.
+
+### Changed
+
+- Library updates: lego 5.9.0, miekg/dns 1.1.74, x/crypto 0.60.0, modernc sqlite 1.64.0 and
+  the npm packages within their major versions; Node 26.14.0. TypeScript stays at 6.0
+  (vue-tsc doesn't support TypeScript 7 yet).
+
 ## [0.6.0] - 2026-12-04
 
 ### Upgrade notes

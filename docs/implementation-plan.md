@@ -734,21 +734,21 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   modernc sqlite 1.64.0 and indirect modules), npm packages within their major versions,
   Node 26.14.0; check whether TypeScript 7 works with vue-tsc (it doesn't: vue-tsc 3.4 can't
   load TypeScript 7, so TypeScript stays at 6.0)
-- [ ] **20.2** Guest page in tabs (`?tab=`): "Overview" (the details, usage, disks and network
+- [x] **20.2** Guest page in tabs (`?tab=`): "Overview" (the details, usage, disks and network
   devices), "Options", "Configuration", "Backups", "Snapshots"
-- [ ] **20.3** Snapshots: list, create (name, description, with RAM for running VMs), roll
+- [x] **20.3** Snapshots: list, create (name, description, with RAM for running VMs), roll
   back and delete; "Snapshot" button in the guest actions (list and details page). Permission
   `read` to list, `write` to create, roll back and delete; audit `proxmox.snapshot.*`
-- [ ] **20.4** Backups: list the backups of a guest on all backup storages (optionally limited
+- [x] **20.4** Backups: list the backups of a guest on all backup storages (optionally limited
   by `proxmox.clusters[].backups.storages`); create a backup (storage, mode, notes,
   protection); "Backup" button in the guest actions. Permission `read` to list, `operate` to
   create; audit `proxmox.backup.create`
-- [ ] **20.5** Restore a backup: over the guest (stopped, extra confirmation) or as a new
+- [x] **20.5** Restore a backup: over the guest (stopped, extra confirmation) or as a new
   guest (ID, storage and pool as for creating guests). Permission `admin` on the guest (and
   on the new ID); audit `proxmox.backup.restore`
-- [ ] **20.6** Delete a backup (not protected ones). Permission `admin`; audit
+- [x] **20.6** Delete a backup (not protected ones). Permission `admin`; audit
   `proxmox.backup.delete`
-- [ ] **20.7** Browse the content of a backup on a Proxmox Backup Server (file-restore) and
+- [x] **20.7** Browse the content of a backup on a Proxmox Backup Server (file-restore) and
   download single files. Permission `console`; audit `proxmox.backup.download`
-- [ ] **20.8** Download selected files and directories of a backup as an archive: tar,
+- [x] **20.8** Download selected files and directories of a backup as an archive: tar,
   tar.gz, tar.xz or zip
