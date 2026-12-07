@@ -51,6 +51,7 @@ These apply to every task:
 | 17 | `sprint/17-config-directory` | Configuration directory with merged files; directories in the example configuration | v0.4.0 | done |
 | 18 | `sprint/18-page-layout` | Common page layout: filters and refresh in the top line, all servers on one page, closable messages, colored tables, navigation order | v0.5.0 | done |
 | 19 | `sprint/19-netbox-token` | NetBox token permissions; project tags without prefix; switch and firewall backups in git | v0.6.0 | done |
+| 20 | `sprint/20-backups-snapshots` | Guest page in tabs; Proxmox snapshots; backups with Proxmox Backup Server: create, restore, delete, browse and download files; library updates | – | in progress |
 
 ---
 
@@ -726,3 +727,27 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   up all switches and firewalls; audited with the actor `dcdash` and the source `system`
 - [x] **19.7** Dependency audit: update `cross-spawn` to 7.1.2 (GHSA-ghv9-86vm-4v8m,
   GHSA-m6qr-m48x-3xhh; dev tooling only)
+
+## Sprint 20 — Snapshots and Proxmox backups
+
+- [ ] **20.1** Library updates: Go modules (lego 5.9.0, miekg/dns 1.1.74, x/crypto 0.60.0,
+  modernc sqlite 1.64.0 and indirect modules), npm packages within their major versions,
+  Node 26.14.0; check whether TypeScript 7 works with vue-tsc
+- [ ] **20.2** Guest page in tabs (`?tab=`): "Overview" (the details, usage, disks and network
+  devices), "Options", "Configuration", "Backups", "Snapshots"
+- [ ] **20.3** Snapshots: list, create (name, description, with RAM for running VMs), roll
+  back and delete; "Snapshot" button in the guest actions (list and details page). Permission
+  `read` to list, `write` to create, roll back and delete; audit `proxmox.snapshot.*`
+- [ ] **20.4** Backups: list the backups of a guest on all backup storages (optionally limited
+  by `proxmox.clusters[].backups.storages`); create a backup (storage, mode, notes,
+  protection); "Backup" button in the guest actions. Permission `read` to list, `operate` to
+  create; audit `proxmox.backup.create`
+- [ ] **20.5** Restore a backup: over the guest (stopped, extra confirmation) or as a new
+  guest (ID, storage and pool as for creating guests). Permission `admin` on the guest (and
+  on the new ID); audit `proxmox.backup.restore`
+- [ ] **20.6** Delete a backup (not protected ones). Permission `admin`; audit
+  `proxmox.backup.delete`
+- [ ] **20.7** Browse the content of a backup on a Proxmox Backup Server (file-restore) and
+  download single files. Permission `console`; audit `proxmox.backup.download`
+- [ ] **20.8** Download selected files and directories of a backup as an archive: tar,
+  tar.gz, tar.xz or zip
