@@ -675,3 +675,5 @@ choose in dialog" (replace the guest or restore as a new guest); "PBS 'backup_se
 guests with IDs 1001–1099 may be backed up there, restored, browsed, and their backups
 deleted); "Map to guest actions" (list = read, create backup = operate, snapshots = write,
 browse and download files = console, restore and delete backups = admin).
+
+yes, please merge ad release it a v0.7.0

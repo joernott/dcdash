@@ -6,6 +6,8 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-07
+
 ### Upgrade notes
 
 - **New rights in existing roles:** `operate` on a guest now also allows backing it up,
@@ -368,7 +370,8 @@ TOTP, roles and an audit log.
   [docs/security.md](https://github.com/joernott/dcdash/blob/v0.1.0/docs/security.md#security-review) for the results and the known
   limitations.
 
-[Unreleased]: https://github.com/joernott/dcdash/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/joernott/dcdash/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/joernott/dcdash/releases/tag/v0.7.0
 [0.6.0]: https://github.com/joernott/dcdash/releases/tag/v0.6.0
 [0.5.0]: https://github.com/joernott/dcdash/releases/tag/v0.5.0
 [0.4.0]: https://github.com/joernott/dcdash/releases/tag/v0.4.0
