@@ -718,6 +718,198 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/proxmox/clusters/{cluster}/guests/{type}/{vmid}/snapshots': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Snapshots of a guest
+     * @description Requires `read` on `<type>/<vmid>`. Oldest first; `current` marks the snapshot the current state is based on.
+     */
+    get: operations['listProxmoxSnapshots']
+    put?: never
+    /**
+     * Create a snapshot
+     * @description Requires `write` on `<type>/<vmid>`. `ram` (VMs only) saves the memory of a running VM.
+     *     Starts a Proxmox task; poll it for the result. Audited as `proxmox.snapshot.create`.
+     */
+    post: operations['createProxmoxSnapshot']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/proxmox/clusters/{cluster}/guests/{type}/{vmid}/snapshots/{snapshot}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete a snapshot
+     * @description Requires `write` on `<type>/<vmid>`. Starts a Proxmox task. Audited as `proxmox.snapshot.delete`.
+     */
+    delete: operations['deleteProxmoxSnapshot']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/proxmox/clusters/{cluster}/guests/{type}/{vmid}/snapshots/{snapshot}/rollback': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Roll a guest back to a snapshot
+     * @description Requires `write` on `<type>/<vmid>`. The current state of the guest is lost. `start` starts
+     *     the guest afterwards; the body is optional. Starts a Proxmox task. Audited as
+     *     `proxmox.snapshot.rollback`.
+     */
+    post: operations['rollbackProxmoxSnapshot']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/proxmox/clusters/{cluster}/guests/{type}/{vmid}/backups': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Backups of a guest
+     * @description Requires `read` on `<type>/<vmid>`. Lists the backup storages of the guest's node (limited
+     *     to `proxmox.clusters[].backups.storages` if set) and the guest's backups on them, newest
+     *     first. A storage that can't be read is listed in `errors`. Notes are the first line only
+     *     on a Proxmox Backup Server.
+     */
+    get: operations['listProxmoxBackups']
+    put?: never
+    /**
+     * Back up a guest
+     * @description Requires `operate` on `<type>/<vmid>`. Starts vzdump on one of the listed backup storages;
+     *     older backups are never pruned. Notes may use the variables `{{cluster}}`,
+     *     `{{guestname}}`, `{{node}}` and `{{vmid}}`. Audited as `proxmox.backup.create`.
+     */
+    post: operations['createProxmoxBackup']
+    /**
+     * Delete a backup
+     * @description Requires `admin` on `<type>/<vmid>`; the volume must be a backup of this guest. Protected
+     *     backups can't be deleted (409 backup_protected). Audited as `proxmox.backup.delete`.
+     */
+    delete: operations['deleteProxmoxBackup']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/proxmox/clusters/{cluster}/guests/{type}/{vmid}/backups/restore': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Restore a backup
+     * @description Requires `admin` on `<type>/<vmid>`. Target `replace` overwrites the guest, which must be
+     *     stopped. Target `new` creates a guest like provisioning does (provisioning settings, ID
+     *     range, storage, pool) and also needs `admin` on the new ID. Audited as
+     *     `proxmox.backup.restore`.
+     */
+    post: operations['restoreProxmoxBackup']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/proxmox/clusters/{cluster}/guests/{type}/{vmid}/backups/files': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Browse a backup
+     * @description Requires `console` on `<type>/<vmid>`; backups on a Proxmox Backup Server only (409
+     *     not_browsable). Lists a directory; `path` is the `path` of an entry of an earlier listing,
+     *     or empty for the archives of the backup. For VM backups, Proxmox starts a temporary
+     *     restore VM on the first request, which can take a minute.
+     */
+    get: operations['listProxmoxBackupFiles']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/proxmox/clusters/{cluster}/guests/{type}/{vmid}/backups/download': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Download a file from a backup
+     * @description Requires `console` on `<type>/<vmid>`; backups on a Proxmox Backup Server only. Regular
+     *     files only (400 not_a_file); download directories as an archive. Audited as
+     *     `proxmox.backup.download`.
+     */
+    get: operations['downloadProxmoxBackupFile']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/proxmox/clusters/{cluster}/guests/{type}/{vmid}/backups/archive': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Download files and directories from a backup as an archive
+     * @description Requires `console` on `<type>/<vmid>`; backups on a Proxmox Backup Server only. Archives
+     *     up to 500 files and directories (with their content), named relative to their common
+     *     parent directory. If the backup can't be read after the response started, the connection
+     *     is aborted. Audited as `proxmox.backup.download`.
+     */
+    get: operations['downloadProxmoxBackupArchive']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/proxmox/clusters/{cluster}/tasks/{upid}': {
     parameters: {
       query?: never
@@ -2764,6 +2956,126 @@ export interface components {
       upid: string
       node: string
     }
+    ProxmoxSnapshot: {
+      name: string
+      description: string
+      /** @description The snapshot this one is based on. */
+      parent?: string
+      /** Format: date-time */
+      time?: string
+      /** @description The snapshot includes the memory of the running VM. */
+      ram: boolean
+      /** @description The current state of the guest is based on this snapshot. */
+      current: boolean
+    }
+    ProxmoxSnapshotList: {
+      snapshots: components['schemas']['ProxmoxSnapshot'][]
+    }
+    ProxmoxSnapshotRequest: {
+      /** @description Not "current". */
+      name: string
+      description?: string
+      /** @description Save the memory of a running VM (VMs only). */
+      ram?: boolean
+    }
+    ProxmoxRollbackRequest: {
+      /** @description Start the guest after the rollback. */
+      start?: boolean
+    }
+    ProxmoxBackupStorage: {
+      name: string
+      /** @description Proxmox storage type, e.g. pbs, dir, nfs. */
+      type: string
+      /** @description A Proxmox Backup Server: the files of its backups can be browsed. */
+      browsable: boolean
+      /**
+       * Format: int64
+       * @description Free bytes.
+       */
+      avail: number
+      /**
+       * Format: int64
+       * @description Size in bytes.
+       */
+      total: number
+    }
+    ProxmoxBackup: {
+      /** @description Volume ID. */
+      volume: string
+      storage: string
+      /** Format: date-time */
+      time: string
+      /** Format: int64 */
+      size: number
+      /** @description e.g. pbs-vm, pbs-ct, vma.zst, tar.zst */
+      format: string
+      notes: string
+      protected: boolean
+      /** @description State of the last verification on a Proxmox Backup Server (ok, failed); absent if not verified. */
+      verification?: string
+      browsable: boolean
+    }
+    ProxmoxStorageError: {
+      storage: string
+      message: string
+    }
+    ProxmoxBackupList: {
+      storages: components['schemas']['ProxmoxBackupStorage'][]
+      backups: components['schemas']['ProxmoxBackup'][]
+      errors: components['schemas']['ProxmoxStorageError'][]
+    }
+    ProxmoxBackupRequest: {
+      storage: string
+      /**
+       * @default snapshot
+       * @enum {string}
+       */
+      mode: 'snapshot' | 'suspend' | 'stop'
+      /** @description May contain {{cluster}}, {{guestname}}, {{node}} and {{vmid}}. */
+      notes?: string
+      protected?: boolean
+    }
+    ProxmoxRestoreRequest: {
+      /** @description Volume ID of a backup of the guest. */
+      volume: string
+      /**
+       * @description replace: overwrite this guest (stopped); new: create a guest.
+       * @enum {string}
+       */
+      target: 'replace' | 'new'
+      /** @description ID of the new guest; empty picks a free ID. */
+      vmid?: number
+      /** @description Storage of the new guest's disks; required for new. */
+      storage?: string
+      /** @description Name of the new guest (host name of a container); empty keeps the backup's. */
+      name?: string
+      start?: boolean
+    }
+    ProxmoxRestoreResult: {
+      upid: string
+      node: string
+      /** @enum {string} */
+      type: 'qemu' | 'lxc'
+      vmid: number
+    }
+    ProxmoxBackupFile: {
+      /** @description Identifies the entry in further requests (opaque). */
+      path: string
+      name: string
+      /**
+       * @description virtual: an archive or partition, browsable like a directory.
+       * @enum {string}
+       */
+      type: 'directory' | 'file' | 'symlink' | 'virtual' | 'hardlink' | 'other'
+      /** Format: int64 */
+      size: number
+      /** Format: date-time */
+      mtime?: string
+    }
+    ProxmoxBackupFiles: {
+      path: string
+      entries: components['schemas']['ProxmoxBackupFile'][]
+    }
     ProxmoxDeleteResult: {
       upid: string
       node: string
@@ -3948,6 +4260,24 @@ export interface components {
     }
   }
   responses: {
+    /** @description Task started. */
+    ProxmoxTaskStarted: {
+      headers: {
+        [name: string]: unknown
+      }
+      content: {
+        'application/json': components['schemas']['ProxmoxTaskRef']
+      }
+    }
+    /** @description Codes: backup_protected (protected backups can't be deleted), not_browsable (only backups on a Proxmox Backup Server can be browsed). */
+    ProxmoxBackupConflict: {
+      headers: {
+        [name: string]: unknown
+      }
+      content: {
+        'application/json': components['schemas']['ErrorBody']
+      }
+    }
     /** @description Invalid request: invalid_request, invalid_user, invalid_group, invalid_password or invalid_members, with the reason as message. */
     DirectoryInvalid: {
       headers: {
@@ -4216,6 +4546,10 @@ export interface components {
     ProxmoxDisk: string
     /** @description Network device key, e.g. net1. */
     ProxmoxNet: string
+    /** @description Snapshot name. */
+    ProxmoxSnapshot: string
+    /** @description Volume ID of a backup of the guest, e.g. pbs:backup/vm/101/2026-12-07T09:32:31Z. */
+    ProxmoxBackupVolume: string
     /** @description Provider name from the configuration. */
     DNSProvider: string
     /** @description Zone name without trailing dot. */
@@ -5467,6 +5801,358 @@ export interface operations {
       401: components['responses']['Unauthorized']
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
+  listProxmoxSnapshots: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Cluster name from the configuration. */
+        cluster: components['parameters']['ProxmoxCluster']
+        type: components['parameters']['ProxmoxGuestType']
+        vmid: components['parameters']['ProxmoxVMID']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Snapshots. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProxmoxSnapshotList']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
+  createProxmoxSnapshot: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Cluster name from the configuration. */
+        cluster: components['parameters']['ProxmoxCluster']
+        type: components['parameters']['ProxmoxGuestType']
+        vmid: components['parameters']['ProxmoxVMID']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProxmoxSnapshotRequest']
+      }
+    }
+    responses: {
+      202: components['responses']['ProxmoxTaskStarted']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
+  deleteProxmoxSnapshot: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Cluster name from the configuration. */
+        cluster: components['parameters']['ProxmoxCluster']
+        type: components['parameters']['ProxmoxGuestType']
+        vmid: components['parameters']['ProxmoxVMID']
+        /** @description Snapshot name. */
+        snapshot: components['parameters']['ProxmoxSnapshot']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      202: components['responses']['ProxmoxTaskStarted']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
+  rollbackProxmoxSnapshot: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Cluster name from the configuration. */
+        cluster: components['parameters']['ProxmoxCluster']
+        type: components['parameters']['ProxmoxGuestType']
+        vmid: components['parameters']['ProxmoxVMID']
+        /** @description Snapshot name. */
+        snapshot: components['parameters']['ProxmoxSnapshot']
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['ProxmoxRollbackRequest']
+      }
+    }
+    responses: {
+      202: components['responses']['ProxmoxTaskStarted']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
+  listProxmoxBackups: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Cluster name from the configuration. */
+        cluster: components['parameters']['ProxmoxCluster']
+        type: components['parameters']['ProxmoxGuestType']
+        vmid: components['parameters']['ProxmoxVMID']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Backups. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProxmoxBackupList']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
+  createProxmoxBackup: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Cluster name from the configuration. */
+        cluster: components['parameters']['ProxmoxCluster']
+        type: components['parameters']['ProxmoxGuestType']
+        vmid: components['parameters']['ProxmoxVMID']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProxmoxBackupRequest']
+      }
+    }
+    responses: {
+      202: components['responses']['ProxmoxTaskStarted']
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
+  deleteProxmoxBackup: {
+    parameters: {
+      query: {
+        /** @description Volume ID of a backup of the guest, e.g. pbs:backup/vm/101/2026-12-07T09:32:31Z. */
+        volume: components['parameters']['ProxmoxBackupVolume']
+      }
+      header?: never
+      path: {
+        /** @description Cluster name from the configuration. */
+        cluster: components['parameters']['ProxmoxCluster']
+        type: components['parameters']['ProxmoxGuestType']
+        vmid: components['parameters']['ProxmoxVMID']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      202: components['responses']['ProxmoxTaskStarted']
+      /** @description Deleted. */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['ProxmoxBackupConflict']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
+  restoreProxmoxBackup: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Cluster name from the configuration. */
+        cluster: components['parameters']['ProxmoxCluster']
+        type: components['parameters']['ProxmoxGuestType']
+        vmid: components['parameters']['ProxmoxVMID']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ProxmoxRestoreRequest']
+      }
+    }
+    responses: {
+      /** @description Task started. */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProxmoxRestoreResult']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['ProxmoxConflict']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
+  listProxmoxBackupFiles: {
+    parameters: {
+      query: {
+        /** @description Volume ID of a backup of the guest, e.g. pbs:backup/vm/101/2026-12-07T09:32:31Z. */
+        volume: components['parameters']['ProxmoxBackupVolume']
+        /** @description Directory to list (opaque). */
+        path?: string
+      }
+      header?: never
+      path: {
+        /** @description Cluster name from the configuration. */
+        cluster: components['parameters']['ProxmoxCluster']
+        type: components['parameters']['ProxmoxGuestType']
+        vmid: components['parameters']['ProxmoxVMID']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Directory entries, directories first. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ProxmoxBackupFiles']
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['ProxmoxBackupConflict']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
+  downloadProxmoxBackupFile: {
+    parameters: {
+      query: {
+        /** @description Volume ID of a backup of the guest, e.g. pbs:backup/vm/101/2026-12-07T09:32:31Z. */
+        volume: components['parameters']['ProxmoxBackupVolume']
+        /** @description File (`path` of an entry). */
+        path: string
+      }
+      header?: never
+      path: {
+        /** @description Cluster name from the configuration. */
+        cluster: components['parameters']['ProxmoxCluster']
+        type: components['parameters']['ProxmoxGuestType']
+        vmid: components['parameters']['ProxmoxVMID']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The file, as attachment. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/octet-stream': string
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['ProxmoxBackupConflict']
+      502: components['responses']['Upstream']
+      default: components['responses']['Error']
+    }
+  }
+  downloadProxmoxBackupArchive: {
+    parameters: {
+      query: {
+        /** @description Volume ID of a backup of the guest, e.g. pbs:backup/vm/101/2026-12-07T09:32:31Z. */
+        volume: components['parameters']['ProxmoxBackupVolume']
+        /** @description Files and directories (`path` of entries). */
+        path: string[]
+        format: 'tar' | 'tar.gz' | 'tar.xz' | 'zip'
+      }
+      header?: never
+      path: {
+        /** @description Cluster name from the configuration. */
+        cluster: components['parameters']['ProxmoxCluster']
+        type: components['parameters']['ProxmoxGuestType']
+        vmid: components['parameters']['ProxmoxVMID']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The archive, as attachment. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/octet-stream': string
+        }
+      }
+      400: components['responses']['Error']
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      409: components['responses']['ProxmoxBackupConflict']
       502: components['responses']['Upstream']
       default: components['responses']['Error']
     }

@@ -80,7 +80,9 @@ test('create a VM from a template and delete it', async ({ page }) => {
 
   await page.getByRole('link', { name: 'Open' }).click()
   await expect(page.getByRole('heading', { name: 'e2e-app', level: 1 })).toBeVisible()
+  await page.getByRole('tab', { name: 'Configuration' }).click()
   await expect(page.getByText('ip=192.0.2.50/24')).toBeVisible()
+  await page.getByRole('tab', { name: 'Overview' }).click()
   // Hardware: a new disk is hot-plugged, a memory change stays pending while the VM runs.
   const hardware = page.getByRole('region', { name: 'Hardware' })
   await hardware.getByRole('button', { name: 'Add disk' }).click()
@@ -93,7 +95,12 @@ test('create a VM from a template and delete it', async ({ page }) => {
   await expect(nics.getByRole('row', { name: /net1/ })).toContainText('VLAN 150')
   const disks = page.getByRole('table', { name: 'Disks' })
   await expect(disks.getByRole('row', { name: /scsi1/ })).toContainText('8G')
-  await hardware.getByRole('button', { name: 'Edit options' }).click()
+  // Options are in their own tab.
+  await page.getByRole('tab', { name: 'Options' }).click()
+  await page
+    .getByRole('region', { name: 'Options' })
+    .getByRole('button', { name: 'Edit options' })
+    .click()
   const options = page.getByRole('dialog', { name: 'Edit options' })
   await options.getByLabel('Memory (MiB)', { exact: true }).fill('4096')
   await options.getByRole('button', { name: 'Save' }).click()

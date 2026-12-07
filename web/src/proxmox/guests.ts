@@ -11,7 +11,7 @@ export function guestPermission(
   cluster: string,
   type: string,
   vmid: number,
-  action: 'read' | 'operate' | 'console',
+  action: 'read' | 'operate' | 'console' | 'write' | 'admin',
 ): string {
   return `proxmox:${cluster}:${type}/${vmid}:${action}`
 }

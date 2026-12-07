@@ -103,3 +103,21 @@ func TestProvisioningConfigErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestProxmoxBackupsConfig(t *testing.T) {
+	cfg, err := Parse(strings.NewReader(provisioningBase + `
+      backups:
+        storages: [backup_server, local]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := cfg.Proxmox.Clusters[0].Backups.Storages; strings.Join(s, ",") != "backup_server,local" {
+		t.Errorf("storages: %v", s)
+	}
+	for _, bad := range []string{`["1st"]`, `["a b"]`, `[""]`, `["pbs:x"]`} {
+		if _, err := Parse(strings.NewReader(provisioningBase + "      backups:\n        storages: " + bad + "\n")); err == nil {
+			t.Errorf("storages %s: no error", bad)
+		}
+	}
+}

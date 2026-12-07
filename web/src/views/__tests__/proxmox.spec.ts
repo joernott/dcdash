@@ -168,10 +168,11 @@ describe('ProxmoxView', () => {
       'Reboot',
       'Suspend',
       'Stop',
+      'Back up',
     ])
-    expect(rows[1]!.findAll('button').map(buttonName)).toEqual(['Start'])
+    expect(rows[1]!.findAll('button').map(buttonName)).toEqual(['Start', 'Back up'])
     // console includes operate (action hierarchy); shell needs admin on the node.
-    expect(rows[2]!.findAll('button')).toHaveLength(4)
+    expect(rows[2]!.findAll('button')).toHaveLength(5)
     expect(rows[2]!.find('a[aria-label="Console"]').exists()).toBe(true)
     // The node tile: shell, web interface and SSH as buttons like on the overview.
     const tile = w.get('li')
@@ -250,8 +251,27 @@ describe('GuestView', () => {
     expect(w.get('h1').text()).toBe('web')
     expect(w.text()).toContain('Läuft')
     expect(w.text()).toContain('Virtuelle Maschine')
-    expect(w.text()).toContain('bridge=vmbr0')
     expect(w.findAll('[role="group"] button')).toHaveLength(0)
+    // Tabs; snapshots are listed for VMs that are no templates.
+    const tabs = w.findAll('[role="tab"]')
+    expect(tabs.map((x) => x.text())).toEqual([
+      'Übersicht',
+      'Optionen',
+      'Konfiguration',
+      'Sicherungen',
+      'Snapshots',
+    ])
+    expect(tabs[0]!.attributes('aria-selected')).toBe('true')
+    expect(w.text()).not.toContain('bridge=vmbr0')
+    await tabs[2]!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.tab).toBe('configuration')
+    expect(w.get('[role="tab"][aria-selected="true"]').text()).toBe('Konfiguration')
+    expect(w.get('[role="tabpanel"]').text()).toContain('bridge=vmbr0')
+    // Arrow keys move between the tabs.
+    await w.get('[role="tablist"]').trigger('keydown', { key: 'ArrowRight' })
+    await flushPromises()
+    expect(router.currentRoute.value.query.tab).toBe('backups')
     w.unmount()
   })
 })

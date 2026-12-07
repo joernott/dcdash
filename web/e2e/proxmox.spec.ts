@@ -37,6 +37,8 @@ test('inventory, power action, container terminal and VNC console', async ({ pag
   await guests.getByRole('link', { name: 'web' }).click()
   await expect(page.getByRole('heading', { name: 'web', level: 1 })).toBeVisible()
   await expectAccessible(page, 'Proxmox guest')
+  await expect(page.getByRole('tab', { name: 'Overview', selected: true })).toBeVisible()
+  await page.getByRole('tab', { name: 'Configuration' }).click()
   await expect(page.getByText('bridge=vmbr0')).toBeVisible()
 
   // Container terminal: the fake echoes the input.

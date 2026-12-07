@@ -68,6 +68,11 @@ type Server struct {
 	seq      int
 	requests int
 	calls    []Call
+	// snapshots per VM ID and backup volumes (tasks 20.3–20.8).
+	snapshots map[int][]Snapshot
+	// current is the snapshot the current state of a guest is based on.
+	current map[int]string
+	backups []Backup
 }
 
 type task struct {
@@ -84,12 +89,19 @@ type console struct {
 
 // New creates a fake with the given nodes and guests.
 func New(token string, nodes []string, guests ...Guest) *Server {
-	s := &Server{set: Settings{Token: token, Denied: map[string]bool{}}, nodes: nodes, tasks: map[string]*task{}, consoles: map[string]console{}}
+	s := &Server{set: Settings{Token: token, Denied: map[string]bool{}}, nodes: nodes, tasks: map[string]*task{}, consoles: map[string]console{}, snapshots: map[int][]Snapshot{}, current: map[int]string{}}
 	for i := range guests {
 		g := guests[i]
 		s.guests = append(s.guests, &g)
 	}
 	return s
+}
+
+// AddGuest adds a guest.
+func (s *Server) AddGuest(g Guest) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.guests = append(s.guests, &g)
 }
 
 // Set changes the settings.
@@ -189,8 +201,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeData(w, []any{})
 	case len(parts) == 3 && parts[0] == "nodes" && parts[2] == "storage":
 		s.nodeStorages(w, r)
+	case len(parts) == 5 && parts[0] == "nodes" && parts[2] == "storage" && parts[4] == "content" && r.URL.Query().Get("content") == "backup":
+		s.backupContent(w, r, parts[3])
 	case len(parts) == 5 && parts[0] == "nodes" && parts[2] == "storage" && parts[4] == "content":
 		storageContent(w, r, parts[3])
+	case len(parts) >= 6 && parts[0] == "nodes" && parts[2] == "storage" && parts[4] == "content" && r.Method == http.MethodDelete:
+		s.deleteBackup(w, r, parts[1], parts[3], strings.Join(parts[5:], "/"), p, user)
+	case len(parts) == 6 && parts[0] == "nodes" && parts[2] == "storage" && parts[4] == "file-restore":
+		s.fileRestore(w, r, parts[3], parts[5])
+	case len(parts) == 3 && parts[0] == "nodes" && parts[2] == "vzdump" && r.Method == http.MethodPost:
+		s.vzdump(w, r, parts[1], p, user)
 	case len(parts) == 3 && parts[0] == "nodes" && parts[2] == "network":
 		network(w)
 	case len(parts) == 3 && parts[0] == "nodes" && (parts[2] == "qemu" || parts[2] == "lxc") && r.Method == http.MethodPost:
@@ -307,6 +327,8 @@ func (s *Server) guestRequest(w http.ResponseWriter, r *http.Request, set Settin
 		s.openConsole(w, kind, user, rest == "termproxy")
 	case rest == "vncwebsocket":
 		s.websocket(w, r, set)
+	case rest == "snapshot" || strings.HasPrefix(rest, "snapshot/"):
+		s.snapshotRequest(w, r, g, rest, p, user)
 	default:
 		fail(w, http.StatusNotImplemented, "Method '"+r.Method+" "+rest+"' not implemented")
 	}

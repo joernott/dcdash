@@ -52,6 +52,7 @@ var storages = []storage{
 	{"local", "dir", "iso,vztmpl,backup", false},
 	{"local-lvm", "lvmthin", "images,rootdir", false},
 	{"ceph", "rbd", "images,rootdir", true},
+	{"pbs", "pbs", "backup", true},
 }
 
 var volumes = map[string][]string{
@@ -137,6 +138,9 @@ var sizeOpt = regexp.MustCompile(`size=([0-9]+)G`)
 // create handles POST /nodes/{node}/{qemu,lxc}.
 func (s *Server) create(w http.ResponseWriter, r *http.Request, node, typ, p, user string) {
 	f := s.record(r, p)
+	if s.restore(w, node, typ, user, f) {
+		return
+	}
 	vmid, _ := strconv.Atoi(f.Get("vmid"))
 	s.mu.Lock()
 	defer s.mu.Unlock()

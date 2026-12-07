@@ -657,3 +657,23 @@ should be "netbox"" (taken as: the tag is the project name, `webshop`); "One rep
 "SSH deploy key"; "Also scheduled".
 
 yes, please squash that into main and release v0.6.0
+
+## 2026-12-07 — Sprint 20 (Snapshots and Proxmox backups)
+
+For the next sprint, I want to integrate support for snapshots and the Proxmox backup server into dcdash:
+- At the top of a VM details page and in the actions should be a button to create a backup and a button to create a snapshot
+- The VM Details page should be reorganized into tabs. The first tab "Overview" should contain the information we currently have at the top above the tables, the "Disk" and "Network devices" table
+- "Options" and "Configuration" get their own tab
+- A new tab "Backup" lists the backups listed for the VM. There should be a "restore" and a delete button next to every backup
+- You can click a backup on that liist and browse its content. It should be possible to fetch a single file by clicking on it or to tick a checkmark next to it and click a button do download them as an archive. tar.gz, tar.xz, uncompressed tar and zip should be offered as format.
+- A new tab "Snapshots" lists the snapshots for the VM with buttons to to go back to a snapshot and delete a snapshot.
+
+Please also check the libraries we use for potential updates.
+
+Answers to the questions on restoring, the test environment and the permissions: "Both,
+choose in dialog" (replace the guest or restore as a new guest); "PBS 'backup_server'" (test
+guests with IDs 1001–1099 may be backed up there, restored, browsed, and their backups
+deleted); "Map to guest actions" (list = read, create backup = operate, snapshots = write,
+browse and download files = console, restore and delete backups = admin).
+
+yes, please merge ad release it a v0.7.0

@@ -29,15 +29,16 @@ Instance: the cluster name (`proxmox.clusters[].name`).
 
 | Permission | Allows |
 |---|---|
-| `proxmox:<cluster>:qemu/<vmid>:read` | Seeing the virtual machine, its details, hardware and tasks; cloning it if it is a template |
-| `proxmox:<cluster>:qemu/<vmid>:operate` | Starting, shutting down, rebooting, suspending, resuming and stopping it |
-| `proxmox:<cluster>:qemu/<vmid>:console` | Opening its VNC console |
-| `proxmox:<cluster>:qemu/<vmid>:write` | Changing its options, disks and network devices |
-| `proxmox:<cluster>:qemu/<vmid>:admin` | Creating it (the ID must match), deleting it, deleting its disks |
-| `proxmox:<cluster>:lxc/<vmid>:read` | Seeing the container, its details and tasks |
-| `proxmox:<cluster>:lxc/<vmid>:operate` | Power actions on the container |
-| `proxmox:<cluster>:lxc/<vmid>:console` | Opening its terminal (needs the console user of the cluster) |
-| `proxmox:<cluster>:lxc/<vmid>:admin` | Creating and deleting it |
+| `proxmox:<cluster>:qemu/<vmid>:read` | Seeing the virtual machine, its details, hardware, tasks, snapshots and backups; cloning it if it is a template |
+| `proxmox:<cluster>:qemu/<vmid>:operate` | Starting, shutting down, rebooting, suspending, resuming and stopping it; backing it up |
+| `proxmox:<cluster>:qemu/<vmid>:console` | Opening its VNC console; browsing and downloading the files of its backups |
+| `proxmox:<cluster>:qemu/<vmid>:write` | Changing its options, disks and network devices; creating, rolling back and deleting snapshots |
+| `proxmox:<cluster>:qemu/<vmid>:admin` | Creating it (the ID must match), deleting it, deleting its disks; restoring and deleting its backups |
+| `proxmox:<cluster>:lxc/<vmid>:read` | Seeing the container, its details, tasks, snapshots and backups |
+| `proxmox:<cluster>:lxc/<vmid>:operate` | Power actions on the container; backing it up |
+| `proxmox:<cluster>:lxc/<vmid>:console` | Opening its terminal (needs the console user of the cluster); browsing and downloading the files of its backups |
+| `proxmox:<cluster>:lxc/<vmid>:write` | Creating, rolling back and deleting snapshots of the container |
+| `proxmox:<cluster>:lxc/<vmid>:admin` | Creating and deleting it; restoring and deleting its backups |
 | `proxmox:<cluster>:node/<node>:read` | Seeing the node and its usage, and the tasks of the node that belong to no guest |
 | `proxmox:<cluster>:node/<node>:admin` | Opening a root shell on the node |
 | `proxmox:<cluster>:storage/<node>/<storage>:read` | Seeing the storage and its usage |

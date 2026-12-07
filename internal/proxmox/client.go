@@ -65,6 +65,9 @@ type endpoint struct {
 	base string // https://host:port
 	tls  *tls.Config
 	http *http.Client
+	// long has no overall timeout, for long requests and downloads; their context
+	// limits them.
+	long *http.Client
 }
 
 // Cluster is the API client of one cluster. It uses the endpoints in order and
@@ -88,6 +91,9 @@ type Cluster struct {
 	prov   config.ProxmoxProvisioning
 	provOn bool
 
+	// backupStorages limits the storages of backups; empty: all backup storages.
+	backupStorages []string
+
 	// nodeLinks returns the web interface and SSH links of a node.
 	nodeLinks func(node string) config.Links
 }
@@ -105,6 +111,7 @@ func New(cfg config.ProxmoxCluster, log zerolog.Logger) (*Cluster, error) {
 		prov:            cfg.Provisioning.WithDefaults(),
 		provOn:          cfg.Provisioning.Enabled(),
 		nodeLinks:       cfg.LinksForNode,
+		backupStorages:  cfg.Backups.Storages,
 	}
 	for _, e := range cfg.Endpoints {
 		u, err := url.Parse(e.URL)
@@ -127,6 +134,7 @@ func New(cfg config.ProxmoxCluster, log zerolog.Logger) (*Cluster, error) {
 			base: strings.TrimSuffix(u.Scheme+"://"+u.Host, "/"),
 			tls:  tc,
 			http: &http.Client{Transport: tr, Timeout: c.timeout},
+			long: &http.Client{Transport: tr},
 		})
 	}
 	if len(c.endpoints) == 0 {
@@ -200,7 +208,11 @@ func (c *Cluster) send(ctx context.Context, ep *endpoint, a authFunc, method, pa
 	}
 	req.Header.Set("Accept", "application/json")
 	a(req.Header)
-	res, err := ep.http.Do(req) // #nosec G704 -- endpoint URL from the configuration
+	client := ep.http
+	if ctx.Value(longKey{}) != nil {
+		client = ep.long
+	}
+	res, err := client.Do(req) // #nosec G704 -- endpoint URL from the configuration
 	if err != nil {
 		return err
 	}
@@ -317,4 +329,13 @@ func (c *Cluster) ticketAuth(ctx context.Context) (authFunc, error) {
 		h.Set("Cookie", "PVEAuthCookie="+t.value)
 		h.Set("CSRFPreventionToken", t.csrf)
 	}, nil
+}
+
+// longKey marks a context whose requests may take longer than the request timeout.
+type longKey struct{}
+
+// longRequest returns a context for requests that may take up to d, for example
+// file-restore calls, for which Proxmox first starts a restore VM.
+func longRequest(ctx context.Context, d time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithValue(ctx, longKey{}, true), d)
 }

@@ -22,6 +22,9 @@ export interface TrackedTask {
 /** Poll interval and how long a task is followed. */
 export const POLL_MS = 1000
 export const MAX_POLL_MS = 5 * 60 * 1000
+/** Long tasks are polled less often after the first minute. */
+export const SLOW_AFTER_MS = 60 * 1000
+export const SLOW_POLL_MS = 5000
 const MAX_TASKS = 20
 
 export const useProxmoxTasksStore = defineStore('proxmoxTasks', () => {
@@ -38,12 +41,15 @@ export const useProxmoxTasksStore = defineStore('proxmoxTasks', () => {
   /**
    * Follows a task until it finishes and resolves with its final state. The
    * callback runs once with the finished task (e.g. to show a toast and reload).
+   * maxMs: how long the task is followed (backups take longer); after the first
+   * minute it is polled less often.
    */
   function track(
     cluster: string,
     upid: string,
     label: string,
     onDone?: (t: TrackedTask) => void,
+    maxMs = MAX_POLL_MS,
   ): Promise<TrackedTask> {
     const t: TrackedTask = {
       cluster,
@@ -58,7 +64,8 @@ export const useProxmoxTasksStore = defineStore('proxmoxTasks', () => {
     // Work on the reactive proxy so that views update.
     const task = tasks.value[0]!
     return new Promise((resolve) => {
-      const deadline = Date.now() + MAX_POLL_MS
+      const started = Date.now()
+      const deadline = started + maxMs
       const finish = (state: TaskState, message: string, log: string[]) => {
         task.state = state
         task.message = message
@@ -84,7 +91,7 @@ export const useProxmoxTasksStore = defineStore('proxmoxTasks', () => {
           finish('unknown', '', [])
           return
         }
-        setTimeout(poll, POLL_MS)
+        setTimeout(poll, Date.now() - started > SLOW_AFTER_MS ? SLOW_POLL_MS : POLL_MS)
       }
       setTimeout(poll, POLL_MS)
     })

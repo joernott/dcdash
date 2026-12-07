@@ -7,10 +7,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import GuestProjects from '@/components/projects/GuestProjects.vue'
+import BackupDialog from '@/components/proxmox/BackupDialog.vue'
+import BackupsPanel from '@/components/proxmox/BackupsPanel.vue'
 import DeleteGuestDialog from '@/components/proxmox/DeleteGuestDialog.vue'
 import GuestActions from '@/components/proxmox/GuestActions.vue'
 import HardwarePanel from '@/components/proxmox/HardwarePanel.vue'
 import PowerActionDialog from '@/components/proxmox/PowerActionDialog.vue'
+import SnapshotDialog from '@/components/proxmox/SnapshotDialog.vue'
+import SnapshotsPanel from '@/components/proxmox/SnapshotsPanel.vue'
 import TaskList from '@/components/proxmox/TaskList.vue'
 import UsageBar from '@/components/proxmox/UsageBar.vue'
 import IconButton from '@/components/ui/IconButton.vue'
@@ -34,6 +38,10 @@ const session = useSessionStore()
 const clusterStore = useProxmoxClustersStore()
 const dialog = useTemplateRef<InstanceType<typeof PowerActionDialog>>('dialog')
 const deleteDialog = useTemplateRef<InstanceType<typeof DeleteGuestDialog>>('deleteDialog')
+const backupDialog = useTemplateRef<InstanceType<typeof BackupDialog>>('backupDialog')
+const snapshotDialog = useTemplateRef<InstanceType<typeof SnapshotDialog>>('snapshotDialog')
+const backupsPanel = useTemplateRef<InstanceType<typeof BackupsPanel>>('backupsPanel')
+const snapshotsPanel = useTemplateRef<InstanceType<typeof SnapshotsPanel>>('snapshotsPanel')
 
 const detail = ref<Detail | null>(null)
 const error = ref('')
@@ -98,6 +106,62 @@ function deleted() {
   void router.push({ name: 'proxmox', params: { cluster: cluster.value } })
 }
 
+function askBackup() {
+  if (guest.value) void backupDialog.value?.ask(cluster.value, guest.value)
+}
+
+function askSnapshot() {
+  if (guest.value) snapshotDialog.value?.ask(cluster.value, guest.value)
+}
+
+/** After a backup or snapshot from the header: the guest and the open list. */
+function reloadAll() {
+  void load()
+  void backupsPanel.value?.load()
+  void snapshotsPanel.value?.load()
+}
+
+// The tabs of the page (?tab=); options only for VMs, snapshots not for templates.
+type Tab = 'overview' | 'options' | 'configuration' | 'backups' | 'snapshots'
+const tabs = computed<Tab[]>(() => {
+  const vm = type.value === 'qemu' && !guest.value?.template
+  return [
+    'overview',
+    ...(vm ? (['options'] as const) : []),
+    'configuration',
+    'backups',
+    ...(guest.value?.template ? [] : (['snapshots'] as const)),
+  ]
+})
+const tab = computed<Tab>(() => {
+  const q = String(route.query.tab ?? '') as Tab
+  return tabs.value.includes(q) ? q : 'overview'
+})
+
+function selectTab(next: Tab) {
+  void router.replace({ query: next === 'overview' ? {} : { tab: next } })
+}
+
+/** Arrow keys move between the tabs (WAI-ARIA tabs pattern). */
+function tabKey(e: KeyboardEvent) {
+  const i = tabs.value.indexOf(tab.value)
+  const n = tabs.value.length
+  const next =
+    e.key === 'ArrowRight'
+      ? (i + 1) % n
+      : e.key === 'ArrowLeft'
+        ? (i - 1 + n) % n
+        : e.key === 'Home'
+          ? 0
+          : e.key === 'End'
+            ? n - 1
+            : -1
+  if (next < 0) return
+  e.preventDefault()
+  selectTab(tabs.value[next]!)
+  document.getElementById(`guest-tab-${tabs.value[next]}`)?.focus()
+}
+
 watch([cluster, type, vmid], () => {
   detail.value = null
   void load()
@@ -136,7 +200,14 @@ onBeforeUnmount(() => clearInterval(timer))
           <StatusBadge :status="statusStyle(guest.status)" :label="statusLabel(guest.status)" />
         </div>
         <div class="flex flex-wrap items-start gap-1.5">
-          <GuestActions :cluster="cluster" :guest="guest" size="md" @action="act" />
+          <GuestActions
+            :cluster="cluster"
+            :guest="guest"
+            size="md"
+            @action="act"
+            @backup="askBackup"
+            @snapshot="askSnapshot"
+          />
           <IconButton
             v-if="canDelete"
             icon="delete"
@@ -158,108 +229,175 @@ onBeforeUnmount(() => clearInterval(timer))
         {{ t('proxmox.delete.stopFirst') }}
       </p>
 
-      <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
-        <dt class="text-fg-muted">{{ t('proxmox.vmid') }}</dt>
-        <dd>{{ guest.vmid }}</dd>
-        <dt class="text-fg-muted">{{ t('proxmox.type') }}</dt>
-        <dd>{{ t(`proxmox.types.${guest.type}`) }}</dd>
-        <dt class="text-fg-muted">{{ t('proxmox.node') }}</dt>
-        <dd>{{ guest.node }}</dd>
-        <template v-if="guest.status === 'running'">
-          <dt class="text-fg-muted">{{ t('proxmox.uptime') }}</dt>
-          <dd>{{ t('proxmox.uptimeValue', uptimeParts(guest.uptime)) }}</dd>
-        </template>
-        <template v-if="guest.tags.length">
-          <dt class="text-fg-muted">{{ t('proxmox.tags') }}</dt>
-          <dd>{{ guest.tags.join(', ') }}</dd>
-        </template>
-        <template v-if="session.canAny('project', 'read')">
-          <dt class="text-fg-muted">{{ t('projects.label') }}</dt>
-          <dd>
-            <GuestProjects
-              :cluster="cluster"
-              :type="type"
-              :vmid="vmid"
-              :projects="guest.projects"
-              :can-write="session.can(`proxmox:${cluster}:${type}/${vmid}:write`)"
-              @changed="load"
-            />
-          </dd>
-        </template>
-        <template v-if="guest.pool">
-          <dt class="text-fg-muted">{{ t('proxmox.pool') }}</dt>
-          <dd>{{ guest.pool }}</dd>
-        </template>
-        <template v-if="guest.haState">
-          <dt class="text-fg-muted">{{ t('proxmox.ha') }}</dt>
-          <dd>{{ guest.haState }}</dd>
-        </template>
-        <template v-if="guest.lock">
-          <dt class="text-fg-muted">{{ t('proxmox.lock') }}</dt>
-          <dd>{{ guest.lock }}</dd>
-        </template>
-      </dl>
-
-      <section
-        v-if="guest.status === 'running'"
-        aria-labelledby="guest-usage"
-        class="grid max-w-3xl gap-4 sm:grid-cols-2"
+      <div
+        role="tablist"
+        :aria-label="t('proxmox.tabs.label')"
+        class="flex flex-wrap gap-1 border-b border-border"
+        @keydown="tabKey"
       >
-        <h2 id="guest-usage" class="sr-only">{{ t('proxmox.usage') }}</h2>
-        <UsageBar
-          :label="t('proxmox.cpu')"
-          :ratio="guest.cpu"
-          :detail="t('proxmox.cores', { n: guest.maxCpu })"
-        />
-        <UsageBar
-          :label="t('proxmox.memory')"
-          :ratio="ratio(guest.mem, guest.maxMem)"
-          :detail="`${bytes(guest.mem)} / ${bytes(guest.maxMem)}`"
-        />
-      </section>
-
-      <HardwarePanel
-        v-if="type === 'qemu' && !guest.template"
-        :cluster="cluster"
-        :vmid="vmid"
-        :name="guest.name || String(guest.vmid)"
-        :can-write="canWrite"
-        :can-admin="canAdmin"
-        @changed="load"
-      />
-
-      <section aria-labelledby="guest-config" class="flex flex-col gap-3">
-        <h2 id="guest-config" class="text-lg font-semibold">{{ t('proxmox.configuration') }}</h2>
-        <div
-          class="overflow-x-auto rounded-md border border-border"
-          :style="systemStyle('proxmox')"
+        <button
+          v-for="x in tabs"
+          :id="`guest-tab-${x}`"
+          :key="x"
+          type="button"
+          role="tab"
+          :aria-selected="tab === x"
+          :aria-controls="`guest-panel-${x}`"
+          :tabindex="tab === x ? 0 : -1"
+          class="-mb-px rounded-t-md border px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-focus"
+          :class="
+            tab === x
+              ? 'border-border border-b-surface bg-surface text-fg'
+              : 'border-transparent text-fg-muted hover:text-fg'
+          "
+          @click="selectTab(x)"
         >
-          <table class="w-full text-left text-sm">
-            <caption class="sr-only">
-              {{
-                t('proxmox.configuration')
-              }}
-            </caption>
-            <tbody>
-              <tr
-                v-for="c in config"
-                :key="c.key"
-                class="sys-row border-t border-border first:border-t-0"
-              >
-                <th scope="row" class="w-48 px-3 py-1.5 font-mono font-normal text-fg-muted">
-                  {{ c.key }}
-                </th>
-                <td class="px-3 py-1.5 font-mono break-all whitespace-pre-wrap">{{ c.value }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+          {{ t(`proxmox.tabs.${x}`) }}
+        </button>
+      </div>
+
+      <div
+        :id="`guest-panel-${tab}`"
+        role="tabpanel"
+        :aria-labelledby="`guest-tab-${tab}`"
+        class="-mt-2 flex flex-col gap-6"
+      >
+        <template v-if="tab === 'overview'">
+          <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
+            <dt class="text-fg-muted">{{ t('proxmox.vmid') }}</dt>
+            <dd>{{ guest.vmid }}</dd>
+            <dt class="text-fg-muted">{{ t('proxmox.type') }}</dt>
+            <dd>{{ t(`proxmox.types.${guest.type}`) }}</dd>
+            <dt class="text-fg-muted">{{ t('proxmox.node') }}</dt>
+            <dd>{{ guest.node }}</dd>
+            <template v-if="guest.status === 'running'">
+              <dt class="text-fg-muted">{{ t('proxmox.uptime') }}</dt>
+              <dd>{{ t('proxmox.uptimeValue', uptimeParts(guest.uptime)) }}</dd>
+            </template>
+            <template v-if="guest.tags.length">
+              <dt class="text-fg-muted">{{ t('proxmox.tags') }}</dt>
+              <dd>{{ guest.tags.join(', ') }}</dd>
+            </template>
+            <template v-if="session.canAny('project', 'read')">
+              <dt class="text-fg-muted">{{ t('projects.label') }}</dt>
+              <dd>
+                <GuestProjects
+                  :cluster="cluster"
+                  :type="type"
+                  :vmid="vmid"
+                  :projects="guest.projects"
+                  :can-write="session.can(`proxmox:${cluster}:${type}/${vmid}:write`)"
+                  @changed="load"
+                />
+              </dd>
+            </template>
+            <template v-if="guest.pool">
+              <dt class="text-fg-muted">{{ t('proxmox.pool') }}</dt>
+              <dd>{{ guest.pool }}</dd>
+            </template>
+            <template v-if="guest.haState">
+              <dt class="text-fg-muted">{{ t('proxmox.ha') }}</dt>
+              <dd>{{ guest.haState }}</dd>
+            </template>
+            <template v-if="guest.lock">
+              <dt class="text-fg-muted">{{ t('proxmox.lock') }}</dt>
+              <dd>{{ guest.lock }}</dd>
+            </template>
+          </dl>
+
+          <section
+            v-if="guest.status === 'running'"
+            aria-labelledby="guest-usage"
+            class="grid max-w-3xl gap-4 sm:grid-cols-2"
+          >
+            <h2 id="guest-usage" class="sr-only">{{ t('proxmox.usage') }}</h2>
+            <UsageBar
+              :label="t('proxmox.cpu')"
+              :ratio="guest.cpu"
+              :detail="t('proxmox.cores', { n: guest.maxCpu })"
+            />
+            <UsageBar
+              :label="t('proxmox.memory')"
+              :ratio="ratio(guest.mem, guest.maxMem)"
+              :detail="`${bytes(guest.mem)} / ${bytes(guest.maxMem)}`"
+            />
+          </section>
+
+          <HardwarePanel
+            v-if="type === 'qemu' && !guest.template"
+            :cluster="cluster"
+            :vmid="vmid"
+            :name="guest.name || String(guest.vmid)"
+            :can-write="canWrite"
+            :can-admin="canAdmin"
+            part="devices"
+            @changed="load"
+          />
+        </template>
+
+        <HardwarePanel
+          v-else-if="tab === 'options'"
+          :cluster="cluster"
+          :vmid="vmid"
+          :name="guest.name || String(guest.vmid)"
+          :can-write="canWrite"
+          :can-admin="canAdmin"
+          part="options"
+          @changed="load"
+        />
+
+        <BackupsPanel
+          v-else-if="tab === 'backups'"
+          ref="backupsPanel"
+          :cluster="cluster"
+          :guest="guest"
+          @changed="load"
+        />
+
+        <SnapshotsPanel
+          v-else-if="tab === 'snapshots'"
+          ref="snapshotsPanel"
+          :cluster="cluster"
+          :guest="guest"
+          :can-write="session.can(`proxmox:${cluster}:${type}/${vmid}:write`)"
+          @changed="load"
+        />
+
+        <section v-else aria-labelledby="guest-config" class="flex flex-col gap-3">
+          <h2 id="guest-config" class="text-lg font-semibold">{{ t('proxmox.configuration') }}</h2>
+          <div
+            class="overflow-x-auto rounded-md border border-border"
+            :style="systemStyle('proxmox')"
+          >
+            <table class="w-full text-left text-sm">
+              <caption class="sr-only">
+                {{
+                  t('proxmox.configuration')
+                }}
+              </caption>
+              <tbody>
+                <tr
+                  v-for="c in config"
+                  :key="c.key"
+                  class="sys-row border-t border-border first:border-t-0"
+                >
+                  <th scope="row" class="w-48 px-3 py-1.5 font-mono font-normal text-fg-muted">
+                    {{ c.key }}
+                  </th>
+                  <td class="px-3 py-1.5 font-mono break-all whitespace-pre-wrap">{{ c.value }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
     </template>
     <p v-else-if="!error" class="text-fg-muted">{{ t('common.loading') }}</p>
 
     <TaskList :cluster="cluster" />
     <PowerActionDialog ref="dialog" @done="load" />
     <DeleteGuestDialog ref="deleteDialog" @deleted="deleted" />
+    <BackupDialog ref="backupDialog" @done="reloadAll" />
+    <SnapshotDialog ref="snapshotDialog" @done="reloadAll" />
   </div>
 </template>

@@ -90,6 +90,8 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE "+base+"/{cluster}/guests/{type}/{vmid}", s.handleDelete)
 	mux.HandleFunc("GET "+base+"/{cluster}/jobs/{id}", s.handleJob)
 	s.registerHardware(mux, base)
+	s.registerSnapshots(mux, base)
+	s.registerBackups(mux, base)
 	mux.HandleFunc("GET /api/v1/proxmox/console/{id}", s.handleConsoleSocket)
 }
 

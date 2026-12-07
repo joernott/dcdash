@@ -268,6 +268,91 @@ privileges, `PVEDatastoreUser` allows new disks and `PVESDNUser` the bridges (se
 [Privileges of the API token](#privileges-of-the-api-token)). Containers can't be changed yet.
 See [ADR 0005](adr/0005-proxmox-vm-configuration.md) for the details.
 
+## Snapshots and backups
+
+The page of a guest has the tabs **Overview** (status, usage, disks and network devices),
+**Options** (VMs), **Configuration**, **Backups** and **Snapshots** (not for templates). The
+buttons with the camera and the archive box at the top of the page and in the list of guests
+create a snapshot or a backup.
+
+| Action | Permission on the guest |
+|---|---|
+| List snapshots and backups | `read` |
+| Create a backup | `operate` |
+| Create a snapshot, roll back to one, delete one | `write` |
+| Browse the files of a backup and download them | `console` |
+| Restore a backup, delete a backup | `admin` |
+
+Browsing and downloading files need `console` because they reveal the content of the guest's
+disks, like a console does. Restoring needs `admin` because it replaces or creates a guest.
+
+### Snapshots
+
+A snapshot saves the state of the disks; for a running VM, it can also save the memory, so that
+the VM continues where it was after a rollback. Rolling back loses all changes since the
+snapshot; the guest can be started afterwards. Deleting a snapshot keeps the current state.
+Proxmox can only take snapshots of disks on storages that support them (for example LVM-thin,
+ZFS, Ceph or qcow2 files, not raw files on a directory storage).
+
+### Backups
+
+**Backups** lists the guest's backups on the backup storages of its node, newest first. To
+limit which storages are listed and offered for new backups, set
+`proxmox.clusters[].backups.storages`:
+
+```yaml
+proxmox:
+  clusters:
+    - name: lab
+      backups:
+        storages: [pbs]   # only these storages; default: all backup storages of the node
+```
+
+A new backup runs vzdump on one storage with the mode *snapshot* (the guest keeps running),
+*suspend* or *stop*. dcdash never prunes older backups (`remove=0`), so the retention
+settings of the storage or of the backup jobs apply. The notes may use the Proxmox variables
+`{{guestname}}`, `{{node}}`, `{{vmid}}` and `{{cluster}}`; a Proxmox Backup Server returns
+only their first line in the list. A **protected** backup can't be deleted in dcdash; remove
+the protection in Proxmox first.
+
+**Restore** offers two targets:
+
+- **Replace the guest:** the guest must be stopped, and the user types its name to confirm. Its
+  disks and configuration are replaced by the backup.
+- **New guest:** like creating a guest (see [Creating and deleting
+  guests](#creating-and-deleting-guests)): the cluster needs a `provisioning` section, the ID
+  comes from `vmids` (or the next free one), the disks go to one of the `storages`, and the user
+  needs `admin` on the new ID. The new guest gets new MAC addresses; the name is optional.
+
+Backups and restores can take hours. The task list follows them for up to six hours; the
+Proxmox task continues in any case.
+
+### Files in a backup
+
+Backups on a **Proxmox Backup Server** can be browsed: click the time of a backup. A click on
+a directory opens it, a click on a file downloads it. Tick files and directories and choose
+**Download selection** to get them as an archive in the format tar.gz, tar.xz, tar or zip
+(at most 500 entries; directories with their content). For VM backups, Proxmox starts a small
+temporary VM on the node to read the file systems (file-restore); the first listing can take a
+minute. Backups on other storages (vma or tar files) can't be browsed.
+
+### Privileges for snapshots and backups
+
+`PVEVMAdmin` on `/vms` (see [Privileges of the API token](#privileges-of-the-api-token))
+contains `VM.Snapshot`, `VM.Snapshot.Rollback` and `VM.Backup`. Backups also need
+`Datastore.AllocateSpace` and `Datastore.Audit` on the backup storage, for example with
+`PVEDatastoreUser`:
+
+```sh
+user='dcdash@pve'
+token='dcdash@pve!dcdash'
+pveum acl modify /storage/pbs --users "$user"   --roles PVEAuditor,PVEDatastoreUser
+pveum acl modify /storage/pbs --tokens "$token" --roles PVEAuditor,PVEDatastoreUser
+```
+
+Restoring as a new guest needs the privileges for creating guests; browsing files on a Proxmox
+Backup Server needs no more than listing the backups.
+
 ## Troubleshooting
 
 | Message in dcdash | Cause |

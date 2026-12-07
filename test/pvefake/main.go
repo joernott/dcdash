@@ -29,6 +29,10 @@ func main() {
 			"boot": "order=scsi0", "net0": "virtio=BC:24:11:00:00:09,bridge=vmbr0"}},
 	)
 	f.Set(func(s *pvefake.Settings) { s.User, s.Password = "console@pve", "console-e2e" })
+	// Backups of db (Sprint 20): one on the Proxmox Backup Server "pbs", one protected on "local".
+	nightly := time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC).Unix()
+	f.AddBackup(pvefake.Backup{Storage: "pbs", Type: "qemu", VMID: 102, Name: "db", Time: nightly, Notes: "db nightly"})
+	f.AddBackup(pvefake.Backup{Storage: "local", Type: "qemu", VMID: 102, Name: "db", Time: nightly - 86400, Protected: true})
 	srv := &http.Server{Addr: *listen, Handler: f, ReadHeaderTimeout: 10 * time.Second}
 	log.Printf("pvefake listening on https://%s", *listen)
 	log.Fatal(srv.ListenAndServeTLS(*cert, *key))
