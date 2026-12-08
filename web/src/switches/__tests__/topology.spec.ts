@@ -78,9 +78,11 @@ describe('filters', () => {
       'eth0',
       '20',
     ]) {
-      expect(deviceMatches(d, q), q).toBe(true)
+      expect({ q, match: deviceMatches(d, q) }).toEqual({ q, match: true })
     }
-    for (const q of ['30', 'printer', 'cafe']) expect(deviceMatches(d, q), q).toBe(false)
+    for (const q of ['30', 'printer', 'cafe']) {
+      expect({ q, match: deviceMatches(d, q) }).toEqual({ q, match: false })
+    }
   })
 
   it('show matching ports with all devices, other ports with matching devices', () => {
