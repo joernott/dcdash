@@ -155,6 +155,19 @@ other switches; "Root" chooses another one, and the browser remembers it. Every 
 hangs below the first switch that reaches it. Redundant links appear as "Also connected".
 Switches without a link to the others form trees of their own.
 
+The tree shows as a **graph** at first; "List" shows it as tables instead, which is easier
+to read with a screen reader, and the browser remembers the choice. The graph is laid out
+with [d3-hierarchy](https://d3js.org/d3-hierarchy/cluster) and drawn as SVG, from left to
+right: each switch, then its ports, then the switches and devices on each port. Every leaf
+has a row of its own. A device shows its MAC address, its IP addresses and its name;
+hovering over a node shows the details (VLANs, LLDP name, the link to the parent switch).
+Ports with more than five devices start collapsed (a filled circle); a click, Enter or Space
+opens and closes them, and "Show all devices" and "Hide all devices" do it for all ports.
+With a filter, all ports are open and show only what matches. Further links between
+switches (redundant links) are dashed lines from the port to the other switch. The graph
+moves by dragging its background and zooms with the buttons or Ctrl + mouse wheel; "Fit to
+the window" shows all of it. A switch name opens its details page.
+
 The leaves are the devices on the ports of each switch:
 
 - The MAC addresses the switch learned on the port, one leaf per address with its VLANs.

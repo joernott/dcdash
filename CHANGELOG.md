@@ -6,6 +6,12 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Switches: the dependency tree is a graph (d3-hierarchy, SVG): switches, ports and devices
+  from left to right, ports with many devices collapsed, redundant links dashed, zoom and
+  move. The tables are still there as "List".
+
 ## [0.8.0] - 2026-12-08
 
 ### Upgrade notes

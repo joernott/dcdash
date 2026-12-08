@@ -220,7 +220,9 @@ tree. Each switch hangs below the switch it is connected to (LLDP); "Root" choos
 switch at the top. Below each switch are its ports with the devices on them: MAC address, IP
 addresses and, if available, the name from NetBox. Ports to other switches show no devices,
 because those devices are below the other switch. The filter finds devices by MAC address,
-IP address, name, port or VLAN. See [switches.md](switches.md#dependency-tree).
+IP address, name, port or VLAN. The tree is a graph: a click on a port shows or hides its
+devices, dragging moves the graph and the buttons zoom; "List" shows the same as tables.
+See [switches.md](switches.md#dependency-tree).
 
 The switch name opens the **details page** of that switch, with its model, firmware and
 uptime and two tabs:

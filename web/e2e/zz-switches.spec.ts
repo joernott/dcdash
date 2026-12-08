@@ -43,6 +43,19 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
   await page.getByRole('button', { name: 'Dependency tree' }).click()
   await expect(page).toHaveURL(/\/switches-tree$/)
   await expect(page.getByRole('heading', { name: 'Dependency tree of the switches' })).toBeVisible()
+  // The graph (task 22.1) first: the device with its address, a port that closes.
+  const graph = page.getByRole('group', { name: 'Graph of the dependency tree' })
+  const leaf = graph.locator('[data-node="p:sw1:1/1/2:bc:24:11:00:00:01|"]')
+  await expect(leaf).toContainText('192.0.2.10')
+  const port = graph.locator('[data-node="p:sw1:1/1/2"] [role="button"]')
+  await expect(port).toHaveAttribute('aria-expanded', 'true')
+  await port.click()
+  await expect(leaf).toHaveCount(0)
+  await port.press('Enter')
+  await expect(leaf).toBeVisible()
+  await expectAccessible(page, 'Switch dependency graph')
+  await page.screenshot({ path: '../.e2e/screenshots/switches-tree-graph.png', fullPage: true })
+  await page.getByRole('tab', { name: 'List' }).click()
   const tree = page.getByRole('region', { name: 'sw1' })
   const app1 = tree.getByRole('table', { name: 'Devices on sw1 port 1/1/2' })
   await expect(app1.getByRole('row').filter({ hasText: 'bc:24:11:00:00:01' })).toContainText(
@@ -54,6 +67,7 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
   await page.getByLabel('Filter devices').fill('')
   await expectAccessible(page, 'Switch dependency tree')
   await page.screenshot({ path: '../.e2e/screenshots/switches-tree.png', fullPage: true })
+  await page.getByRole('tab', { name: 'Graph' }).click()
   await page.getByRole('link', { name: '← All switches' }).click()
   await expect(page).toHaveURL(/\/switches$/)
 

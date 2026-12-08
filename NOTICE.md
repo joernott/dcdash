@@ -31,3 +31,9 @@ available from the link above.
 
 The terminal uses [xterm.js](https://github.com/xtermjs/xterm.js) (`@xterm/xterm`,
 `@xterm/addon-fit`), licensed under the MIT license.
+
+## d3-hierarchy
+
+The dependency tree of the switches is laid out with
+[d3-hierarchy](https://github.com/d3/d3-hierarchy) (`d3-hierarchy`), licensed under the ISC
+license.

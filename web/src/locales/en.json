@@ -1026,7 +1026,18 @@
       "vm": "VM",
       "device": "device",
       "owner": "{name} ({interface}), {kind}",
-      "lldpName": "LLDP: {name}"
+      "lldpName": "LLDP: {name}",
+      "views": "Views of the dependency tree",
+      "graph": "Graph",
+      "list": "List",
+      "graphLabel": "Graph of the dependency tree",
+      "graphHint": "Click a port to show or hide its devices. Hover over a node for details. Drag the background to move the graph; Ctrl + mouse wheel zooms. Dashed lines are further links between switches.",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit to the window",
+      "expandAll": "Show all devices",
+      "collapseAll": "Hide all devices",
+      "redundant": "Further link to {name}"
     },
     "info": {
       "model": "Model",

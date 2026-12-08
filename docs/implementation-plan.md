@@ -787,7 +787,7 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
 
 ## Sprint 22 — Switch dependency tree as a graph
 
-- [ ] **22.1** Switches: show the dependency tree as a graph (layout with d3-hierarchy, drawn
+- [x] **22.1** Switches: show the dependency tree as a graph (layout with d3-hierarchy, drawn
   as SVG) instead of the tables: switches, their ports and the devices as leaves with MAC
   address, IP addresses and NetBox name. Ports with many devices start collapsed and can be
   expanded, redundant links between switches are dashed, the graph can be zoomed and moved.

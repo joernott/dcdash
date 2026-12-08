@@ -1026,7 +1026,18 @@
       "vm": "VM",
       "device": "Gerät",
       "owner": "{name} ({interface}), {kind}",
-      "lldpName": "LLDP: {name}"
+      "lldpName": "LLDP: {name}",
+      "views": "Ansichten des Abhängigkeitsbaums",
+      "graph": "Grafik",
+      "list": "Liste",
+      "graphLabel": "Grafik des Abhängigkeitsbaums",
+      "graphHint": "Ein Klick auf einen Port zeigt oder verbirgt seine Geräte. Details zeigt der Tooltip eines Knotens. Den Hintergrund ziehen, um die Grafik zu verschieben; Strg + Mausrad zoomt. Gestrichelte Linien sind weitere Verbindungen zwischen Switches.",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern",
+      "fit": "An das Fenster anpassen",
+      "expandAll": "Alle Geräte zeigen",
+      "collapseAll": "Alle Geräte verbergen",
+      "redundant": "Weitere Verbindung zu {name}"
     },
     "info": {
       "model": "Modell",

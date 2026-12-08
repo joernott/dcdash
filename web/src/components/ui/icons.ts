@@ -13,9 +13,12 @@ import {
   faClockRotateLeft,
   faDisplay,
   faDownload,
+  faExpand,
   faKey,
   faLockOpen,
   faMagnifyingGlass,
+  faMagnifyingGlassMinus,
+  faMagnifyingGlassPlus,
   faPaperPlane,
   faPencil,
   faPlus,
@@ -87,6 +90,9 @@ export const icons = {
   unsaved: fa(faCircleExclamation),
   send: fa(faPaperPlane),
   tree: fa(faSitemap),
+  zoomIn: fa(faMagnifyingGlassPlus),
+  zoomOut: fa(faMagnifyingGlassMinus),
+  fit: fa(faExpand),
 } satisfies Record<string, Icon>
 
 export type IconName = keyof typeof icons
