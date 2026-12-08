@@ -697,3 +697,5 @@ yes, add it as 21.4.
 Another task is that two templates on the Proxmox server are tagged as "Only in Netbox" despite the fact that I can see them on Proxtester 2. They should show  their state as "Template" on the Netbox page of dcdash
 
 start working on sprint 21
+
+yes, go ahead with both. Also, I have anoter task, I want to implement: I want a button on the switch overview page that opens a new page that renders the dependency tree for the switches, using their connection to other known switches. Other devices hould be shown as leaves with their MAC, IP and, if available, their name from Netbox
