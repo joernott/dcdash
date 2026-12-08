@@ -175,7 +175,7 @@ func convertPort(r rawPort) Port {
 		for m := range r.Interfaces {
 			p.Members = append(p.Members, m)
 		}
-		sort.Slice(p.Members, func(i, j int) bool { return lessPort(p.Members[i], p.Members[j]) })
+		sort.Slice(p.Members, func(i, j int) bool { return LessPort(p.Members[i], p.Members[j]) })
 	}
 	return p
 }
@@ -278,11 +278,11 @@ func (c *Client) poe(ctx context.Context) map[string]*PoE {
 
 // SortPorts sorts ports by their numbers (1/1/2 before 1/1/10), LAGs last.
 func SortPorts(ports []Port) {
-	sort.SliceStable(ports, func(i, j int) bool { return lessPort(ports[i].Name, ports[j].Name) })
+	sort.SliceStable(ports, func(i, j int) bool { return LessPort(ports[i].Name, ports[j].Name) })
 }
 
-// lessPort compares port names number by number ("1/1/2" < "1/1/10" < "lag1").
-func lessPort(a, b string) bool {
+// LessPort compares port names number by number ("1/1/2" < "1/1/10" < "lag1").
+func LessPort(a, b string) bool {
 	pa, pb := portKey(a), portKey(b)
 	for i := 0; i < len(pa) && i < len(pb); i++ {
 		if pa[i] != pb[i] {

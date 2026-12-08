@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+const fake = vi.hoisted(() => ({ api: undefined as unknown }))
+vi.mock('@/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/client')>()),
+  api: new Proxy({}, { get: (_, prop) => (fake.api as Record<string | symbol, unknown>)[prop] }),
+}))
+
+import SwitchTreeView from '../switches/SwitchTreeView.vue'
+import { FakeApi, apiError } from '@/__tests__/fakeApi'
+import { memoryStorage, mountWith } from '@/__tests__/helpers'
+
+let api: FakeApi
+beforeEach(() => {
+  api = new FakeApi()
+  fake.api = api.client
+  vi.stubGlobal('localStorage', memoryStorage())
+})
+
+const topology = {
+  root: 'core',
+  netbox: true,
+  switches: [
+    {
+      name: 'acc1',
+      hostname: 'acc1.example.org',
+      status: 'ok',
+      ports: [
+        {
+          name: '1/1/2',
+          description: 'pve1',
+          neighbors: [],
+          devices: [
+            {
+              mac: 'bc:24:11:00:00:01',
+              vlans: [10, 20],
+              ips: ['192.0.2.10'],
+              netbox: { name: 'app1', interface: 'eth0', vm: true, ips: ['192.0.2.10'] },
+            },
+            { mac: 'bc:24:11:00:00:02', vlans: [10], ips: [] },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'core',
+      status: 'ok',
+      ports: [
+        {
+          name: '1/1/3',
+          neighbors: [
+            {
+              chassisId: 'd4:e0:53:00:00:99',
+              portId: '1/1/29',
+              systemName: 'foreign-sw',
+              capabilities: [],
+              bridge: true,
+            },
+          ],
+          devices: [
+            { mac: 'd4:e0:53:00:00:99', vlans: [], ips: ['192.0.2.99'], lldpName: 'foreign-sw' },
+          ],
+        },
+      ],
+    },
+    { name: 'sw4', status: 'unavailable', error: 'switch not reachable', ports: [] },
+  ],
+  links: [{ a: 'acc1', aPort: '1/1/49', b: 'core', bPort: '1/1/1' }],
+}
+
+async function setup(body: unknown = topology, status = 200) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/switches-tree', name: 'switch-tree', component: SwitchTreeView },
+      { path: '/switches/:switch?', name: 'switches', component: { template: '<div />' } },
+    ],
+  })
+  api.on('GET /api/v1/switches/topology', () => [status, structuredClone(body)])
+  await router.push('/switches-tree')
+  const w = mountWith(SwitchTreeView, { attachTo: document.body, global: { plugins: [router] } })
+  await flushPromises()
+  return w
+}
+
+describe('SwitchTreeView', () => {
+  it('hangs the switches below the root with their devices', async () => {
+    const w = await setup()
+    expect(w.find('h1').text()).toBe('Dependency tree of the switches')
+    expect(w.find('[data-summary]').text()).toBe('3 switches, 3 devices.')
+    // core is the root; acc1 below it; sw4 is a tree of its own.
+    const top = w.findAll('ul[aria-label="Dependency tree of the switches"] > li')
+    expect(top.map((l) => l.attributes('data-switch'))).toEqual(['core', 'sw4'])
+    const acc1 = top[0]!.find('li[data-switch="acc1"]')
+    expect(acc1.find('[data-via]').text()).toBe('port 1/1/49 → core port 1/1/1')
+    expect(acc1.find('h2').text()).toBe('acc1')
+    const rows = acc1.findAll('[data-port="1/1/2"] tbody tr')
+    const cells = rows.map((r) => r.findAll('td').map((c) => c.text().replace(/\s+/g, ' ').trim()))
+    expect(cells).toEqual([
+      ['bc:24:11:00:00:01', '192.0.2.10', 'app1 (eth0), VM', '10, 20'],
+      ['bc:24:11:00:00:02', '–', '–', '10'],
+    ])
+    const core = top[0]!.find('[data-port="1/1/3"]')
+    expect(core.find('summary').text()).toContain('LLDP: foreign-sw')
+    expect(core.find('tbody').text()).toContain('LLDP: foreign-sw')
+    expect(top[1]!.text()).toContain('The switch is not available: switch not reachable')
+  })
+
+  it('filters the devices and changes the root', async () => {
+    const w = await setup()
+    await w.find('input[inputmode="search"]').setValue('app1')
+    expect(w.findAll('tbody tr')).toHaveLength(1)
+    expect(w.find('[data-port="1/1/3"]').exists()).toBe(false)
+    expect(w.text()).toContain('No devices match the filter.')
+    await w.find('select').setValue('acc1')
+    expect(localStorage.getItem('dcdash.switchTreeRoot')).toBe('acc1')
+    const top = w.findAll('ul[aria-label="Dependency tree of the switches"] > li')
+    expect(top.map((l) => l.attributes('data-switch'))).toEqual(['acc1', 'sw4'])
+    await w.find('select').setValue('')
+    expect(localStorage.getItem('dcdash.switchTreeRoot')).toBeNull()
+    expect(w.find('select option').text()).toBe('Automatic (core)')
+  })
+
+  it('reports NetBox failures and errors', async () => {
+    let w = await setup({ ...topology, netbox: false, netboxError: 'connection refused' })
+    expect(w.find('[role="status"]').text()).toBe(
+      'The names could not be read from NetBox: connection refused',
+    )
+    w.unmount()
+    w = await setup({ ...topology, netbox: false })
+    expect(w.find('[data-summary]').text()).toContain('Names from NetBox are not shown.')
+    w.unmount()
+    w = await setup(apiError('upstream_error'), 502)
+    expect(w.find('[role="alert"]').exists()).toBe(true)
+  })
+})

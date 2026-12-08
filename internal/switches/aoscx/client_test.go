@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -45,7 +46,7 @@ func TestInventoryReusesTheSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if inv.Hostname != "sw-test" || inv.Platform != "6000" || inv.Firmware != "PL.10.08.1010" ||
+	if inv.Hostname != "sw-test" || inv.SystemMAC != "88:25:10:00:00:01" || inv.Platform != "6000" || inv.Firmware != "PL.10.08.1010" ||
 		!inv.Booted.Equal(time.Unix(1795091390, 0)) || len(inv.Members) != 2 || inv.Members[0].Name != "1" ||
 		inv.Members[0].Serial != "CN00000001" || inv.Members[1].Product != "6000 48G" {
 		t.Errorf("%+v", inv)
@@ -229,6 +230,15 @@ func TestPortsVLANsAndMACs(t *testing.T) {
 	macs, err := c.MACs(ctx)
 	if err != nil || len(macs) != 4 || macs[0].MAC != "00:11:22:33:44:55" || macs[0].Port != "1/1/3" || macs[0].VLAN != 20 {
 		t.Errorf("MACs: %+v %v", macs, err)
+	}
+	arp, err := c.ARP(ctx)
+	if want := []aoscx.ARPEntry{{IP: "192.0.2.10", MAC: "bc:24:11:00:00:01", Port: "1/1/2"}}; err != nil || !reflect.DeepEqual(arp, want) {
+		t.Errorf("ARP: %+v %v", arp, err)
+	}
+	// Without neighbor tables (404): no entries.
+	fake.FailNext(http.MethodGet, "/system/vrfs/*/neighbors", http.StatusNotFound)
+	if arp, err := c.ARP(ctx); err != nil || len(arp) != 0 {
+		t.Errorf("ARP 404: %+v %v", arp, err)
 	}
 }
 

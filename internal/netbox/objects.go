@@ -118,6 +118,7 @@ type MACAddress struct {
 		ID             int64  `json:"id"`
 		Name           string `json:"name"`
 		VirtualMachine *Ref   `json:"virtual_machine"`
+		Device         *Ref   `json:"device"`
 	} `json:"assigned_object"`
 }
 

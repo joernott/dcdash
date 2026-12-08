@@ -109,7 +109,10 @@ const ports = {
 async function setup(path = '/switches', list: unknown[] = switches) {
   const router: Router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/switches/:switch?', name: 'switches', component: SwitchesView }],
+    routes: [
+      { path: '/switches/:switch?', name: 'switches', component: SwitchesView },
+      { path: '/switches-tree', name: 'switch-tree', component: { template: '<div />' } },
+    ],
   })
   api.on('GET /api/v1/switches', () => [200, { switches: list }])
   if (!api.handlers.has('GET /api/v1/switches/{switch}/config/state')) {
@@ -339,6 +342,10 @@ describe('switch overview', () => {
     await w.get('select').setValue('')
     await flushPromises()
     expect(w.findAll('tbody')).toHaveLength(2)
+    // The dependency tree opens on its own page (task 21.6).
+    await w.get('button[aria-label="Dependency tree"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('switch-tree')
     w.unmount()
   })
 

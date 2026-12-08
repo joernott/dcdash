@@ -181,6 +181,13 @@ onMounted(() => load())
             :disabled="!macQuery.trim()"
           />
           <IconButton
+            icon="tree"
+            :label="t('switches.tree.open')"
+            size="md"
+            variant="secondary"
+            @click="router.push({ name: 'switch-tree' })"
+          />
+          <IconButton
             v-if="canBackupAll"
             icon="backup"
             :label="t('switches.backupAll')"

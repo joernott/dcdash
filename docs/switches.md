@@ -144,6 +144,37 @@ switch, port, VLAN and the port description:
 Hits on access ports come first. Switches that could not be searched are named above the
 results.
 
+## Dependency tree
+
+The tree button on the overview opens the dependency tree of the switches
+(`GET /api/v1/switches/topology`). Two switches are linked when one is the LLDP neighbor of
+the other. dcdash recognizes a known switch by its LLDP chassis ID (the `system_mac` of the
+switch), its system name (the host name or the name in dcdash, without domain) or its
+management address (the host of its `url`). The root is the switch with the most links to
+other switches; "Root" chooses another one, and the browser remembers it. Every other switch
+hangs below the first switch that reaches it. Redundant links appear as "Also connected".
+Switches without a link to the others form trees of their own.
+
+The leaves are the devices on the ports of each switch:
+
+- The MAC addresses the switch learned on the port, one leaf per address with its VLANs.
+- The LLDP neighbors of the port. A neighbor whose chassis ID is one of those MAC addresses
+  adds its system name to that leaf. A neighbor without a MAC address as chassis ID is a
+  leaf of its own.
+
+Ports to other known switches have no leaves: those devices are leaves of the other switch.
+A port to a switch that dcdash doesn't know names that switch (LLDP) and lists all MAC
+addresses behind it. The IP addresses come from the ARP and neighbor tables of all switches
+(`/system/vrfs/*/neighbors`; on access switches they usually only know their own subnet),
+the LLDP management address and NetBox. With `netbox:<name>:ipam:read`, dcdash looks up
+each MAC address in NetBox (MAC address objects, NetBox 4.2 and later). It shows the device
+or virtual machine the address is assigned to, with the interface, and adds the addresses
+of that interface. If NetBox fails, the tree is shown without names, with a warning.
+
+The tree reads the ports, the MAC address table and the ARP table of every switch the user
+may see, so it takes a few seconds; "Refresh" reads them again. Devices on ports the user
+may not read are left out.
+
 ## NetBox
 
 With `netbox_device` set and NetBox configured (see [netbox.md](netbox.md)), dcdash
@@ -187,8 +218,8 @@ Permissions have the form `switch:<switch>:<resource>:<action>`. Resources are
 
 | Permission | Allows |
 |---|---|
-| `switch:<switch>:*:read` | Seeing the switch, all ports and VLANs, and searching MAC addresses |
-| `switch:<switch>:port/<port>:read` | Seeing a port (and MAC addresses learned on it) |
+| `switch:<switch>:*:read` | Seeing the switch, all ports and VLANs, searching MAC addresses, and the switch in the dependency tree |
+| `switch:<switch>:port/<port>:read` | Seeing a port (and MAC addresses learned on it, also in the dependency tree) |
 | `switch:<switch>:port/<port>:operate` | Enabling and disabling the port |
 | `switch:<switch>:port/<port>:write` | Changing the description and VLANs of the port |
 | `switch:<switch>:vlan/<id>:write` | Creating, renaming and deleting the VLAN |

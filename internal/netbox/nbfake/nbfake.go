@@ -329,6 +329,11 @@ func (s *Server) field(typ string, o Object, filter string) (string, bool) {
 		return str(o["mac_address"]), true
 	case MACs + " assigned_object_id", MACs + " vminterface_id", IPs + " vminterface_id":
 		return fk("assigned_object_id"), true
+	case IPs + " interface_id":
+		if str(o["assigned_object_type"]) != "dcim.interface" {
+			return "null", true
+		}
+		return fk("assigned_object_id"), true
 	case IPs + " address":
 		return strings.SplitN(str(o["address"]), "/", 2)[0], true
 	case IPs + " vrf_id", Prefixes + " vrf_id":
@@ -835,7 +840,13 @@ func (s *Server) render(typ string, o Object) Object {
 		out["virtual_machine"] = ref(VMs, o["virtual_machine"], "name")
 	case MACs:
 		out["assigned_object"] = nil
-		if ifc, ok := s.objects[Interfaces][toInt(o["assigned_object_id"])]; ok && o["assigned_object_id"] != nil {
+		if str(o["assigned_object_type"]) == "dcim.interface" {
+			if ifc, ok := s.objects[DevIfaces][toInt(o["assigned_object_id"])]; ok && o["assigned_object_id"] != nil {
+				out["assigned_object"] = map[string]any{
+					"id": ifc["id"], "name": ifc["name"], "device": ref(Devices, ifc["device"], "name"),
+				}
+			}
+		} else if ifc, ok := s.objects[Interfaces][toInt(o["assigned_object_id"])]; ok && o["assigned_object_id"] != nil {
 			out["assigned_object"] = map[string]any{
 				"id": ifc["id"], "name": ifc["name"], "virtual_machine": ref(VMs, ifc["virtual_machine"], "name"),
 			}

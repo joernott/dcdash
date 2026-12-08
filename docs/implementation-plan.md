@@ -775,7 +775,7 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   back to the lookup by name
 - [x] **21.5** NetBox page: include Proxmox templates in the comparison (they were left out and
   showed as "Only in NetBox") and show their state as "Template"
-- [ ] **21.6** Switches: a button on the overview opens a page with the dependency tree of
+- [x] **21.6** Switches: a button on the overview opens a page with the dependency tree of
   the switches. Switches are linked by their LLDP neighbors that are other known switches
   (by system MAC, host name or management address); the root is the switch with the most
   such links and can be changed. Other devices are leaves below their port, with their MAC

@@ -104,6 +104,12 @@ export const routes = [
         meta: { title: 'nav.firewalls', module: 'firewall' },
       },
       {
+        path: 'switches-tree',
+        name: 'switch-tree',
+        component: () => import('@/views/switches/SwitchTreeView.vue'),
+        meta: { title: 'switches.tree.title', module: 'switch' },
+      },
+      {
         path: 'switches/:switch?',
         name: 'switches',
         component: () => import('@/views/switches/SwitchesView.vue'),

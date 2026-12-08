@@ -215,6 +215,13 @@ of the switch is not saved ("write memory" is due).
 "Connected here" marks the port the device is plugged into; "Behind another switch" marks
 uplinks.
 
+The **dependency tree** button (next to the search) opens a page with all switches as a
+tree. Each switch hangs below the switch it is connected to (LLDP); "Root" chooses the
+switch at the top. Below each switch are its ports with the devices on them: MAC address, IP
+addresses and, if available, the name from NetBox. Ports to other switches show no devices,
+because those devices are below the other switch. The filter finds devices by MAC address,
+IP address, name, port or VLAN. See [switches.md](switches.md#dependency-tree).
+
 The switch name opens the **details page** of that switch, with its model, firmware and
 uptime and two tabs:
 

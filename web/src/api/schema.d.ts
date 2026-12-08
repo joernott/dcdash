@@ -1739,6 +1739,33 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/switches/topology': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Dependency tree of the switches
+     * @description The switches the user may see, the links between them and the devices on their ports.
+     *     Two switches are linked when one is the LLDP neighbor of the other (matched by system
+     *     MAC address, host name or management address). Ports to other known switches have no
+     *     devices: those are devices of the other switch. Devices are the MAC addresses the
+     *     switch learned on a port and its LLDP neighbors, with addresses from the ARP tables of
+     *     the switches and the LLDP management address. With `netbox:<name>:ipam:read`, the
+     *     NetBox object each MAC address is assigned to and its addresses are added. Devices on
+     *     ports the user may not read are left out. The client builds the tree from `root`.
+     */
+    get: operations['getSwitchTopology']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/firewalls': {
     parameters: {
       query?: never
@@ -3954,6 +3981,65 @@ export interface components {
         switch: string
         error: string
       }[]
+    }
+    SwitchTopology: {
+      /** @description The switch with the most links to other switches; "" without switches. */
+      root: string
+      switches: components['schemas']['SwitchTopologySwitch'][]
+      links: components['schemas']['SwitchTopologyLink'][]
+      /** @description The devices were looked up in NetBox. */
+      netbox: boolean
+      /** @description Why the lookup in NetBox failed. */
+      netboxError?: string
+    }
+    SwitchTopologySwitch: {
+      name: string
+      hostname?: string
+      /** @enum {string} */
+      status: 'ok' | 'unavailable'
+      error?: string
+      /** @description Ports with devices or LLDP neighbors that aren't known switches. */
+      ports: components['schemas']['SwitchTopologyPort'][]
+    }
+    /** @description A link between two switches; a port is a LAG for a link over one, "" if not known. */
+    SwitchTopologyLink: {
+      a: string
+      /** @example 1/1/49 */
+      aPort: string
+      b: string
+      /** @example lag1 */
+      bPort: string
+    }
+    SwitchTopologyPort: {
+      /** @example 1/1/5 */
+      name: string
+      description?: string
+      neighbors: components['schemas']['SwitchNeighbor'][]
+      devices: components['schemas']['SwitchTopologyDevice'][]
+    }
+    SwitchTopologyDevice: {
+      /**
+       * @description "" for an LLDP neighbor that sends no MAC address.
+       * @example bc:24:11:12:34:56
+       */
+      mac: string
+      vlans: number[]
+      /**
+       * @example [
+       *       "192.0.2.10"
+       *     ]
+       */
+      ips: string[]
+      /** @description The system name the device sends by LLDP. */
+      lldpName?: string
+      /** @description The NetBox object the MAC address is assigned to. */
+      netbox?: {
+        /** @description The device or virtual machine. */
+        name: string
+        interface?: string
+        vm: boolean
+        ips: string[]
+      }
     }
     /** @description A chassis of the switch, several for a stack (VSF). */
     SwitchMember: {
@@ -7549,6 +7635,28 @@ export interface operations {
         }
       }
       400: components['responses']['SwitchInvalid']
+      401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  getSwitchTopology: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Switches, links and devices. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SwitchTopology']
+        }
+      }
       401: components['responses']['Unauthorized']
       default: components['responses']['Error']
     }

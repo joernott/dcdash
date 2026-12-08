@@ -20,6 +20,7 @@ import {
   faPencil,
   faPlus,
   faPowerOff,
+  faSitemap,
   faUsers,
   faXmark,
 } from '@fortawesome/free-solid-svg-icons'
@@ -85,6 +86,7 @@ export const icons = {
   file: fa(faFile),
   unsaved: fa(faCircleExclamation),
   send: fa(faPaperPlane),
+  tree: fa(faSitemap),
 } satisfies Record<string, Icon>
 
 export type IconName = keyof typeof icons

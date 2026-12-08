@@ -37,6 +37,26 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
   const hits = page.getByRole('table', { name: 'Find a device' })
   await expect(hits.getByRole('row').filter({ hasText: '1/1/2' })).toContainText('Connected here')
   await expectAccessible(page, 'MAC search')
+
+  // The dependency tree (task 21.6): sw1 alone, the devices on its ports with the address
+  // from its ARP table; the uplink to core-sw, which dcdash doesn't know, shows its neighbor.
+  await page.getByRole('button', { name: 'Dependency tree' }).click()
+  await expect(page).toHaveURL(/\/switches-tree$/)
+  await expect(page.getByRole('heading', { name: 'Dependency tree of the switches' })).toBeVisible()
+  const tree = page.getByRole('region', { name: 'sw1' })
+  const app1 = tree.getByRole('table', { name: 'Devices on sw1 port 1/1/2' })
+  await expect(app1.getByRole('row').filter({ hasText: 'bc:24:11:00:00:01' })).toContainText(
+    '192.0.2.10',
+  )
+  await expect(tree.getByText('LLDP: core-sw').first()).toBeVisible()
+  await page.getByLabel('Filter devices').fill('192.0.2.10')
+  await expect(tree.getByRole('row')).toHaveCount(2)
+  await page.getByLabel('Filter devices').fill('')
+  await expectAccessible(page, 'Switch dependency tree')
+  await page.screenshot({ path: '../.e2e/screenshots/switches-tree.png', fullPage: true })
+  await page.getByRole('link', { name: '← All switches' }).click()
+  await expect(page).toHaveURL(/\/switches$/)
+
   await page.getByLabel('Switch', { exact: true }).selectOption('sw1')
   await expect(page).toHaveURL(/\/switches\?switch=sw1$/)
 

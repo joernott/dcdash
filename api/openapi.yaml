@@ -2552,6 +2552,30 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/switches/topology:
+    get:
+      tags: [switches]
+      operationId: getSwitchTopology
+      summary: Dependency tree of the switches
+      description: |
+        The switches the user may see, the links between them and the devices on their ports.
+        Two switches are linked when one is the LLDP neighbor of the other (matched by system
+        MAC address, host name or management address). Ports to other known switches have no
+        devices: those are devices of the other switch. Devices are the MAC addresses the
+        switch learned on a port and its LLDP neighbors, with addresses from the ARP tables of
+        the switches and the LLDP management address. With `netbox:<name>:ipam:read`, the
+        NetBox object each MAC address is assigned to and its addresses are added. Devices on
+        ports the user may not read are left out. The client builds the tree from `root`.
+      responses:
+        "200":
+          description: Switches, links and devices.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchTopology" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default:
+          $ref: "#/components/responses/Error"
+
   /api/v1/firewalls:
     get:
       tags: [firewalls]
@@ -5391,6 +5415,66 @@ components:
             properties:
               switch: { type: string }
               error: { type: string }
+
+    SwitchTopology:
+      type: object
+      required: [root, switches, links, netbox]
+      properties:
+        root: { type: string, description: "The switch with the most links to other switches; \"\" without switches." }
+        switches: { type: array, items: { $ref: "#/components/schemas/SwitchTopologySwitch" } }
+        links: { type: array, items: { $ref: "#/components/schemas/SwitchTopologyLink" } }
+        netbox: { type: boolean, description: The devices were looked up in NetBox. }
+        netboxError: { type: string, description: Why the lookup in NetBox failed. }
+
+    SwitchTopologySwitch:
+      type: object
+      required: [name, status, ports]
+      properties:
+        name: { type: string }
+        hostname: { type: string }
+        status: { type: string, enum: [ok, unavailable] }
+        error: { type: string }
+        ports:
+          type: array
+          description: Ports with devices or LLDP neighbors that aren't known switches.
+          items: { $ref: "#/components/schemas/SwitchTopologyPort" }
+
+    SwitchTopologyLink:
+      type: object
+      required: [a, aPort, b, bPort]
+      description: A link between two switches; a port is a LAG for a link over one, "" if not known.
+      properties:
+        a: { type: string }
+        aPort: { type: string, examples: [1/1/49] }
+        b: { type: string }
+        bPort: { type: string, examples: [lag1] }
+
+    SwitchTopologyPort:
+      type: object
+      required: [name, neighbors, devices]
+      properties:
+        name: { type: string, examples: [1/1/5] }
+        description: { type: string }
+        neighbors: { type: array, items: { $ref: "#/components/schemas/SwitchNeighbor" } }
+        devices: { type: array, items: { $ref: "#/components/schemas/SwitchTopologyDevice" } }
+
+    SwitchTopologyDevice:
+      type: object
+      required: [mac, vlans, ips]
+      properties:
+        mac: { type: string, description: "\"\" for an LLDP neighbor that sends no MAC address.", examples: ["bc:24:11:12:34:56"] }
+        vlans: { type: array, items: { type: integer } }
+        ips: { type: array, items: { type: string }, examples: [[192.0.2.10]] }
+        lldpName: { type: string, description: The system name the device sends by LLDP. }
+        netbox:
+          type: object
+          description: The NetBox object the MAC address is assigned to.
+          required: [name, vm, ips]
+          properties:
+            name: { type: string, description: The device or virtual machine. }
+            interface: { type: string }
+            vm: { type: boolean }
+            ips: { type: array, items: { type: string } }
 
     SwitchMember:
       type: object

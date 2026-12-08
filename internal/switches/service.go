@@ -50,6 +50,7 @@ type Backend interface {
 	RenameVLAN(ctx context.Context, id int, name string) error
 	DeleteVLAN(ctx context.Context, id int) error
 	MACs(ctx context.Context) ([]aoscx.MACEntry, error)
+	ARP(ctx context.Context) ([]aoscx.ARPEntry, error)
 	RunningConfig(ctx context.Context) ([]byte, error)
 	ConfigUnsaved(ctx context.Context) (bool, error)
 	SaveConfig(ctx context.Context) error
@@ -210,6 +211,7 @@ func errorText(err error) string {
 func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/switches", s.handleSwitches)
 	mux.HandleFunc("GET /api/v1/switches/{switch}/config/state", s.handleConfigState)
+	mux.HandleFunc("GET /api/v1/switches/topology", s.handleTopology)
 	s.registerNetwork(mux)
 	if s.backups != nil {
 		s.backups.Register(mux, "/api/v1/switches", "switch")
