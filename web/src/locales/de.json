@@ -384,6 +384,18 @@
     "ctrlAltDel": "Strg+Alt+Entf senden",
     "fullscreen": "Vollbild",
     "reconnect": "Erneut verbinden",
+    "sendText": {
+      "label": "Zu sendender Text",
+      "hint": "Escapes mit Backslash: \\n Enter, \\t Tab, \\b Rücktaste, \\e Escape, {bs} Backslash, \\xHH oder \\uHHHH ein Zeichen über seinen Code (\\x03 ist Strg+C).",
+      "invalid": "Ungültiges Escape an Position {pos}; ein Backslash ist {bs}.",
+      "layout": "Tastaturlayout des Gasts",
+      "layouts": {
+        "us": "Englisch (US)",
+        "de": "Deutsch"
+      },
+      "send": "Senden",
+      "unsupported": "Das Layout hat keine Taste für {chars}; als Keysyms gesendet, der Gast zeigt eventuell etwas anderes."
+    },
     "create": {
       "button": "Erstellen",
       "title": "Virtuelle Maschine oder Container erstellen",

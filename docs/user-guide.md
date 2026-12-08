@@ -96,7 +96,12 @@ cluster, choose it at the top.
   network devices), the options of a VM, the configuration, the backups and the snapshots;
   recent tasks are listed below.
 - **Console:** VMs open a graphical console (VNC) in the browser. The toolbar sends
-  Ctrl+Alt+Del and switches to full screen. Containers open a terminal.
+  Ctrl+Alt+Del and switches to full screen. Containers open a terminal. "Text to send" types
+  a text into the console when you click "Send", for example a long password or a command.
+  Backslash escapes stand for special keys: `\n` Enter, `\t` Tab, `\b` Backspace, `\e`
+  Escape, `\\` a backslash, `\xHH` or `\uHHHH` a character by its code (`\x03` is Ctrl+C).
+  For VMs, choose the keyboard layout of the guest (English (US) or German), so dcdash
+  presses the right keys; the browser remembers it.
 - **Node shell:** a root shell on a node, with the "Shell" button on the node's tile. It
   requires administrator rights on the node. The tile also has UI and SSH buttons for the
   node (`node_links` in the configuration, or the endpoint named after the node).

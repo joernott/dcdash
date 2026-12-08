@@ -759,7 +759,7 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
 - [x] **21.1** Switches overview: small gaps between the switch tiles
 - [x] **21.2** Switches: an exclamation mark icon next to the UI/SSH buttons when the running
   configuration differs from the startup configuration (not saved), with a tooltip
-- [ ] **21.3** Proxmox console: a text box with a "Send" button next to it that types its text
+- [x] **21.3** Proxmox console: a text box with a "Send" button next to it that types its text
   into the console (noVNC for VMs, termproxy for containers). Backslash escapes for special
   characters (for example `\n`, `\t`, `\\`); permission `console`
 - [ ] **21.4** NetBox VM lookup by `netbox.vmid_field`: check that the returned VMs really
