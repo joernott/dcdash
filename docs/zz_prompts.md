@@ -693,3 +693,5 @@ Dec 08 12:45:17 dcdash dcdash[75502]: {"level":"warn","component":"netbox","erro
 What caused that?
 
 yes, add it as 21.4.
+
+Another task is that two templates on the Proxmox server are tagged as "Only in Netbox" despite the fact that I can see them on Proxtester 2. They should show  their state as "Template" on the Netbox page of dcdash
