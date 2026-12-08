@@ -699,3 +699,5 @@ Another task is that two templates on the Proxmox server are tagged as "Only in 
 start working on sprint 21
 
 yes, go ahead with both. Also, I have anoter task, I want to implement: I want a button on the switch overview page that opens a new page that renders the dependency tree for the switches, using their connection to other known switches. Other devices hould be shown as leaves with their MAC, IP and, if available, their name from Netbox
+
+yes, merge and push. If the workflows are successful, create the next release

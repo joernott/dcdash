@@ -6,6 +6,41 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-08
+
+### Upgrade notes
+
+- **NetBox token:** the dependency tree of the switches reads MAC addresses (`dcim.macaddress`)
+  and IP addresses from NetBox; the token needs view permission on them (it usually has).
+- **NetBox VMID field:** if `netbox.vmid_field` names a custom field whose filter logic is
+  disabled, or that isn't assigned to virtual machines, dcdash now logs a warning and finds
+  VMs by name (see [docs/netbox.md](docs/netbox.md)). Enable the filter logic of the field to
+  find renamed VMs by their VMID.
+
+### Added
+
+- **Dependency tree of the switches** ([docs/switches.md](docs/switches.md#dependency-tree)):
+  a button on the switch overview opens a tree of the switches, linked by their LLDP
+  neighbors. Below each switch are the devices on its ports with MAC address, VLANs, IP
+  addresses (ARP tables, LLDP, NetBox) and the NetBox device or VM. The root can be chosen,
+  a filter finds devices.
+- **Unsaved switch configuration:** an exclamation mark next to the UI and SSH buttons (on
+  the switch pages and the home page) when the running configuration of a switch isn't saved.
+  It is checked in the background (`GET /api/v1/switches/{switch}/config/state`), because the
+  comparison takes seconds.
+- **Send text to the Proxmox console:** a text box with a "Send" button types its text into
+  the console of a VM (with a keyboard layout: US or German) or a container. Backslash escapes
+  such as `\n`, `\t` and `\\` stand for special characters.
+- **Templates on the NetBox page:** Proxmox templates are compared too and shown as
+  "Template" instead of "Only in NetBox".
+
+### Fixed
+
+- The switch overview has gaps between the switches.
+- Saving a switch configuration as the first request after dcdash started failed (HTTP 400).
+- A NetBox VM lookup by VMID whose filter NetBox ignored matched all VMs of the cluster
+  ("26 objects match"); dcdash now notices that and looks the VM up by name.
+
 ## [0.7.0] - 2026-12-07
 
 ### Upgrade notes
@@ -370,7 +405,8 @@ TOTP, roles and an audit log.
   [docs/security.md](https://github.com/joernott/dcdash/blob/v0.1.0/docs/security.md#security-review) for the results and the known
   limitations.
 
-[Unreleased]: https://github.com/joernott/dcdash/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/joernott/dcdash/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/joernott/dcdash/releases/tag/v0.8.0
 [0.7.0]: https://github.com/joernott/dcdash/releases/tag/v0.7.0
 [0.6.0]: https://github.com/joernott/dcdash/releases/tag/v0.6.0
 [0.5.0]: https://github.com/joernott/dcdash/releases/tag/v0.5.0
