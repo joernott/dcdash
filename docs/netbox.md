@@ -25,6 +25,10 @@ dcdash works with NetBox 4.2 and later (MAC addresses as objects); it is tested 
 4. **Optional, recommended: an integer custom field** for virtual machines that holds the
    Proxmox VMID (`netbox.vmid_field`, for example `proxmox_vmid`). Without it, dcdash finds
    virtual machines by name; a guest renamed outside dcdash is then no longer found.
+   Assign the field to the object type *Virtualization > Virtual machine* and leave its
+   **filter logic** at *Exact* or *Loose*: dcdash searches with `cf_<field>=<VMID>`, and NetBox
+   ignores the filter of a field with the filter logic *Disabled*. dcdash notices that, logs
+   the warning "NetBox ignores the filter cf_..." once and finds virtual machines by name.
 5. **VLANs with prefixes:** for the wizard, assign the prefixes of a VLAN to it in NetBox. If
    VLAN IDs are used more than once, restrict the lookup to a VLAN group or site
    (`netbox.vlan_group`, `netbox.site`).
@@ -166,4 +170,6 @@ against it; see [development.md](development.md).
 | Write-back: `Duplicate IP address found in global table` | The address exists in NetBox, assigned to something else; NetBox enforces unique addresses (`ENFORCE_GLOBAL_UNIQUE`) |
 | Write-back: `the address ... is assigned to another interface` | A static address of the guest belongs to another device in NetBox |
 | Write-back: `Virtual machine name must be unique per cluster and tenant` | Another virtual machine in the cluster has the name; with `vmid_field`, dcdash finds the guest's own virtual machine by its VMID |
+| Log: `NetBox ignores the filter cf_proxmox_vmid` (older versions: `... cf_proxmox_vmid=112&cluster_id=3: 26 objects match`) | The custom field doesn't exist, isn't assigned to virtual machines, or its filter logic is *Disabled*; set it to *Exact* |
+| Write-back: `2 virtual machines in cluster 3 have proxmox_vmid = 112` | Two virtual machines carry the same VMID; correct the custom field of the wrong one |
 | The wizard shows "This VLAN is not in NetBox." | No VLAN with that ID (in the configured VLAN group or site) |

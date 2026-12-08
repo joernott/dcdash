@@ -65,11 +65,14 @@ type Server struct {
 	nextID  map[string]int64
 	changes []Change
 	fail    map[string]int // "METHOD type" -> HTTP status of the next request
+	// ignored filters are skipped, like NetBox skips a custom field filter
+	// whose filter logic is disabled (see IgnoreFilter).
+	ignored map[string]bool
 }
 
 // New creates the fake. Requests must send the token (v1 or v2 header).
 func New(token string) *Server {
-	s := &Server{token: token, objects: map[string]map[int64]Object{}, nextID: map[string]int64{}, fail: map[string]int{}}
+	s := &Server{token: token, objects: map[string]map[int64]Object{}, nextID: map[string]int64{}, fail: map[string]int{}, ignored: map[string]bool{}}
 	for _, t := range types {
 		s.objects[t] = map[int64]Object{}
 	}
@@ -122,6 +125,14 @@ func (s *Server) FailNext(method, typ string, status int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.fail[method+" "+typ] = status
+}
+
+// IgnoreFilter makes list requests skip a filter, for example "cf_proxmox_vmid",
+// as NetBox does for a custom field whose filter logic is disabled.
+func (s *Server) IgnoreFilter(filter string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ignored[filter] = true
 }
 
 // ServeHTTP implements http.Handler.
@@ -260,7 +271,7 @@ func (s *Server) matches(typ string, o Object, q map[string][]string) bool {
 			continue
 		}
 		got, ok := s.field(typ, o, k)
-		if !ok {
+		if !ok || s.ignored[k] {
 			continue
 		}
 		if !slices.ContainsFunc(vals, func(v string) bool { return got == v || (k == "mac_address" && strings.EqualFold(got, v)) }) {

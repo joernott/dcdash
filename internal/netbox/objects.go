@@ -258,6 +258,12 @@ func (c *Client) FindVM(ctx context.Context, q url.Values) (VirtualMachine, erro
 	return get[VirtualMachine](ctx, c, pathVMs, q)
 }
 
+// FindVMs returns at most n VMs that match q, and how many match.
+func (c *Client) FindVMs(ctx context.Context, q url.Values, n int) ([]VirtualMachine, int, error) {
+	p, err := head[VirtualMachine](ctx, c, pathVMs, q, n)
+	return p.Results, p.Count, err
+}
+
 // Interfaces returns the VM interfaces that match q (for example
 // virtual_machine_id, cluster_id).
 func (c *Client) Interfaces(ctx context.Context, q url.Values) ([]Interface, error) {

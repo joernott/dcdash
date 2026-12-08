@@ -232,3 +232,39 @@ func TestSyncGuestKeepsManualInterfaces(t *testing.T) {
 		t.Errorf("%+v", cmp.Guests)
 	}
 }
+
+// TestSyncGuestVMIDFilterIgnored: NetBox ignores the filter of a custom field
+// whose filter logic is disabled and lists all VMs of the cluster; dcdash
+// notices it and finds the VM by name (task 21.4).
+func TestSyncGuestVMIDFilterIgnored(t *testing.T) {
+	ctx := context.Background()
+	e := newAPIEnv(t, func(c *config.NetBox) { c.VMIDField = "proxmox_vmid" })
+	e.fake.IgnoreFilter("cf_proxmox_vmid")
+	for i, name := range []string{"db1", "db2", "app1"} {
+		e.fake.Seed(nbfake.VMs, nbfake.Object{"name": name, "cluster": int64(1), "status": "active",
+			"custom_fields": map[string]any{"proxmox_vmid": float64(4998 + i)}})
+	}
+	if res := e.svc.SyncGuest(ctx, base, guest()); res == nil || res.Status != netbox.StatusOK {
+		t.Fatalf("%+v", res)
+	}
+	vms := objects(e, nbfake.VMs)
+	if len(vms) != 3 || vms[2]["name"] != "app1" || vms[2]["memory"] != float64(2048) ||
+		vms[2]["custom_fields"].(map[string]any)["proxmox_vmid"] != float64(5000) || vms[0]["memory"] != nil {
+		t.Errorf("%+v", vms)
+	}
+}
+
+// TestSyncGuestDuplicateVMID: two VMs with the same VMID are an error, not a
+// guess.
+func TestSyncGuestDuplicateVMID(t *testing.T) {
+	ctx := context.Background()
+	e := newAPIEnv(t, func(c *config.NetBox) { c.VMIDField = "proxmox_vmid" })
+	for _, name := range []string{"app1", "app1-old"} {
+		e.fake.Seed(nbfake.VMs, nbfake.Object{"name": name, "cluster": int64(1), "status": "active",
+			"custom_fields": map[string]any{"proxmox_vmid": float64(5000)}})
+	}
+	res := e.svc.SyncGuest(ctx, base, guest())
+	if res == nil || res.Status != netbox.StatusFailed || !strings.Contains(res.Error, "2 virtual machines in cluster 1 have proxmox_vmid = 5000") {
+		t.Errorf("%+v", res)
+	}
+}
