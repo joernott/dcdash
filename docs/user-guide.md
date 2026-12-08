@@ -180,6 +180,7 @@ The NetBox page compares every mapped Proxmox cluster with NetBox, one section e
 its physical machines (Proxmox nodes), and at the end the switches, each compared with its
 NetBox device; "Update NetBox" sets what dcdash can (cluster, primary IP, serial number). By default it lists only guests that
 differ, are missing in NetBox or exist only there; "Only differences" switches to all guests.
+Templates are marked "Template" and shown with all guests only.
 "Update NetBox" writes a guest's current state to NetBox, "Delete from NetBox" removes a
 virtual machine that exists only in NetBox (only those dcdash created). Refresh and "Compare
 DNS and DHCP" are at the top right; the latter checks the DHCP reservations and DNS records

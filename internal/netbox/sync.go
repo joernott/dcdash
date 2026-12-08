@@ -60,6 +60,9 @@ type Guest struct {
 	Networks  []GuestNetwork
 	// Projects are the projects of the guest (names, which are the NetBox tag slugs).
 	Projects []string
+	// Template: the guest is a template. The comparison shows it as such and
+	// doesn't compare it (task 21.5).
+	Template bool
 }
 
 // GuestDisk is a disk of a guest.

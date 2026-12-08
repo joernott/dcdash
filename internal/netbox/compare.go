@@ -51,6 +51,9 @@ const (
 	StateMissing = "missing" // not in NetBox
 	StateExtra   = "extra"   // only in NetBox
 	StateDiffers = "differs"
+	// StateTemplate is a Proxmox template: not compared, with or without a
+	// NetBox VM (task 21.5).
+	StateTemplate = "template"
 )
 
 // Difference is a field whose value differs.
@@ -66,7 +69,7 @@ type GuestDiff struct {
 	Type string `json:"type,omitempty"`
 	VMID int    `json:"vmid,omitempty"`
 	Name string `json:"name"`
-	// State is ok, missing, extra or differs.
+	// State is ok, missing, extra, differs or template.
 	State       string       `json:"state"`
 	Differences []Difference `json:"differences"`
 	// NetBoxID is the ID of the NetBox VM, 0 if it doesn't exist.
@@ -120,7 +123,13 @@ func (s *Service) CompareGuests(ctx context.Context, cluster string, visible fun
 		}
 		d := GuestDiff{Type: guestType(g.Container), VMID: g.VMID, Name: g.Name, Differences: []Difference{}}
 		st, found := s.match(g, nb, used)
-		if !found {
+		if g.Template {
+			d.State = StateTemplate
+			if found {
+				used[st.vm.ID] = true
+				d.NetBoxID, d.Tagged = st.vm.ID, st.vm.HasTag(s.cfg.Tag)
+			}
+		} else if !found {
 			d.State = StateMissing
 		} else {
 			used[st.vm.ID] = true
@@ -351,6 +360,9 @@ func (s *Service) ApplyGuest(ctx context.Context, base audit.Entry, cluster stri
 	if err != nil {
 		return nil, err
 	}
+	if g.Template {
+		return nil, ErrTemplate
+	}
 	var changes []string
 	err = s.syncGuest(ctx, message(base, "update "+g.Name), g, &changes)
 	base.Action = AuditApply
@@ -403,6 +415,8 @@ func (s *Service) belongs(vm VirtualMachine, guests []Guest) (Guest, bool) {
 var (
 	ErrNotTagged   = errors.New("the NetBox VM doesn't have the dcdash tag")
 	ErrGuestExists = errors.New("the guest exists in Proxmox")
+	// ErrTemplate: templates are not written from the comparison (task 21.5).
+	ErrTemplate = errors.New("the guest is a template")
 )
 
 // AuditApply is the audit action of an update from the comparison view.

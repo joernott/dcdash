@@ -1356,6 +1356,7 @@
     "onlyDifferences": "Nur Abweichungen",
     "noDifferences": "Keine Abweichungen.",
     "onlyInNetBox": "nur in NetBox",
+    "templates": "keine Vorlagen | eine Vorlage | {n} Vorlagen",
     "actual": "Ist",
     "inNetBox": "NetBox",
     "apply": "NetBox aktualisieren",
@@ -1388,6 +1389,7 @@
       "differs": "Weicht ab",
       "missing": "Fehlt in NetBox",
       "extra": "Nur in NetBox",
+      "template": "Vorlage",
       "unavailable": "Nicht erreichbar"
     },
     "fields": {

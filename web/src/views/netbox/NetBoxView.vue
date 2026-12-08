@@ -73,7 +73,8 @@ const loading = computed(
 
 function rows(cluster: string) {
   const all = state[cluster]?.guests ?? []
-  return onlyDifferences.value ? all.filter((g) => g.state !== 'ok') : all
+  // Templates aren't compared (task 21.5), so they are no difference.
+  return onlyDifferences.value ? all.filter((g) => g.state !== 'ok' && g.state !== 'template') : all
 }
 
 /** The devices to show: all, or only those that differ. */
@@ -83,7 +84,7 @@ function deviceRows(d: Devices) {
 }
 
 function counts(cluster: string) {
-  const c: Record<string, number> = { ok: 0, missing: 0, extra: 0, differs: 0 }
+  const c: Record<string, number> = { ok: 0, missing: 0, extra: 0, differs: 0, template: 0 }
   for (const g of state[cluster]?.guests ?? []) c[g.state] = (c[g.state] ?? 0) + 1
   return c
 }
@@ -100,6 +101,7 @@ const badge: Record<GuestDiff['state'], 'ok' | 'warning' | 'error' | 'unknown'> 
   differs: 'warning',
   missing: 'error',
   extra: 'unknown',
+  template: 'unknown',
 }
 
 async function loadInfo() {
@@ -409,6 +411,10 @@ watch(
                 missing: counts(c).missing,
                 extra: counts(c).extra,
               })
+            }}{{
+              counts(c).template
+                ? `, ${t('netbox.templates', { n: counts(c).template }, counts(c).template!)}`
+                : ''
             }}
           </p>
         </div>
@@ -468,7 +474,11 @@ watch(
           <template #cell-actions="{ row }">
             <div v-if="canWrite" class="flex gap-2">
               <BaseButton
-                v-if="(row as GuestDiff).type && (row as GuestDiff).state !== 'ok'"
+                v-if="
+                  (row as GuestDiff).type &&
+                  (row as GuestDiff).state !== 'ok' &&
+                  (row as GuestDiff).state !== 'template'
+                "
                 size="sm"
                 variant="secondary"
                 :loading="busy === `${c}/${rowKey(row as GuestDiff)}`"

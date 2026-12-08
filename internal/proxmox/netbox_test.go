@@ -155,3 +155,24 @@ func TestNetBoxNodes(t *testing.T) {
 		t.Error("unknown cluster accepted")
 	}
 }
+
+// TestNetBoxGuestsWithTemplates: the guest source of the NetBox comparison
+// includes templates, marked as such (task 21.5).
+func TestNetBoxGuestsWithTemplates(t *testing.T) {
+	e := newProvEnv(t)
+	gs, err := e.svc.NetBoxGuests(t.Context(), "lab")
+	if err != nil {
+		t.Fatal(err)
+	}
+	templates := map[int]bool{}
+	for _, g := range gs {
+		templates[g.VMID] = g.Template
+	}
+	if len(gs) != 4 || templates[101] || templates[5100] || !templates[9000] || !templates[9001] {
+		t.Errorf("%+v", gs)
+	}
+	g, err := e.svc.NetBoxGuest(t.Context(), "lab", false, 9000)
+	if err != nil || !g.Template || g.Name != "debian-ci" {
+		t.Errorf("%+v %v", g, err)
+	}
+}

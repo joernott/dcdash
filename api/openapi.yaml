@@ -2022,6 +2022,7 @@ paths:
         Writes the current state of a guest to NetBox (creates or updates the VM, its disks,
         interfaces and addresses). Needs `netbox:<name>:sync:write` and read access to the
         guest. Audited as `netbox.apply`.
+        Templates are not written (code `template`).
       parameters:
         - { name: cluster, in: path, required: true, schema: { type: string } }
         - { name: type, in: path, required: true, schema: { type: string, enum: [qemu, lxc] } }
@@ -2035,6 +2036,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Upstream" }
         default:
           $ref: "#/components/responses/Error"
@@ -3998,7 +4000,7 @@ components:
         type: { type: string, enum: [qemu, lxc], description: Missing for VMs that exist only in NetBox. }
         vmid: { type: integer }
         name: { type: string }
-        state: { type: string, enum: [ok, missing, extra, differs] }
+        state: { type: string, enum: [ok, missing, extra, differs, template] }
         differences:
           type: array
           items: { $ref: "#/components/schemas/NetBoxDifference" }

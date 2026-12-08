@@ -120,6 +120,9 @@ match no network device are not compared. Each guest is:
 - **Differs**: the differences are listed, Proxmox ("Actual") and NetBox side by side.
 - **Missing in NetBox**: NetBox has no virtual machine for the guest.
 - **Only in NetBox**: a virtual machine of the cluster without a guest.
+- **Template**: a Proxmox template. Templates aren't compared and not written from the
+  comparison; a NetBox virtual machine with the template's VMID or name belongs to it and isn't
+  listed as "only in NetBox".
 
 "Update NetBox" writes the current state of a guest to NetBox. "Delete from NetBox" removes a
 virtual machine that exists only in NetBox; this is offered only for virtual machines with the

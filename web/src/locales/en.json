@@ -1356,6 +1356,7 @@
     "onlyDifferences": "Only differences",
     "noDifferences": "No differences.",
     "onlyInNetBox": "only in NetBox",
+    "templates": "no templates | one template | {n} templates",
     "actual": "Actual",
     "inNetBox": "NetBox",
     "apply": "Update NetBox",
@@ -1388,6 +1389,7 @@
       "differs": "Differs",
       "missing": "Missing in NetBox",
       "extra": "Only in NetBox",
+      "template": "Template",
       "unavailable": "Not reachable"
     },
     "fields": {

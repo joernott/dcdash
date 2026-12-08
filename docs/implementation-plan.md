@@ -767,5 +767,5 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   field that doesn't exist or isn't assigned to virtual machines, and then returns all VMs of
   the cluster). If the filter was ignored, log a warning naming the likely cause and fall
   back to the lookup by name
-- [ ] **21.5** NetBox page: include Proxmox templates in the comparison (they were left out and
+- [x] **21.5** NetBox page: include Proxmox templates in the comparison (they were left out and
   showed as "Only in NetBox") and show their state as "Template"

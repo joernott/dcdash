@@ -1336,6 +1336,7 @@ export interface paths {
      * @description Writes the current state of a guest to NetBox (creates or updates the VM, its disks,
      *     interfaces and addresses). Needs `netbox:<name>:sync:write` and read access to the
      *     guest. Audited as `netbox.apply`.
+     *     Templates are not written (code `template`).
      */
     post: operations['applyNetBoxGuest']
     delete?: never
@@ -2616,7 +2617,7 @@ export interface components {
       vmid?: number
       name: string
       /** @enum {string} */
-      state: 'ok' | 'missing' | 'extra' | 'differs'
+      state: 'ok' | 'missing' | 'extra' | 'differs' | 'template'
       differences: components['schemas']['NetBoxDifference'][]
       /**
        * Format: int64
@@ -6943,6 +6944,7 @@ export interface operations {
       401: components['responses']['Unauthorized']
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
+      409: components['responses']['Error']
       502: components['responses']['Upstream']
       default: components['responses']['Error']
     }
