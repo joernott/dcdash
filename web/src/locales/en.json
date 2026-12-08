@@ -983,8 +983,10 @@
       "vlan": "VLAN {vlan}",
       "trunk": "trunk, native VLAN {vlan}",
       "column": "Ports column {n}",
-      "sfpColumn": "SFP ports column {n}"
+      "sfpColumn": "SFP ports column {n}",
+      "caption": "Front panel of {name}"
     },
+    "unsaved": "The running configuration of {name} is not saved (\"write memory\" is due).",
     "info": {
       "model": "Model",
       "firmware": "Firmware",

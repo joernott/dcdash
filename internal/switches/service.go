@@ -51,6 +51,7 @@ type Backend interface {
 	DeleteVLAN(ctx context.Context, id int) error
 	MACs(ctx context.Context) ([]aoscx.MACEntry, error)
 	RunningConfig(ctx context.Context) ([]byte, error)
+	ConfigUnsaved(ctx context.Context) (bool, error)
 	SaveConfig(ctx context.Context) error
 	Close(ctx context.Context) error
 }
@@ -69,6 +70,10 @@ type sw struct {
 	inv      aoscx.Inventory
 	err      error
 	probedAt time.Time
+	// unsaved says whether the running configuration is not saved, as of
+	// unsavedAt (zero: not known).
+	unsaved   bool
+	unsavedAt time.Time
 }
 
 // Service is the switch API of dcdash.
@@ -142,8 +147,12 @@ func (s *Service) StatusChecks() []status.Check {
 				return status.Detail{}, &status.Error{Code: errorCode(err), Err: err}
 			}
 			model := model(inv)
-			return status.Detail{Text: model + " " + inv.Hostname + ", AOS-CX " + inv.Firmware, Code: "switch.aoscx",
-				Params: map[string]string{"model": model, "hostname": inv.Hostname, "firmware": inv.Firmware}}, nil
+			params := map[string]string{"model": model, "hostname": inv.Hostname, "firmware": inv.Firmware}
+			// The tile on the overview marks an unsaved configuration (task 21.2).
+			if s.configUnsaved(ctx, x, false) {
+				params["unsaved"] = "true"
+			}
+			return status.Detail{Text: model + " " + inv.Hostname + ", AOS-CX " + inv.Firmware, Code: "switch.aoscx", Params: params}, nil
 		}})
 	}
 	return out
@@ -223,6 +232,9 @@ type SwitchView struct {
 	APIVersion string         `json:"apiVersion,omitempty"`
 	Booted     *time.Time     `json:"booted,omitempty"`
 	Members    []aoscx.Member `json:"members"`
+	// Unsaved: the running configuration differs from the startup
+	// configuration ("write memory" is due).
+	Unsaved bool `json:"unsaved"`
 }
 
 // SwitchList is the response of GET /api/v1/switches.
@@ -230,13 +242,42 @@ type SwitchList struct {
 	Switches []SwitchView `json:"switches"`
 }
 
-func (s *Service) view(ctx context.Context, name string) SwitchView {
+// configUnsaved returns the cached state of the configuration of a switch,
+// reading it again when it is older than probeTTL (or always with fresh). An
+// error (for example an account that may not read the startup configuration)
+// counts as saved: the UI only warns about what it knows.
+func (s *Service) configUnsaved(ctx context.Context, x *sw, fresh bool) bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if !fresh && !x.unsavedAt.IsZero() && s.now().Sub(x.unsavedAt) < probeTTL {
+		return x.unsaved
+	}
+	unsaved, err := x.backend.ConfigUnsaved(ctx)
+	if errors.Is(err, context.Canceled) {
+		return false
+	}
+	if err != nil {
+		s.log.Debug().Err(err).Str("switch", x.backend.Name()).Msg("comparing the running and startup configuration failed")
+	}
+	x.unsaved, x.unsavedAt = unsaved, s.now()
+	return unsaved
+}
+
+// setUnsaved notes the state of the configuration after dcdash changed or
+// saved it.
+func (x *sw) setUnsaved(unsaved bool, now time.Time) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.unsaved, x.unsavedAt = unsaved, now
+}
+
+func (s *Service) view(ctx context.Context, name string, fresh bool) SwitchView {
 	x := s.switches[name]
 	v := SwitchView{Name: name, Type: x.typ, URL: x.url, Members: []aoscx.Member{}}
 	if u, err := url.Parse(x.url); err == nil {
 		v.Host = u.Hostname()
 	}
-	inv, err := s.inventory(ctx, x, false)
+	inv, err := s.inventory(ctx, x, fresh)
 	if err != nil {
 		v.Status, v.Error = "unavailable", errorText(err)
 		return v
@@ -249,6 +290,7 @@ func (s *Service) view(ctx context.Context, name string) SwitchView {
 	if inv.Members != nil {
 		v.Members = inv.Members
 	}
+	v.Unsaved = s.configUnsaved(ctx, x, fresh)
 	return v
 }
 
@@ -259,6 +301,8 @@ func (s *Service) handleSwitches(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := SwitchList{Switches: []SwitchView{}}
+	// fresh (the refresh button) reads the switches again instead of the cache.
+	fresh := r.URL.Query().Get("fresh") == "true"
 	// The inventories are read in parallel: a switch that does not answer
 	// should not delay the others by its timeout.
 	views := make([]*SwitchView, len(s.order))
@@ -270,7 +314,7 @@ func (s *Service) handleSwitches(w http.ResponseWriter, r *http.Request) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			v := s.view(r.Context(), n)
+			v := s.view(r.Context(), n, fresh)
 			views[i] = &v
 		}()
 	}

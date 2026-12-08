@@ -67,7 +67,11 @@ async function load() {
   }
 }
 
+// changed: the configuration of the switch was changed (and saved, or not), task 21.2.
+const emit = defineEmits<{ changed: [] }>()
+
 function saved(p: SwitchPort) {
+  emit('changed')
   if (!list.value) return
   const i = list.value.ports.findIndex((x) => x.name === p.name)
   // Keep the NetBox data, which the change response doesn't carry.

@@ -25,6 +25,8 @@ func main() {
 
 	f := cxfake.New(*user, *password)
 	f.Hostname = "sw-e2e"
+	// The startup configuration still has the host name of New, so dcdash shows the
+	// configuration as unsaved until its first change saves it (task 21.2).
 	srv := &http.Server{Addr: *listen, Handler: f, ReadHeaderTimeout: 10 * time.Second}
 	log.Printf("cxfake listening on https://%s", *listen)
 	log.Fatal(srv.ListenAndServeTLS(*cert, *key))

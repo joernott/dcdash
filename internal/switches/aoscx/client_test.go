@@ -216,8 +216,15 @@ func TestPortsVLANsAndMACs(t *testing.T) {
 	if err := c.DeleteVLAN(ctx, 1); err == nil {
 		t.Error("deleted the default VLAN")
 	}
+	// The port changes above are not saved yet (task 21.2).
+	if unsaved, err := c.ConfigUnsaved(ctx); err != nil || !unsaved {
+		t.Errorf("unsaved before saving: %v %v", unsaved, err)
+	}
 	if err := c.SaveConfig(ctx); err != nil || fake.Saves != 1 {
 		t.Errorf("save: %v, %d", err, fake.Saves)
+	}
+	if unsaved, err := c.ConfigUnsaved(ctx); err != nil || unsaved {
+		t.Errorf("unsaved after saving: %v %v", unsaved, err)
 	}
 	macs, err := c.MACs(ctx)
 	if err != nil || len(macs) != 4 || macs[0].MAC != "00:11:22:33:44:55" || macs[0].Port != "1/1/3" || macs[0].VLAN != 20 {

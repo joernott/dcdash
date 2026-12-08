@@ -983,8 +983,10 @@
       "vlan": "VLAN {vlan}",
       "trunk": "Trunk, natives VLAN {vlan}",
       "column": "Ports Spalte {n}",
-      "sfpColumn": "SFP-Ports Spalte {n}"
+      "sfpColumn": "SFP-Ports Spalte {n}",
+      "caption": "Frontseite von {name}"
     },
+    "unsaved": "Die laufende Konfiguration von {name} ist nicht gespeichert (\"write memory\" steht aus).",
     "info": {
       "model": "Modell",
       "firmware": "Firmware",

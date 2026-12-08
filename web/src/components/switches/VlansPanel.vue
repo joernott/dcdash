@@ -16,6 +16,8 @@ import { useToastStore } from '@/stores/toast'
 import type { SwitchVlan } from '@/switches/switches'
 
 const props = defineProps<{ switchName: string; switches: string[] }>()
+// changed: the configuration of the switch was changed (and saved, or not), task 21.2.
+const emit = defineEmits<{ changed: [] }>()
 
 const i18n = useI18n()
 const { t } = i18n
@@ -77,6 +79,7 @@ async function remove() {
     deleteOpen.value = false
     if (res.saved) toast.success(t('switches.vlan.deleted', { id: v.id }))
     else toast.error(t('switches.notSaved', { error: res.saveError ?? '' }))
+    emit('changed')
     const nb = netboxFailure(res.netbox, t)
     if (nb) toast.error(nb)
     await load()
@@ -85,6 +88,11 @@ async function remove() {
   } finally {
     deleteBusy.value = false
   }
+}
+
+async function changed() {
+  emit('changed')
+  await load()
 }
 
 watch(() => props.switchName, load)
@@ -140,7 +148,7 @@ defineExpose({ load })
       ref="dialog"
       :switch-name="props.switchName"
       :switches="props.switches"
-      @saved="load"
+      @saved="changed"
     />
     <BaseModal
       v-model:open="deleteOpen"

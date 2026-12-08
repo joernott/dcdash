@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
+import UnsavedMark from '@/components/switches/UnsavedMark.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import LinkButtons from '@/components/ui/LinkButtons.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -154,7 +155,14 @@ onUnmounted(() => clearInterval(timer))
               :ui="c.links.ui"
               :ssh="c.links.ssh"
               :rdp="c.links.rdp"
-            />
+            >
+              <template #after>
+                <UnsavedMark
+                  v-if="c.kind === 'switch' && c.detailParams?.unsaved === 'true'"
+                  :name="c.name"
+                />
+              </template>
+            </LinkButtons>
             <StatusBadge
               :status="c.status === 'ok' ? 'ok' : 'error'"
               :label="c.status === 'ok' ? t('home.ok') : t('home.error')"

@@ -18,14 +18,17 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
   // No redirect to the first switch: the overview of all switches, without tabs.
   await expect(page).toHaveURL(/\/switches$/)
   await expect(page.getByRole('tablist')).toHaveCount(0)
-  // The overview: sw1 like its front panel.
-  const overview = page.getByRole('table', { name: 'Overview' })
+  // The overview: sw1 like its front panel, in a box of its own (task 21.1).
+  const overview = page.getByRole('table', { name: 'Front panel of sw1' })
   await expect(overview.getByRole('link', { name: 'sw1', exact: true })).toBeVisible()
   // The same UI and SSH buttons as on the overview page; the UI opens a new tab.
   await expect(
     overview.getByRole('link', { name: /Open the web interface of sw1/ }),
   ).toHaveAttribute('target', '_blank')
   await expect(overview.getByText('1/1/2: Up, VLAN 10, app1')).toBeAttached()
+  // The configuration of the fake is not saved yet (task 21.2).
+  const unsaved = /The running configuration of sw1 is not saved/
+  await expect(overview.getByRole('img', { name: unsaved })).toBeVisible()
   await expectAccessible(page, 'Switch overview')
   await page.screenshot({ path: '../.e2e/screenshots/switches-overview.png', fullPage: true })
   // The device search is on the overview, next to the filter.
@@ -41,6 +44,7 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
   await overview.getByRole('link', { name: 'sw1', exact: true }).click()
   await expect(page).toHaveURL(/\/switches\/sw1$/)
   await expect(page.getByRole('heading', { name: 'sw1', level: 1 })).toBeVisible()
+  await expect(page.getByRole('img', { name: unsaved })).toBeVisible()
   const ports = page.getByRole('table', { name: 'Ports' })
   await expect(ports.getByRole('row').filter({ hasText: 'core-sw' })).toContainText('uplink')
   await expectAccessible(page, 'Switch ports')
@@ -56,6 +60,8 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText('Port 1/1/5 was changed.')).toBeVisible()
   await expect(ports.getByRole('row').filter({ hasText: 'esx1' })).toContainText('20')
+  // dcdash saved the configuration with the change.
+  await expect(page.getByRole('img', { name: unsaved })).toHaveCount(0)
 
   // Projects of a port are the tags of its NetBox interface.
   await page.getByRole('button', { name: 'Change projects (port 1/1/2)' }).click()

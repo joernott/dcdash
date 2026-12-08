@@ -75,6 +75,16 @@ port shows ▲ (up) or ▼ (no link or disabled) and its VLAN; the native VLAN o
 underlined and italic. The first column has the switch name (to its details page with the ports and VLANs) and the UI
 and SSH buttons. Columns a smaller switch doesn't have stay empty.
 
+Each switch has a box of its own, with a small gap to the next one; the columns line up
+across the switches.
+
+An exclamation mark next to the UI and SSH buttons (also on the switch tile of the dcdash
+overview and on the details page) says that the running configuration differs from the
+startup configuration: someone changed the switch without "write memory". dcdash compares
+both configurations (`GET /fullconfigs/running-config` and `startup-config`) and caches the
+result for a minute; "Refresh" reads them again. Changes made in dcdash are saved right away
+and clear the mark. If the account may not read the startup configuration, no mark is shown.
+
 ## Ports
 
 The "Switches" page shows one switch at a time; choose it at the top. The "Ports" tab lists

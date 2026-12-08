@@ -202,7 +202,8 @@ See [projects.md](projects.md).
 The Switches page shows an **overview** of all switches, laid out like their front panels: ▲
 for ports that are up, ▼ for the others, with the VLAN below. The "Switch" selection above
 it only filters the overview; "Refresh" is at the top right. The UI and SSH buttons lead to
-the switch itself.
+the switch itself. An exclamation mark next to them says that the running configuration
+of the switch is not saved ("write memory" is due).
 
 **Find a device** is on the same line as the selection and the heading: enter (part of) a MAC address.
 "Connected here" marks the port the device is plugged into; "Behind another switch" marks

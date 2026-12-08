@@ -44,6 +44,7 @@ const switches = [
     apiVersion: 'v10.08',
     booted: '2026-11-01T00:00:00Z',
     members: [{ name: '1', product: '6000 24G 4SFP Swch', serial: 'CN1', partNumber: 'R8N88A' }],
+    unsaved: false,
   },
   {
     name: 'sw2',
@@ -53,6 +54,7 @@ const switches = [
     status: 'unavailable',
     error: 'switch not reachable',
     members: [],
+    unsaved: false,
   },
 ]
 
@@ -312,6 +314,16 @@ describe('switch overview', () => {
     expect(form.querySelector('input[inputmode="search"]')).not.toBeNull()
     expect(form.querySelector('button[aria-label="Refresh"]')).not.toBeNull()
     expect(w.findAll('tbody')).toHaveLength(2)
+    // Each switch in its own box, with a small gap between them (task 21.1).
+    const boxes = w.findAll('table').map((x) => x.element.parentElement!)
+    expect(boxes).toHaveLength(2)
+    expect(boxes[0]).not.toBe(boxes[1])
+    expect(boxes[0]!.classList).toContain('border')
+    expect(boxes[0]!.parentElement!.classList).toContain('gap-2')
+    expect(w.findAll('caption').map((c) => c.text())).toEqual([
+      'Front panel of sw1',
+      'Front panel of sw2',
+    ])
     // A larger name, which opens the details page.
     const link = w.get('a[href="/switches/sw1"]')
     expect(link.classes()).toContain('text-base')
@@ -358,6 +370,52 @@ describe('switch overview', () => {
     expect(w.findAll('tbody')[1]!.text()).toContain(
       'The switch is not available: switch not reachable',
     )
+    w.unmount()
+  })
+})
+
+describe('unsaved configuration', () => {
+  const unsaved = [{ ...switches[0]!, unsaved: true }, switches[1]!]
+
+  it('marks a switch with an unsaved configuration next to its links', async () => {
+    const { w } = await setup('/switches', unsaved)
+    const marks = w.findAll('[data-unsaved]')
+    expect(marks).toHaveLength(1)
+    const mark = marks[0]!
+    expect(mark.attributes('role')).toBe('img')
+    expect(mark.attributes('aria-label')).toBe(
+      'The running configuration of sw1 is not saved ("write memory" is due).',
+    )
+    // After the UI and SSH buttons of sw1.
+    expect(mark.element.previousElementSibling!.getAttribute('href')).toBe('ssh://192.0.2.33')
+    expect(w.findAll('tbody')[0]!.find('[data-unsaved]').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('marks it on the details page too', async () => {
+    const { w } = await setup('/switches/sw1', unsaved)
+    const top = w.get('h1').element.parentElement!
+    expect(top.querySelector('[data-unsaved]')).not.toBeNull()
+    w.unmount()
+  })
+
+  it('shows no mark for saved switches', async () => {
+    const { w } = await setup()
+    expect(w.find('[data-unsaved]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('reads the switches again on refresh', async () => {
+    const seen: unknown[] = []
+    const { w } = await setup()
+    api.on('GET /api/v1/switches', (_, params) => {
+      seen.push(params?.query)
+      return [200, { switches: unsaved }]
+    })
+    await w.get('button[aria-label="Refresh"]').trigger('click')
+    await flushPromises()
+    expect(seen).toEqual([{ fresh: true }])
+    expect(w.find('[data-unsaved]').exists()).toBe(true)
     w.unmount()
   })
 })

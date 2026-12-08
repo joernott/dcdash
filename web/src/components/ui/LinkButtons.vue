@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- The UI, SSH and RDP buttons of a system: the web interface opens in a new tab, SSH as an
      ssh:// link, RDP as a downloaded connection file. The default slot adds buttons before
-     them, for example a shell. -->
+     them, for example a shell; the slot "after" adds marks after them. -->
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
@@ -45,5 +45,6 @@ const { t } = useI18n()
       {{ t('home.links.rdp')
       }}<span class="sr-only">: {{ t('home.links.rdpLabel', { name }) }}</span>
     </button>
+    <slot name="after" />
   </span>
 </template>

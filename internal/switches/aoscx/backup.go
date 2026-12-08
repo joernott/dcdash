@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"reflect"
 )
 
 // RunningConfig returns the running configuration in CLI format, as "show
@@ -20,4 +21,18 @@ func (c *Client) RunningConfig(ctx context.Context) ([]byte, error) {
 		return nil, errors.New("aoscx: the running configuration is empty")
 	}
 	return rep.data, nil
+}
+
+// ConfigUnsaved reports whether the running configuration differs from the
+// startup configuration, that is whether "write memory" is due (task 21.2).
+// Both are compared as JSON documents, so the order of keys does not matter.
+func (c *Client) ConfigUnsaved(ctx context.Context) (bool, error) {
+	var running, startup any
+	if err := c.Get(ctx, "/fullconfigs/running-config", &running); err != nil {
+		return false, err
+	}
+	if err := c.Get(ctx, "/fullconfigs/startup-config", &startup); err != nil {
+		return false, err
+	}
+	return !reflect.DeepEqual(running, startup), nil
 }

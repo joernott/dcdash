@@ -1535,6 +1535,8 @@ export interface paths {
      * @description Returns the switches on which the user holds at least `read` on any resource
      *     (`switch:<name>:*:read`), with their inventory. The inventory is cached for a minute;
      *     switches are read in parallel.
+     *     `unsaved` compares the running with the startup configuration (both cached like the
+     *     inventory).
      */
     get: operations['listSwitches']
     put?: never
@@ -3969,6 +3971,12 @@ export interface components {
       /** Format: date-time */
       booted?: string
       members: components['schemas']['SwitchMember'][]
+      /**
+       * @description The running configuration differs from the startup configuration ("write memory" is
+       *     due). False if unknown, for example when the account may not read the startup
+       *     configuration.
+       */
+      unsaved: boolean
     }
     SwitchList: {
       switches: components['schemas']['Switch'][]
@@ -7170,7 +7178,10 @@ export interface operations {
   }
   listSwitches: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description Read the switches again instead of using the cache (the refresh button). */
+        fresh?: boolean
+      }
       header?: never
       path?: never
       cookie?: never

@@ -9,6 +9,7 @@ import { errorMessage } from '@/api/errors'
 import MacResults from '@/components/switches/MacResults.vue'
 import OverviewPanel from '@/components/switches/OverviewPanel.vue'
 import PortsPanel from '@/components/switches/PortsPanel.vue'
+import UnsavedMark from '@/components/switches/UnsavedMark.vue'
 import VlansPanel from '@/components/switches/VlansPanel.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
@@ -61,10 +62,12 @@ const shown = computed(() =>
   filter.value ? switches.value.filter((s) => s.name === filter.value) : switches.value,
 )
 
-async function load() {
+/** Loads the switches; fresh reads them again instead of the cache of the server. */
+async function load(fresh = false) {
   loading.value = true
   try {
-    switches.value = (await unwrap(api.GET('/api/v1/switches'))).switches
+    const query = fresh ? { fresh: true } : {}
+    switches.value = (await unwrap(api.GET('/api/v1/switches', { params: { query } }))).switches
     error.value = ''
   } catch (e) {
     error.value = errorMessage(i18n, e)
@@ -76,7 +79,7 @@ async function load() {
 
 /** Reloads the switches and what the page shows of them. */
 async function refresh() {
-  await load()
+  await load(true)
   await (name.value ? panel.value?.load() : overview.value?.load())
 }
 
@@ -114,7 +117,7 @@ function sshUrl(host: string) {
   return `ssh://${host}`
 }
 
-onMounted(load)
+onMounted(() => load())
 </script>
 
 <template>
@@ -137,7 +140,11 @@ onMounted(load)
             :status="current.status === 'ok' ? 'ok' : 'error'"
             :label="current.status === 'ok' ? t('home.ok') : t('home.error')"
           />
-          <LinkButtons :name="current.name" :ui="current.url" :ssh="sshUrl(current.host)" />
+          <LinkButtons :name="current.name" :ui="current.url" :ssh="sshUrl(current.host)">
+            <template #after>
+              <UnsavedMark v-if="current.unsaved" :name="current.name" />
+            </template>
+          </LinkButtons>
         </template>
       </div>
       <form
@@ -287,8 +294,19 @@ onMounted(load)
             :aria-labelledby="`switch-tab-${tab}`"
             class="pt-4"
           >
-            <PortsPanel v-if="tab === 'ports'" ref="panel" :switch-name="current.name" />
-            <VlansPanel v-else ref="panel" :switch-name="current.name" :switches="names" />
+            <PortsPanel
+              v-if="tab === 'ports'"
+              ref="panel"
+              :switch-name="current.name"
+              @changed="load()"
+            />
+            <VlansPanel
+              v-else
+              ref="panel"
+              :switch-name="current.name"
+              :switches="names"
+              @changed="load()"
+            />
           </div>
         </div>
       </template>

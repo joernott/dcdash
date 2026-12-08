@@ -211,3 +211,54 @@ func TestNetBoxSwitches(t *testing.T) {
 		t.Errorf("got %+v", got)
 	}
 }
+
+// TestUnsavedConfig: the list marks a switch whose running configuration
+// differs from the startup configuration (task 21.2).
+func TestUnsavedConfig(t *testing.T) {
+	e := newAPIEnv(t)
+	unsaved := func(path string) bool {
+		t.Helper()
+		var l switches.SwitchList
+		if st := e.get(t, "admin", path, &l); st != 200 || len(l.Switches) != 2 {
+			t.Fatalf("%d %+v", st, l)
+		}
+		if l.Switches[1].Unsaved {
+			t.Error("unavailable switch marked as unsaved")
+		}
+		return l.Switches[0].Unsaved
+	}
+	if unsaved("/api/v1/switches") {
+		t.Error("unsaved at start")
+	}
+	// A change on the switch itself, not by dcdash: the cache hides it until
+	// the refresh button asks for fresh data.
+	e.sw1.Lock()
+	e.sw1.Ports["1/1/5"].Description = "changed on the CLI"
+	e.sw1.Unlock()
+	if unsaved("/api/v1/switches") {
+		t.Error("cache not used")
+	}
+	if !unsaved("/api/v1/switches?fresh=true") {
+		t.Error("change not noticed")
+	}
+	// A change by dcdash saves the configuration.
+	var res switches.PortResult
+	if st, code := e.do(t, "netops", "PUT", "/api/v1/switches/sw1/ports/1/1/5", switches.PortUpdate{Description: ptr("esx1")}, &res); st != 200 || !res.Saved {
+		t.Fatal(st, code, res)
+	}
+	if unsaved("/api/v1/switches") {
+		t.Error("unsaved after saving")
+	}
+	// A failed save leaves it unsaved.
+	e.sw1.FailNext("PUT", "/fullconfigs/startup-config", 500)
+	if st, code := e.do(t, "netops", "PUT", "/api/v1/switches/sw1/ports/1/1/5", switches.PortUpdate{Description: ptr("esx2")}, &res); st != 200 || res.Saved {
+		t.Fatal(st, code, res)
+	}
+	if !unsaved("/api/v1/switches") {
+		t.Error("saved after a failed save")
+	}
+	// The tile on the overview page shows it too.
+	if d, err := e.svc.StatusChecks()[0].Detail(context.Background()); err != nil || d.Params["unsaved"] != "true" {
+		t.Errorf("status: %+v %v", d, err)
+	}
+}
