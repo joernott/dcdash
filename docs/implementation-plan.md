@@ -53,6 +53,7 @@ These apply to every task:
 | 19 | `sprint/19-netbox-token` | NetBox token permissions; project tags without prefix; switch and firewall backups in git | v0.6.0 | done |
 | 20 | `sprint/20-backups-snapshots` | Guest page in tabs; Proxmox snapshots; backups with Proxmox Backup Server: create, restore, delete, browse and download files; library updates | v0.7.0 | done |
 | 21 | `sprint/21-switch-ui-console` | Switch overview spacing; unsaved configuration indicator; text input for the Proxmox console; NetBox VMID lookup check; templates on the NetBox page; switch dependency tree | v0.8.0 | done |
+| 22 | `sprint/22-switch-tree-graph` | Switch dependency tree as a graph | v0.9.0 | in progress |
 
 ---
 
@@ -783,3 +784,11 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   available, their name from NetBox (MAC address objects, needs `netbox:<name>:ipam:read`).
   Ports to other switches that dcdash doesn't know show their LLDP neighbor and the devices
   behind them. Permissions: switch and port `read`
+
+## Sprint 22 — Switch dependency tree as a graph
+
+- [ ] **22.1** Switches: show the dependency tree as a graph (layout with d3-hierarchy, drawn
+  as SVG) instead of the tables: switches, their ports and the devices as leaves with MAC
+  address, IP addresses and NetBox name. Ports with many devices start collapsed and can be
+  expanded, redundant links between switches are dashed, the graph can be zoomed and moved.
+  The list view stays as an accessible alternative

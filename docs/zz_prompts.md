@@ -701,3 +701,7 @@ start working on sprint 21
 yes, go ahead with both. Also, I have anoter task, I want to implement: I want a button on the switch overview page that opens a new page that renders the dependency tree for the switches, using their connection to other known switches. Other devices hould be shown as leaves with their MAC, IP and, if available, their name from Netbox
 
 yes, merge and push. If the workflows are successful, create the next release
+
+## 2026-12-08 — Sprint 22 (Switch dependency tree as a graph)
+
+as a first task for sprint 22, I would like you to change the switch dependency tree from the current table design to a graphical display, e.g. by using something like https://d3js.org/d3-hierarchy/tree
