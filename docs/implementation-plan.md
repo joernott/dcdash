@@ -762,3 +762,8 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
 - [ ] **21.3** Proxmox console: a text box with a "Send" button next to it that types its text
   into the console (noVNC for VMs, termproxy for containers). Backslash escapes for special
   characters (for example `\n`, `\t`, `\\`); permission `console`
+- [ ] **21.4** NetBox VM lookup by `netbox.vmid_field`: check that the returned VMs really
+  carry the VMID (NetBox ignores a custom field filter whose filter logic is disabled, or a
+  field that doesn't exist or isn't assigned to virtual machines, and then returns all VMs of
+  the cluster). If the filter was ignored, log a warning naming the likely cause and fall
+  back to the lookup by name

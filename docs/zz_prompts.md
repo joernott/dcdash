@@ -686,3 +686,10 @@ For the next sprint, please add the following tasks to the sprint backlog:
 - On the switch overview page, there should be small gaps between the different switches,
 - There should be an exclamation mark icon next to the UI/SSH button if the running config is not saved
 - On the proxxmox console, I would like to have a text box with a send button, that sends the text in there when I click a "Send" button next to it. The feature should support backslash-escaped special characters.
+
+The password was in a separate file and the yaml config only referenced the file.
+Also, I jusst tried to updte a missing VM in netbox and got he error message
+Dec 08 12:45:17 dcdash dcdash[75502]: {"level":"warn","component":"netbox","error":"NetBox: /virtualization/virtual-machines/?cf_proxmox_vmid=112&cluster_id=3: 26 objects match","target":"proxtester2/qemu/112","time":"2026-12-08T12:45:17.513278132+01:00","message":"netbox write-back failed"}
+What caused that?
+
+yes, add it as 21.4.
