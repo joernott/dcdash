@@ -134,7 +134,7 @@ func (s *Service) netboxStep(base audit.Entry, c *Cluster, node, typ string, vmi
 }
 
 // NetBoxGuests implements netbox.GuestSource: the guests of a cluster
-// (without templates) with their configuration. The configurations are read
+// (templates marked as such, task 21.5) with their configuration. The configurations are read
 // with limited concurrency.
 func (s *Service) NetBoxGuests(ctx context.Context, cluster string) ([]netbox.Guest, error) {
 	c, ok := s.clusters[cluster]
@@ -145,7 +145,7 @@ func (s *Service) NetBoxGuests(ctx context.Context, cluster string) ([]netbox.Gu
 	if err != nil {
 		return nil, err
 	}
-	rs = slices.DeleteFunc(rs, func(r Resource) bool { return (r.Type != TypeQEMU && r.Type != TypeLXC) || r.Template != 0 })
+	rs = slices.DeleteFunc(rs, func(r Resource) bool { return r.Type != TypeQEMU && r.Type != TypeLXC })
 	out := make([]netbox.Guest, len(rs))
 	errs := make([]error, len(rs))
 	sem := make(chan struct{}, 8)
@@ -160,6 +160,7 @@ func (s *Service) NetBoxGuests(ctx context.Context, cluster string) ([]netbox.Gu
 				return
 			}
 			out[i] = netboxGuest(cluster, r.Type, r.VMID, cfg, s.projectExists())
+			out[i].Template = r.Template != 0
 		})
 	}
 	wg.Wait()
@@ -191,7 +192,9 @@ func (s *Service) NetBoxGuest(ctx context.Context, cluster string, container boo
 	if err != nil {
 		return netbox.Guest{}, err
 	}
-	return netboxGuest(cluster, typ, vmid, cfg, s.projectExists()), nil
+	g := netboxGuest(cluster, typ, vmid, cfg, s.projectExists())
+	g.Template = rs[i].Template != 0
+	return g, nil
 }
 
 // NetBoxNodes returns the nodes of a cluster with their addresses, for the device comparison

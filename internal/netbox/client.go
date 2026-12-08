@@ -253,13 +253,8 @@ func list[T any](ctx context.Context, c *Client, path string, q url.Values) ([]T
 // ErrNotFound. More than one match is an error.
 func get[T any](ctx context.Context, c *Client, path string, q url.Values) (T, error) {
 	var zero T
-	qq := url.Values{}
-	for k, v := range q {
-		qq[k] = v
-	}
-	qq.Set("limit", "2")
-	var p page[T]
-	if err := c.do(ctx, http.MethodGet, path, qq, nil, &p); err != nil {
+	p, err := head[T](ctx, c, path, q, 2)
+	if err != nil {
 		return zero, err
 	}
 	switch len(p.Results) {
@@ -269,6 +264,19 @@ func get[T any](ctx context.Context, c *Client, path string, q url.Values) (T, e
 		return p.Results[0], nil
 	}
 	return zero, fmt.Errorf("NetBox: %s?%s: %d objects match", path, q.Encode(), p.Count)
+}
+
+// head returns the first page (at most n objects) of a list endpoint that
+// match q, with the number of all matches in Count.
+func head[T any](ctx context.Context, c *Client, path string, q url.Values, n int) (page[T], error) {
+	qq := url.Values{}
+	for k, v := range q {
+		qq[k] = v
+	}
+	qq.Set("limit", strconv.Itoa(n))
+	var p page[T]
+	err := c.do(ctx, http.MethodGet, path, qq, nil, &p)
+	return p, err
 }
 
 // Version returns the NetBox version (GET /api/status/). It needs a valid

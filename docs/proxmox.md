@@ -130,6 +130,21 @@ Proxmox checks the console user's privileges for terminals, not the token's. dcd
 checks its own `console` and `admin` permissions first, so the console user doesn't widen what
 a dcdash user can do.
 
+### Sending text
+
+The text box above a console types a text into it, with backslash escapes for special keys
+(`\n` Enter, `\t` Tab, `\b` Backspace, `\e` Escape, `\\`, `\xHH`, `\uHHHH` or `\u{H...}`;
+`\x01` to `\x1a` are Ctrl+A to Ctrl+Z). It needs no permission beyond the console itself: the
+browser sends the text over the open console connection, like typed keys.
+
+Terminals get the characters as they are. A VNC console gets key presses, which the guest
+translates with its own keyboard layout, so the user chooses that layout (English (US) or
+German): dcdash presses the keys of that layout, with Shift, AltGr or Ctrl as needed (QEMU's
+extended key events, which Proxmox supports). Characters the layout has no key for, for
+example `€` on a US layout or `´` (a dead key on German keyboards), are sent as X11 keysyms,
+which QEMU maps with the VM's `keyboard` option (default `en-us`). dcdash sends a key every
+few milliseconds, because QEMU drops keys when its keyboard queue is full.
+
 ## Creating and deleting guests
 
 Users can create virtual machines and containers, and delete them, in clusters with a

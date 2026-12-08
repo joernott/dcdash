@@ -6,6 +6,7 @@ import { RouterLink } from 'vue-router'
 
 import { api, unwrap } from '@/api/client'
 import { errorMessage } from '@/api/errors'
+import UnsavedMark from '@/components/switches/UnsavedMark.vue'
 import LinkButtons from '@/components/ui/LinkButtons.vue'
 import {
   OVERVIEW_COLUMNS,
@@ -21,7 +22,8 @@ import { systemStyle } from '@/systems'
  * and one for the even ports, the SFP ports at the end. Each port shows an arrow (up or down)
  * and its VLAN.
  */
-const props = defineProps<{ switches: SwitchInfo[] }>()
+// unsaved: whether the configuration of a switch is not saved, by name (task 21.2).
+const props = defineProps<{ switches: SwitchInfo[]; unsaved?: Record<string, boolean> }>()
 
 const i18n = useI18n()
 const { t } = i18n
@@ -84,79 +86,91 @@ defineExpose({ load })
 <template>
   <div class="flex flex-col gap-3">
     <p class="text-sm text-fg-muted">{{ t('switches.overview.hint') }}</p>
-    <!-- As wide as the front panels, in the switch colors. -->
-    <div
-      class="w-fit max-w-full overflow-x-auto rounded-md border border-border"
-      :style="systemStyle('switch')"
-    >
-      <table class="text-center text-xs">
-        <caption class="sr-only">
-          {{
-            t('switches.tabs.overview')
-          }}
-        </caption>
-        <thead class="sr-only">
-          <tr>
-            <th scope="col">{{ t('switches.switch') }}</th>
-            <th v-for="c in OVERVIEW_COLUMNS" :key="c" scope="col">
-              {{
-                c > 12
-                  ? t('switches.overview.sfpColumn', { n: c - 12 })
-                  : t('switches.overview.column', { n: c })
-              }}
-            </th>
-          </tr>
-        </thead>
-        <tbody v-for="b in blocks" :key="b.sw.name" class="border-t border-border first:border-t-0">
-          <tr v-if="b.rows.length === 0" class="sys-row">
-            <th scope="row" class="px-3 py-2 text-left font-medium">{{ b.sw.name }}</th>
-            <td :colspan="OVERVIEW_COLUMNS" class="px-3 py-2 text-left text-danger">
-              {{ b.error || t('common.loading') }}
-            </td>
-          </tr>
-          <tr v-for="(row, i) in b.rows" :key="i" class="sys-row">
-            <th
-              v-if="i === 0"
-              scope="rowgroup"
-              :rowspan="b.rows.length"
-              class="border-r border-border px-3 py-1 text-left align-top font-medium"
-            >
-              <RouterLink
-                :to="{ name: 'switches', params: { switch: b.sw.name } }"
-                class="text-base font-semibold text-primary underline"
-              >
+    <!-- One box per switch, as wide as its front panel, in the switch colors, with a small gap
+         between the switches (task 21.1). The name column has a fixed width, so the port columns
+         of all switches line up. -->
+    <div class="flex flex-col gap-2">
+      <div
+        v-for="b in blocks"
+        :key="b.sw.name"
+        class="w-fit max-w-full overflow-x-auto rounded-md border border-border"
+        :style="systemStyle('switch')"
+      >
+        <table class="text-center text-xs">
+          <caption class="sr-only">
+            {{
+              t('switches.overview.caption', { name: b.sw.name })
+            }}
+          </caption>
+          <thead class="sr-only">
+            <tr>
+              <th scope="col">{{ t('switches.switch') }}</th>
+              <th v-for="c in OVERVIEW_COLUMNS" :key="c" scope="col">
+                {{
+                  c > 12
+                    ? t('switches.overview.sfpColumn', { n: c - 12 })
+                    : t('switches.overview.column', { n: c })
+                }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-if="b.rows.length === 0" class="sys-row">
+              <th scope="row" class="w-44 min-w-44 px-3 py-2 text-left font-medium break-all">
                 {{ b.sw.name }}
-              </RouterLink>
-              <LinkButtons
-                class="mt-1 font-normal"
-                :name="b.sw.name"
-                :ui="b.sw.url"
-                :ssh="sshUrl(b.sw.host)"
-              />
-            </th>
-            <td
-              v-for="(p, c) in row"
-              :key="c"
-              class="min-w-10 px-1 py-0.5"
-              :class="c === 12 ? 'border-l border-border' : ''"
-            >
-              <template v-if="p">
-                <span class="sr-only">{{ label(p) }}</span>
-                <div aria-hidden="true" :title="label(p)">
-                  <span
-                    class="block text-base leading-none"
-                    :class="portState(p) === 'up' ? 'text-success' : 'text-danger'"
-                    >{{ portState(p) === 'up' ? '▲' : '▼' }}</span
-                  >
-                  <span class="font-mono" :class="p.mode === 'trunk' ? 'italic underline' : ''">
-                    {{ p.vlan }}
-                  </span>
-                </div>
-              </template>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+              </th>
+              <td :colspan="OVERVIEW_COLUMNS" class="px-3 py-2 text-left text-danger">
+                {{ b.error || t('common.loading') }}
+              </td>
+            </tr>
+            <tr v-for="(row, i) in b.rows" :key="i" class="sys-row">
+              <th
+                v-if="i === 0"
+                scope="rowgroup"
+                :rowspan="b.rows.length"
+                class="w-44 min-w-44 border-r border-border px-3 py-1 text-left align-top font-medium"
+              >
+                <RouterLink
+                  :to="{ name: 'switches', params: { switch: b.sw.name } }"
+                  class="text-base font-semibold break-all text-primary underline"
+                >
+                  {{ b.sw.name }}
+                </RouterLink>
+                <LinkButtons
+                  class="mt-1 font-normal"
+                  :name="b.sw.name"
+                  :ui="b.sw.url"
+                  :ssh="sshUrl(b.sw.host)"
+                >
+                  <template #after>
+                    <UnsavedMark v-if="props.unsaved?.[b.sw.name]" :name="b.sw.name" />
+                  </template>
+                </LinkButtons>
+              </th>
+              <td
+                v-for="(p, c) in row"
+                :key="c"
+                class="min-w-10 px-1 py-0.5"
+                :class="c === 12 ? 'border-l border-border' : ''"
+              >
+                <template v-if="p">
+                  <span class="sr-only">{{ label(p) }}</span>
+                  <div aria-hidden="true" :title="label(p)">
+                    <span
+                      class="block text-base leading-none"
+                      :class="portState(p) === 'up' ? 'text-success' : 'text-danger'"
+                      >{{ portState(p) === 'up' ? '▲' : '▼' }}</span
+                    >
+                    <span class="font-mono" :class="p.mode === 'trunk' ? 'italic underline' : ''">
+                      {{ p.vlan }}
+                    </span>
+                  </div>
+                </template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
     <p class="text-xs text-fg-muted">{{ t('switches.overview.legend') }}</p>
   </div>

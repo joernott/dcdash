@@ -21,6 +21,8 @@ type Member struct {
 // Inventory describes a switch.
 type Inventory struct {
 	Hostname string
+	// SystemMAC is the base MAC address of the switch, its LLDP chassis ID; lower case.
+	SystemMAC string
 	// Platform is the platform name, e.g. "6000".
 	Platform string
 	// Firmware is the software version, e.g. "PL.10.08.1010".
@@ -35,6 +37,7 @@ type system struct {
 	PlatformName    string `json:"platform_name"`
 	SoftwareVersion string `json:"software_version"`
 	BootTime        int64  `json:"boot_time"`
+	SystemMAC       string `json:"system_mac"`
 }
 
 type subsystem struct {
@@ -48,10 +51,11 @@ type subsystem struct {
 // Inventory reads the system information and the chassis.
 func (c *Client) Inventory(ctx context.Context) (Inventory, error) {
 	var s system
-	if err := c.Get(ctx, "/system?attributes=hostname,platform_name,software_version,boot_time", &s); err != nil {
+	if err := c.Get(ctx, "/system?attributes=hostname,platform_name,software_version,boot_time,system_mac", &s); err != nil {
 		return Inventory{}, err
 	}
-	inv := Inventory{Hostname: s.Hostname, Platform: s.PlatformName, Firmware: s.SoftwareVersion}
+	inv := Inventory{Hostname: s.Hostname, SystemMAC: strings.ToLower(s.SystemMAC), Platform: s.PlatformName,
+		Firmware: s.SoftwareVersion}
 	if s.BootTime > 0 {
 		inv.Booted = time.Unix(s.BootTime, 0).UTC()
 	}

@@ -118,6 +118,7 @@ type MACAddress struct {
 		ID             int64  `json:"id"`
 		Name           string `json:"name"`
 		VirtualMachine *Ref   `json:"virtual_machine"`
+		Device         *Ref   `json:"device"`
 	} `json:"assigned_object"`
 }
 
@@ -256,6 +257,12 @@ func (c *Client) VMs(ctx context.Context, q url.Values) ([]VirtualMachine, error
 // FindVM returns the virtual machine that matches q, or ErrNotFound.
 func (c *Client) FindVM(ctx context.Context, q url.Values) (VirtualMachine, error) {
 	return get[VirtualMachine](ctx, c, pathVMs, q)
+}
+
+// FindVMs returns at most n VMs that match q, and how many match.
+func (c *Client) FindVMs(ctx context.Context, q url.Values, n int) ([]VirtualMachine, int, error) {
+	p, err := head[VirtualMachine](ctx, c, pathVMs, q, n)
+	return p.Results, p.Count, err
 }
 
 // Interfaces returns the VM interfaces that match q (for example

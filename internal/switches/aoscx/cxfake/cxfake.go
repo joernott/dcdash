@@ -38,7 +38,9 @@ type Server struct {
 	MaxSessions int
 
 	Hostname, Platform, Firmware string
-	BootTime                     int64
+	// SystemMAC is the base MAC address (system_mac), the LLDP chassis ID of the switch.
+	SystemMAC string
+	BootTime  int64
 	// Subsystems maps "<type>,<name>" to product info.
 	Subsystems map[string]Product
 
@@ -48,8 +50,13 @@ type Server struct {
 	VLANs     map[int]*VLAN
 	MACs      []MAC
 	Neighbors map[string][]Neighbor
+	// ARP is the neighbor table of the default VRF.
+	ARP []ARP
 	// Saves counts copies of the running to the startup configuration.
 	Saves int
+	// startup is the startup configuration: the running configuration as of
+	// the last save, or of New.
+	startup string
 
 	sessions map[string]string // session ID -> CSRF token
 	logins   int
@@ -69,12 +76,13 @@ func New(username, password string) *Server {
 	p := Product{ProductName: "6000 24G 4SFP Swch", SerialNumber: "CN00000001", PartNumber: "R8N88A"}
 	s := &Server{
 		Username: username, Password: password,
-		Hostname: "sw-test", Platform: "6000", Firmware: "PL.10.08.1010", BootTime: 1795091390,
+		Hostname: "sw-test", SystemMAC: "88:25:10:00:00:01", Platform: "6000", Firmware: "PL.10.08.1010", BootTime: 1795091390,
 		Subsystems: map[string]Product{"chassis,1": p, "line_card,1/1": p, "management_module,1/1": p},
 		sessions:   map[string]string{},
 		fail:       map[string]int{},
 	}
 	s.seed()
+	s.startup = s.runningConfig()
 	return s
 }
 
@@ -174,7 +182,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/system" && r.Method == http.MethodGet:
 		writeJSON(w, filter(map[string]any{
 			"hostname": s.Hostname, "platform_name": s.Platform, "software_version": s.Firmware, "boot_time": s.BootTime,
+			"system_mac": s.SystemMAC,
 		}, r))
+	case path == "/configs/startup-config" && r.Method == http.MethodGet:
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte(s.startup))
 	case path == "/configs/running-config" && r.Method == http.MethodGet:
 		w.Header().Set("Content-Type", "text/plain")
 		_, _ = w.Write([]byte(s.runningConfig()))
@@ -260,8 +272,17 @@ func (s *Server) runningConfig() string {
 	}
 	for _, n := range slices.Sorted(maps.Keys(s.Ports)) {
 		fmt.Fprintf(&b, "interface %s\n", n)
-		if d := s.Ports[n].Description; d != "" {
-			fmt.Fprintf(&b, "    description %s\n", d)
+		p := s.Ports[n]
+		if p.Description != "" {
+			fmt.Fprintf(&b, "    description %s\n", p.Description)
+		}
+		if p.Admin == "down" {
+			b.WriteString("    shutdown\n")
+		}
+		if p.Mode == "" {
+			fmt.Fprintf(&b, "    vlan access %d\n", p.VLAN)
+		} else {
+			fmt.Fprintf(&b, "    vlan trunk native %d\n    vlan trunk allowed %v\n", p.VLAN, p.Trunks)
 		}
 	}
 	return b.String()

@@ -55,6 +55,12 @@ type Neighbor struct {
 	ChassisID, PortID, Name, PortDescription, MgmtIP, Capabilities string
 }
 
+// ARP is an entry of the neighbor table: Interface is the VLAN interface ("vlan10"), Port
+// the physical port.
+type ARP struct {
+	IP, MAC, Interface, Port string
+}
+
 // seed creates 8 RJ45 ports and 2 SFP+ ports: 1/1/1 is the uplink (trunk,
 // all VLANs, LLDP neighbor core-sw), 1/1/2 a server in VLAN 10, 1/1/3 a
 // client in VLAN 20, 1/1/4 is shut down.
@@ -82,6 +88,7 @@ func (s *Server) seed() {
 		{VLAN: 20, MAC: "00:11:22:33:44:55", Port: "1/1/3", From: "dynamic"},
 		{VLAN: 1, MAC: "d4:e0:53:00:00:01", Port: "1/1/1", From: "dynamic"},
 	}
+	s.ARP = []ARP{{IP: "192.0.2.10", MAC: "bc:24:11:00:00:01", Interface: "vlan10", Port: "1/1/2"}}
 }
 
 func (s *Server) vlanURI(id int) string { return Prefix + "/system/vlans/" + strconv.Itoa(id) }
@@ -216,8 +223,20 @@ func (s *Server) network(w http.ResponseWriter, r *http.Request) {
 				"port": map[string]string{m.Port: Prefix + "/system/interfaces/" + url.PathEscape(m.Port)}}
 		}
 		writeJSON(w, out)
+	case key == "GET system|vrfs|*|neighbors":
+		entries := map[string]any{}
+		for _, a := range s.ARP {
+			e := map[string]any{"ip_address": a.IP, "mac": a.MAC, "address_family": "ipv4", "state": "reachable",
+				"port": map[string]string{a.Interface: Prefix + "/system/interfaces/" + a.Interface}}
+			if a.Port != "" {
+				e["phy_port"] = map[string]string{a.Port: Prefix + "/system/interfaces/" + url.PathEscape(a.Port)}
+			}
+			entries[a.IP+","+a.Interface] = filter(e, r)
+		}
+		writeJSON(w, map[string]any{"default": entries})
 	case key == "PUT fullconfigs|startup-config" && r.URL.Query().Get("from") == Prefix+"/fullconfigs/running-config":
 		s.Saves++
+		s.startup = s.runningConfig()
 		w.WriteHeader(http.StatusOK)
 	default:
 		http.NotFound(w, r)

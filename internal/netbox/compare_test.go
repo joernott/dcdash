@@ -15,6 +15,7 @@ import (
 func init() {
 	testUsers["comparer"] = []string{"netbox:netbox:sync:write", "proxmox:lab:qemu/5000:read", "proxmox:lab:qemu/5001:read"}
 	testUsers["looker"] = []string{"netbox:netbox:sync:read", "proxmox:lab:*:read"}
+	testUsers["templater"] = []string{"netbox:netbox:sync:write", "proxmox:lab:*:read"}
 }
 
 type sources struct {
@@ -116,6 +117,35 @@ func TestCompareGuests(t *testing.T) {
 }
 
 func itoa(i int64) string { return strconv.FormatInt(i, 10) }
+
+// TestCompareTemplates: templates are shown as such, with or without a NetBox
+// VM, not as "only in NetBox" (task 21.5).
+func TestCompareTemplates(t *testing.T) {
+	e := newAPIEnv(t, nil)
+	src := &sources{guests: []netbox.Guest{
+		{Cluster: "lab", VMID: 9000, Name: "debian-tpl", MemoryMiB: 2048, Template: true},
+		{Cluster: "lab", VMID: 9001, Name: "alma-tpl", MemoryMiB: 2048, Template: true},
+	}}
+	e.svc.SetSources(src, src, src)
+	nb := e.fake.Seed(nbfake.VMs, nbfake.Object{"name": "debian-tpl", "cluster": int64(1), "memory": float64(1024)})
+
+	var cmp netbox.GuestComparison
+	if st, code := e.do(t, "looker", "GET", "/api/v1/netbox/compare/guests/lab", nil, &cmp); st != 200 {
+		t.Fatal(st, code)
+	}
+	if len(cmp.Guests) != 2 {
+		t.Fatalf("%+v", cmp.Guests)
+	}
+	g := cmp.Guests
+	if g[0].VMID != 9000 || g[0].State != netbox.StateTemplate || g[0].NetBoxID != nb || len(g[0].Differences) != 0 ||
+		g[1].VMID != 9001 || g[1].State != netbox.StateTemplate || g[1].NetBoxID != 0 {
+		t.Errorf("%+v", g)
+	}
+	// Templates are not written from the comparison.
+	if st, code := e.do(t, "templater", "POST", "/api/v1/netbox/compare/guests/lab/qemu/9001", nil, nil); st != 409 || code != "template" {
+		t.Errorf("apply: %d %s", st, code)
+	}
+}
 
 func TestCompareAddresses(t *testing.T) {
 	e := newAPIEnv(t, nil)

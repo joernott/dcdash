@@ -47,6 +47,10 @@ test('inventory, power action, container terminal and VNC console', async ({ pag
   await page.getByTestId('console-screen').click()
   await page.keyboard.type('hello dcdash')
   await expect(page.locator('.xterm-rows')).toContainText('hello dcdash')
+  // The text box sends its text with escapes (task 21.3).
+  await page.getByLabel('Text to send').fill(' via \\x41 box\\n')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.locator('.xterm-rows')).toContainText('hello dcdash via A box')
   await expectAccessible(page, 'Proxmox terminal')
   await page.screenshot({ path: '../.e2e/screenshots/proxmox-terminal.png' })
 
@@ -55,6 +59,12 @@ test('inventory, power action, container terminal and VNC console', async ({ pag
   await page.goto('/proxmox/lab/qemu/101/console')
   await expect(page.getByText('Connected')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Send Ctrl+Alt+Del' })).toBeVisible()
+  // VMs get the keys of the guest's keyboard layout.
+  await page.getByLabel('Keyboard layout of the guest').selectOption('de')
+  await page.getByLabel('Text to send').fill('root\\n')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeEnabled()
+  await expect(page.getByRole('alert')).toHaveCount(0)
   await expectAccessible(page, 'Proxmox VNC console')
   const canvas = page.getByTestId('console-screen').locator('canvas')
   await expect.poll(async () => (await canvas.boundingBox())?.height ?? 0).toBeGreaterThan(100)

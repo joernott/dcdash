@@ -1336,6 +1336,7 @@ export interface paths {
      * @description Writes the current state of a guest to NetBox (creates or updates the VM, its disks,
      *     interfaces and addresses). Needs `netbox:<name>:sync:write` and read access to the
      *     guest. Audited as `netbox.apply`.
+     *     Templates are not written (code `template`).
      */
     post: operations['applyNetBoxGuest']
     delete?: never
@@ -1545,6 +1546,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/switches/{switch}/config/state': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Whether the configuration of a switch is saved
+     * @description Compares the running with the startup configuration in CLI format ("show
+     *     running-config" and "show startup-config"). The switch takes seconds for this, so it
+     *     isn't part of the list; the result is cached for a minute, and changes made by
+     *     dcdash update it. Needs `read` on any resource of the switch.
+     */
+    get: operations['getSwitchConfigState']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/switches/{switch}/ports': {
     parameters: {
       query?: never
@@ -1707,6 +1731,33 @@ export interface paths {
      *     there the device is connected; on uplinks the device is behind another switch.
      */
     get: operations['searchSwitchMACs']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/switches/topology': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Dependency tree of the switches
+     * @description The switches the user may see, the links between them and the devices on their ports.
+     *     Two switches are linked when one is the LLDP neighbor of the other (matched by system
+     *     MAC address, host name or management address). Ports to other known switches have no
+     *     devices: those are devices of the other switch. Devices are the MAC addresses the
+     *     switch learned on a port and its LLDP neighbors, with addresses from the ARP tables of
+     *     the switches and the LLDP management address. With `netbox:<name>:ipam:read`, the
+     *     NetBox object each MAC address is assigned to and its addresses are added. Devices on
+     *     ports the user may not read are left out. The client builds the tree from `root`.
+     */
+    get: operations['getSwitchTopology']
     put?: never
     post?: never
     delete?: never
@@ -2614,7 +2665,7 @@ export interface components {
       vmid?: number
       name: string
       /** @enum {string} */
-      state: 'ok' | 'missing' | 'extra' | 'differs'
+      state: 'ok' | 'missing' | 'extra' | 'differs' | 'template'
       differences: components['schemas']['NetBoxDifference'][]
       /**
        * Format: int64
@@ -3931,6 +3982,65 @@ export interface components {
         error: string
       }[]
     }
+    SwitchTopology: {
+      /** @description The switch with the most links to other switches; "" without switches. */
+      root: string
+      switches: components['schemas']['SwitchTopologySwitch'][]
+      links: components['schemas']['SwitchTopologyLink'][]
+      /** @description The devices were looked up in NetBox. */
+      netbox: boolean
+      /** @description Why the lookup in NetBox failed. */
+      netboxError?: string
+    }
+    SwitchTopologySwitch: {
+      name: string
+      hostname?: string
+      /** @enum {string} */
+      status: 'ok' | 'unavailable'
+      error?: string
+      /** @description Ports with devices or LLDP neighbors that aren't known switches. */
+      ports: components['schemas']['SwitchTopologyPort'][]
+    }
+    /** @description A link between two switches; a port is a LAG for a link over one, "" if not known. */
+    SwitchTopologyLink: {
+      a: string
+      /** @example 1/1/49 */
+      aPort: string
+      b: string
+      /** @example lag1 */
+      bPort: string
+    }
+    SwitchTopologyPort: {
+      /** @example 1/1/5 */
+      name: string
+      description?: string
+      neighbors: components['schemas']['SwitchNeighbor'][]
+      devices: components['schemas']['SwitchTopologyDevice'][]
+    }
+    SwitchTopologyDevice: {
+      /**
+       * @description "" for an LLDP neighbor that sends no MAC address.
+       * @example bc:24:11:12:34:56
+       */
+      mac: string
+      vlans: number[]
+      /**
+       * @example [
+       *       "192.0.2.10"
+       *     ]
+       */
+      ips: string[]
+      /** @description The system name the device sends by LLDP. */
+      lldpName?: string
+      /** @description The NetBox object the MAC address is assigned to. */
+      netbox?: {
+        /** @description The device or virtual machine. */
+        name: string
+        interface?: string
+        vm: boolean
+        ips: string[]
+      }
+    }
     /** @description A chassis of the switch, several for a stack (VSF). */
     SwitchMember: {
       /**
@@ -3969,6 +4079,15 @@ export interface components {
       /** Format: date-time */
       booted?: string
       members: components['schemas']['SwitchMember'][]
+    }
+    SwitchConfigState: {
+      /** @description The running configuration differs from the startup configuration ("write memory" is due). */
+      unsaved: boolean
+      /**
+       * Format: date-time
+       * @description When the configurations were compared.
+       */
+      checkedAt: string
     }
     SwitchList: {
       switches: components['schemas']['Switch'][]
@@ -6935,6 +7054,7 @@ export interface operations {
       401: components['responses']['Unauthorized']
       403: components['responses']['Forbidden']
       404: components['responses']['NotFound']
+      409: components['responses']['Error']
       502: components['responses']['Upstream']
       default: components['responses']['Error']
     }
@@ -7170,7 +7290,10 @@ export interface operations {
   }
   listSwitches: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description Read the switches again instead of using the cache (the refresh button). */
+        fresh?: boolean
+      }
       header?: never
       path?: never
       cookie?: never
@@ -7187,6 +7310,34 @@ export interface operations {
         }
       }
       401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  getSwitchConfigState: {
+    parameters: {
+      query?: {
+        /** @description Compare again instead of using the cache (the refresh button). */
+        fresh?: boolean
+      }
+      header?: never
+      path: {
+        switch: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The state of the configuration. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SwitchConfigState']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['NotFound']
       default: components['responses']['Error']
     }
   }
@@ -7484,6 +7635,28 @@ export interface operations {
         }
       }
       400: components['responses']['SwitchInvalid']
+      401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  getSwitchTopology: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Switches, links and devices. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SwitchTopology']
+        }
+      }
       401: components['responses']['Unauthorized']
       default: components['responses']['Error']
     }

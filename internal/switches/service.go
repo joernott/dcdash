@@ -50,7 +50,9 @@ type Backend interface {
 	RenameVLAN(ctx context.Context, id int, name string) error
 	DeleteVLAN(ctx context.Context, id int) error
 	MACs(ctx context.Context) ([]aoscx.MACEntry, error)
+	ARP(ctx context.Context) ([]aoscx.ARPEntry, error)
 	RunningConfig(ctx context.Context) ([]byte, error)
+	ConfigUnsaved(ctx context.Context) (bool, error)
 	SaveConfig(ctx context.Context) error
 	Close(ctx context.Context) error
 }
@@ -69,6 +71,14 @@ type sw struct {
 	inv      aoscx.Inventory
 	err      error
 	probedAt time.Time
+
+	// cfgMu guards the state of the configuration (task 21.2) and serializes
+	// its checks, which take seconds: unsaved says whether the running
+	// configuration is not saved, as of checkedAt (zero: not known).
+	cfgMu     sync.Mutex
+	unsaved   bool
+	cfgErr    error
+	checkedAt time.Time
 }
 
 // Service is the switch API of dcdash.
@@ -200,6 +210,8 @@ func errorText(err error) string {
 // Register adds the switch routes.
 func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/switches", s.handleSwitches)
+	mux.HandleFunc("GET /api/v1/switches/{switch}/config/state", s.handleConfigState)
+	mux.HandleFunc("GET /api/v1/switches/topology", s.handleTopology)
 	s.registerNetwork(mux)
 	if s.backups != nil {
 		s.backups.Register(mux, "/api/v1/switches", "switch")
@@ -230,13 +242,74 @@ type SwitchList struct {
 	Switches []SwitchView `json:"switches"`
 }
 
-func (s *Service) view(ctx context.Context, name string) SwitchView {
+// ConfigState is the response of GET /api/v1/switches/{switch}/config/state.
+type ConfigState struct {
+	// Unsaved: the running configuration differs from the startup
+	// configuration ("write memory" is due).
+	Unsaved   bool      `json:"unsaved"`
+	CheckedAt time.Time `json:"checkedAt"`
+}
+
+// configState returns the cached state of the configuration of a switch,
+// comparing it again when it is older than probeTTL (or always with fresh).
+// The comparison takes seconds, so it has its own endpoint and lock: the list
+// of switches doesn't wait for it (task 21.2).
+func (s *Service) configState(ctx context.Context, x *sw, fresh bool) (ConfigState, error) {
+	x.cfgMu.Lock()
+	defer x.cfgMu.Unlock()
+	ttl := probeTTL
+	if x.cfgErr != nil {
+		ttl = probeErrorTTL
+	}
+	if !fresh && !x.checkedAt.IsZero() && s.now().Sub(x.checkedAt) < ttl {
+		return ConfigState{Unsaved: x.unsaved, CheckedAt: x.checkedAt}, x.cfgErr
+	}
+	unsaved, err := x.backend.ConfigUnsaved(ctx)
+	if errors.Is(err, context.Canceled) {
+		return ConfigState{}, err // do not cache a canceled request
+	}
+	if err != nil {
+		s.log.Warn().Err(err).Str("switch", x.backend.Name()).Msg("comparing the running and startup configuration failed")
+	}
+	x.unsaved, x.cfgErr, x.checkedAt = unsaved, err, s.now()
+	return ConfigState{Unsaved: unsaved, CheckedAt: x.checkedAt}, err
+}
+
+// setUnsaved notes the state of the configuration after dcdash changed or
+// saved it.
+func (x *sw) setUnsaved(unsaved bool, now time.Time) {
+	x.cfgMu.Lock()
+	defer x.cfgMu.Unlock()
+	x.unsaved, x.cfgErr, x.checkedAt = unsaved, nil, now
+}
+
+func (s *Service) handleConfigState(w http.ResponseWriter, r *http.Request) {
+	subj := auth.SubjectFromContext(r.Context())
+	if subj == nil {
+		httpx.WriteError(w, http.StatusUnauthorized, "not_authenticated", "not logged in")
+		return
+	}
+	name := r.PathValue("switch")
+	x, ok := s.switches[name]
+	if !ok || !subj.Permissions.AllowsAny(Module, name, rbac.ActionRead) {
+		httpx.WriteError(w, http.StatusNotFound, "not_found", "unknown switch")
+		return
+	}
+	st, err := s.configState(r.Context(), x, r.URL.Query().Get("fresh") == "true")
+	if err != nil {
+		s.writeError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, st)
+}
+
+func (s *Service) view(ctx context.Context, name string, fresh bool) SwitchView {
 	x := s.switches[name]
 	v := SwitchView{Name: name, Type: x.typ, URL: x.url, Members: []aoscx.Member{}}
 	if u, err := url.Parse(x.url); err == nil {
 		v.Host = u.Hostname()
 	}
-	inv, err := s.inventory(ctx, x, false)
+	inv, err := s.inventory(ctx, x, fresh)
 	if err != nil {
 		v.Status, v.Error = "unavailable", errorText(err)
 		return v
@@ -259,6 +332,8 @@ func (s *Service) handleSwitches(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := SwitchList{Switches: []SwitchView{}}
+	// fresh (the refresh button) reads the switches again instead of the cache.
+	fresh := r.URL.Query().Get("fresh") == "true"
 	// The inventories are read in parallel: a switch that does not answer
 	// should not delay the others by its timeout.
 	views := make([]*SwitchView, len(s.order))
@@ -270,7 +345,7 @@ func (s *Service) handleSwitches(w http.ResponseWriter, r *http.Request) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			v := s.view(r.Context(), n)
+			v := s.view(r.Context(), n, fresh)
 			views[i] = &v
 		}()
 	}

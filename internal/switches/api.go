@@ -260,8 +260,10 @@ func (s *Service) save(ctx context.Context, x *sw, details map[string]any) Chang
 	if err := x.backend.SaveConfig(ctx); err != nil {
 		s.log.Error().Err(err).Str("switch", x.backend.Name()).Msg("saving the configuration failed")
 		details["saved"], details["saveError"] = false, err.Error()
+		x.setUnsaved(true, s.now())
 		return ChangeResult{SaveError: errorText(err)}
 	}
+	x.setUnsaved(false, s.now())
 	details["saved"] = true
 	return ChangeResult{Saved: true}
 }

@@ -384,6 +384,18 @@
     "ctrlAltDel": "Send Ctrl+Alt+Del",
     "fullscreen": "Full screen",
     "reconnect": "Connect again",
+    "sendText": {
+      "label": "Text to send",
+      "hint": "Backslash escapes: \\n Enter, \\t Tab, \\b Backspace, \\e Escape, {bs} backslash, \\xHH or \\uHHHH a character by its code (\\x03 is Ctrl+C).",
+      "invalid": "Invalid escape at position {pos}; write {bs} for a backslash.",
+      "layout": "Keyboard layout of the guest",
+      "layouts": {
+        "us": "English (US)",
+        "de": "German"
+      },
+      "send": "Send",
+      "unsupported": "The layout has no key for {chars}; sent as keysyms, the guest may show something else."
+    },
     "create": {
       "button": "Create",
       "title": "Create a virtual machine or container",
@@ -983,7 +995,38 @@
       "vlan": "VLAN {vlan}",
       "trunk": "trunk, native VLAN {vlan}",
       "column": "Ports column {n}",
-      "sfpColumn": "SFP ports column {n}"
+      "sfpColumn": "SFP ports column {n}",
+      "caption": "Front panel of {name}"
+    },
+    "unsaved": "The running configuration of {name} is not saved (\"write memory\" is due).",
+    "tree": {
+      "open": "Dependency tree",
+      "title": "Dependency tree of the switches",
+      "hint": "Each switch hangs below the switch it is connected to (LLDP). The leaves are the devices on the ports: MAC addresses the switch learned there and LLDP neighbors. Ports to other switches show no devices: they are below those switches.",
+      "root": "Root",
+      "auto": "Automatic",
+      "autoRoot": "Automatic ({name})",
+      "filter": "Filter devices",
+      "filterHint": "MAC address, IP address, name, port or VLAN",
+      "summary": "{switches}, {devices}.",
+      "switchCount": "no switches | 1 switch | {n} switches",
+      "noNetBox": "Names from NetBox are not shown.",
+      "netboxFailed": "The names could not be read from NetBox: {error}",
+      "via": "port {port} → {parent} port {parentPort}",
+      "also": "Also connected: port {port} → {other} port {otherPort}",
+      "lldp": "LLDP: {names}",
+      "devices": "no devices | 1 device | {n} devices",
+      "portCaption": "Devices on {switch} port {port}",
+      "noDevices": "No devices match the filter.",
+      "noPorts": "No devices on other ports.",
+      "noMatch": "No devices match the filter.",
+      "below": "Switches connected to {name}",
+      "ips": "IP addresses",
+      "name": "Name",
+      "vm": "VM",
+      "device": "device",
+      "owner": "{name} ({interface}), {kind}",
+      "lldpName": "LLDP: {name}"
     },
     "info": {
       "model": "Model",
@@ -1342,6 +1385,7 @@
     "onlyDifferences": "Only differences",
     "noDifferences": "No differences.",
     "onlyInNetBox": "only in NetBox",
+    "templates": "no templates | one template | {n} templates",
     "actual": "Actual",
     "inNetBox": "NetBox",
     "apply": "Update NetBox",
@@ -1374,6 +1418,7 @@
       "differs": "Differs",
       "missing": "Missing in NetBox",
       "extra": "Only in NetBox",
+      "template": "Template",
       "unavailable": "Not reachable"
     },
     "fields": {

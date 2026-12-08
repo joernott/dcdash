@@ -109,9 +109,18 @@ const ports = {
 async function setup(path = '/switches', list: unknown[] = switches) {
   const router: Router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/switches/:switch?', name: 'switches', component: SwitchesView }],
+    routes: [
+      { path: '/switches/:switch?', name: 'switches', component: SwitchesView },
+      { path: '/switches-tree', name: 'switch-tree', component: { template: '<div />' } },
+    ],
   })
   api.on('GET /api/v1/switches', () => [200, { switches: list }])
+  if (!api.handlers.has('GET /api/v1/switches/{switch}/config/state')) {
+    api.on('GET /api/v1/switches/{switch}/config/state', () => [
+      200,
+      { unsaved: false, checkedAt: '2026-12-08T10:00:00Z' },
+    ])
+  }
   api.on('GET /api/v1/switches/{switch}/vlans', () => [
     200,
     {
@@ -312,6 +321,16 @@ describe('switch overview', () => {
     expect(form.querySelector('input[inputmode="search"]')).not.toBeNull()
     expect(form.querySelector('button[aria-label="Refresh"]')).not.toBeNull()
     expect(w.findAll('tbody')).toHaveLength(2)
+    // Each switch in its own box, with a small gap between them (task 21.1).
+    const boxes = w.findAll('table').map((x) => x.element.parentElement!)
+    expect(boxes).toHaveLength(2)
+    expect(boxes[0]).not.toBe(boxes[1])
+    expect(boxes[0]!.classList).toContain('border')
+    expect(boxes[0]!.parentElement!.classList).toContain('gap-2')
+    expect(w.findAll('caption').map((c) => c.text())).toEqual([
+      'Front panel of sw1',
+      'Front panel of sw2',
+    ])
     // A larger name, which opens the details page.
     const link = w.get('a[href="/switches/sw1"]')
     expect(link.classes()).toContain('text-base')
@@ -323,6 +342,10 @@ describe('switch overview', () => {
     await w.get('select').setValue('')
     await flushPromises()
     expect(w.findAll('tbody')).toHaveLength(2)
+    // The dependency tree opens on its own page (task 21.6).
+    await w.get('button[aria-label="Dependency tree"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('switch-tree')
     w.unmount()
   })
 
@@ -358,6 +381,69 @@ describe('switch overview', () => {
     expect(w.findAll('tbody')[1]!.text()).toContain(
       'The switch is not available: switch not reachable',
     )
+    w.unmount()
+  })
+})
+
+describe('unsaved configuration', () => {
+  /** Answers the state of the configurations: sw1 unsaved if dirty; records the queries. */
+  function states(dirty: boolean) {
+    const seen: unknown[] = []
+    api.on('GET /api/v1/switches/{switch}/config/state', (_, params) => {
+      seen.push({ switch: params?.path?.switch, ...params?.query })
+      return [
+        200,
+        { unsaved: dirty && params?.path?.switch === 'sw1', checkedAt: '2026-12-08T10:00:00Z' },
+      ]
+    })
+    return seen
+  }
+
+  it('marks a switch with an unsaved configuration next to its links', async () => {
+    const seen = states(true)
+    const { w } = await setup()
+    // Only available switches are checked, in the background.
+    expect(seen).toEqual([{ switch: 'sw1' }])
+    const marks = w.findAll('[data-unsaved]')
+    expect(marks).toHaveLength(1)
+    const mark = marks[0]!
+    expect(mark.attributes('role')).toBe('img')
+    expect(mark.attributes('aria-label')).toBe(
+      'The running configuration of sw1 is not saved ("write memory" is due).',
+    )
+    // After the UI and SSH buttons of sw1.
+    expect(mark.element.previousElementSibling!.getAttribute('href')).toBe('ssh://192.0.2.33')
+    expect(w.findAll('tbody')[0]!.find('[data-unsaved]').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('marks it on the details page too', async () => {
+    states(true)
+    const { w } = await setup('/switches/sw1')
+    const top = w.get('h1').element.parentElement!
+    expect(top.querySelector('[data-unsaved]')).not.toBeNull()
+    w.unmount()
+  })
+
+  it('shows no mark for saved switches or unknown states', async () => {
+    states(false)
+    const { w } = await setup()
+    expect(w.find('[data-unsaved]').exists()).toBe(false)
+    w.unmount()
+    api.on('GET /api/v1/switches/{switch}/config/state', () => [502, apiError('switch_error')])
+    const again = await setup()
+    expect(again.w.find('[data-unsaved]').exists()).toBe(false)
+    again.w.unmount()
+  })
+
+  it('compares again on refresh', async () => {
+    states(false)
+    const { w } = await setup()
+    const seen = states(true)
+    await w.get('button[aria-label="Refresh"]').trigger('click')
+    await flushPromises()
+    expect(seen).toEqual([{ switch: 'sw1', fresh: true }])
+    expect(w.find('[data-unsaved]').exists()).toBe(true)
     w.unmount()
   })
 })

@@ -39,6 +39,8 @@ var testUsers = map[string][]string{
 	"netops":   {"switch:sw1:*:read", "switch:sw1:port/1/1/5:write", "switch:sw1:vlan/4*:write"},
 	"other":    {"dhcp:*:*:admin"},
 	"backup":   {"switch:*:*:read", "switch:sw1:backup:write"},
+	"reader":   {"switch:*:*:read", "netbox:netbox:ipam:read"},
+	"ports":    {"switch:sw1:port/1/1/1:read", "switch:sw1:port/1/1/3:read", "switch:sw2:*:read"},
 }
 
 type apiEnv struct {
@@ -57,16 +59,24 @@ func newAPIEnv(t *testing.T, withNetBox ...bool) *apiEnv {
 	t.Helper()
 	e := &apiEnv{sw1: cxfake.New("dcdash", "pw"), sw2: cxfake.New("dcdash", "pw")}
 	e.sw2.Hostname = "sw-two"
-	var cfgs config.Switches
-	for _, s := range []struct {
-		name, password string
-		fake           *cxfake.Server
-	}{{"sw1", "pw", e.sw1}, {"sw2", "wrong", e.sw2}} {
-		hs := httptest.NewServer(s.fake)
-		t.Cleanup(hs.Close)
-		cfgs = append(cfgs, config.Switch{Name: s.name, Type: config.SwitchTypeAOSCX, URL: hs.URL, Insecure: true,
-			Username: "dcdash", Password: config.NewSecret(s.password)})
-	}
+	cfgs := config.Switches{fakeSwitch(t, "sw1", "pw", e.sw1), fakeSwitch(t, "sw2", "wrong", e.sw2)}
+	cfgs[0].NetBoxDevice = "sw1-nb"
+	e.start(t, cfgs, len(withNetBox) > 0 && withNetBox[0])
+	return e
+}
+
+// fakeSwitch serves a fake switch and returns its configuration with the given password.
+func fakeSwitch(t *testing.T, name, password string, fake *cxfake.Server) config.Switch {
+	t.Helper()
+	hs := httptest.NewServer(fake)
+	t.Cleanup(hs.Close)
+	return config.Switch{Name: name, Type: config.SwitchTypeAOSCX, URL: hs.URL, Insecure: true,
+		Username: "dcdash", Password: config.NewSecret(password)}
+}
+
+// start creates the service for the switches and serves its API.
+func (e *apiEnv) start(t *testing.T, cfgs config.Switches, withNetBox bool) {
+	t.Helper()
 	st, err := store.Open(context.Background(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +84,6 @@ func newAPIEnv(t *testing.T, withNetBox ...bool) *apiEnv {
 	t.Cleanup(func() { _ = st.Close() })
 	auditLog := audit.New(st.DB(), zerolog.Nop())
 	e.audit = auditLog
-	cfgs[0].NetBoxDevice = "sw1-nb"
 	if e.svc, err = switches.NewService(cfgs, auditLog, zerolog.Nop()); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +93,7 @@ func newAPIEnv(t *testing.T, withNetBox ...bool) *apiEnv {
 		t.Fatal(err)
 	}
 	e.svc.SetBackups(repo)
-	if len(withNetBox) > 0 && withNetBox[0] {
+	if withNetBox {
 		var nb *netbox.Service
 		e.nb, nb = nbfake.NewService(t, auditLog)
 		e.svc.SetNetBox(nb)
@@ -104,7 +113,6 @@ func newAPIEnv(t *testing.T, withNetBox ...bool) *apiEnv {
 	})
 	e.srv = httptest.NewServer(authz.Middleware(inject))
 	t.Cleanup(e.srv.Close)
-	return e
 }
 
 func (e *apiEnv) get(t *testing.T, user, path string, out any) int {
@@ -209,5 +217,57 @@ func TestNetBoxSwitches(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)
+	}
+}
+
+// TestConfigState: the state of the configuration has its own endpoint,
+// because the switch takes seconds to compare (task 21.2).
+func TestConfigState(t *testing.T) {
+	e := newAPIEnv(t)
+	state := func(user, query string) (int, string, switches.ConfigState) {
+		t.Helper()
+		var st switches.ConfigState
+		code, errCode := e.do(t, user, "GET", "/api/v1/switches/sw1/config/state"+query, nil, &st)
+		return code, errCode, st
+	}
+	if code, _, st := state("viewer", ""); code != 200 || st.Unsaved || st.CheckedAt.IsZero() {
+		t.Fatalf("%d %+v", code, st)
+	}
+	// A change on the switch itself, not by dcdash: the cache hides it until
+	// the refresh button asks for fresh data.
+	e.sw1.Lock()
+	e.sw1.Ports["1/1/5"].Description = "changed on the CLI"
+	e.sw1.Unlock()
+	if _, _, st := state("viewer", ""); st.Unsaved {
+		t.Error("cache not used")
+	}
+	if _, _, st := state("viewer", "?fresh=true"); !st.Unsaved {
+		t.Error("change not noticed")
+	}
+	// A change by dcdash saves the configuration.
+	var res switches.PortResult
+	if st, code := e.do(t, "netops", "PUT", "/api/v1/switches/sw1/ports/1/1/5", switches.PortUpdate{Description: ptr("esx1")}, &res); st != 200 || !res.Saved {
+		t.Fatal(st, code, res)
+	}
+	if _, _, st := state("viewer", ""); st.Unsaved {
+		t.Error("unsaved after saving")
+	}
+	// A failed save leaves it unsaved.
+	e.sw1.FailNext("PUT", "/fullconfigs/startup-config", 500)
+	if st, code := e.do(t, "netops", "PUT", "/api/v1/switches/sw1/ports/1/1/5", switches.PortUpdate{Description: ptr("esx2")}, &res); st != 200 || res.Saved {
+		t.Fatal(st, code, res)
+	}
+	if _, _, st := state("viewer", ""); !st.Unsaved {
+		t.Error("saved after a failed save")
+	}
+	// Errors of the switch; unknown and invisible switches.
+	if code, _ := e.do(t, "admin", "GET", "/api/v1/switches/sw2/config/state", nil, nil); code < 400 {
+		t.Errorf("unavailable switch: %d", code)
+	}
+	if code, _ := e.do(t, "other", "GET", "/api/v1/switches/sw1/config/state", nil, nil); code != 404 {
+		t.Errorf("invisible: %d", code)
+	}
+	if code, _ := e.do(t, "admin", "GET", "/api/v1/switches/nope/config/state", nil, nil); code != 404 {
+		t.Errorf("unknown: %d", code)
 	}
 }

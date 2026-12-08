@@ -5,10 +5,12 @@ import { useI18n } from 'vue-i18n'
 
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
+import UnsavedMark from '@/components/switches/UnsavedMark.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import LinkButtons from '@/components/ui/LinkButtons.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useSessionStore } from '@/stores/session'
+import { useConfigStates } from '@/switches/configState'
 import { productOf, systemOf, systemStyle } from '@/systems'
 
 type Report = Schemas['StatusReport']
@@ -25,12 +27,19 @@ const report = ref<Report | null>(null)
 const error = ref('')
 const loading = ref(false)
 let timer: ReturnType<typeof setInterval> | undefined
+const configStates = useConfigStates()
 
 async function load() {
   loading.value = true
   try {
     report.value = await unwrap(api.GET('/api/v1/status'))
     error.value = ''
+    // Switch tiles mark an unsaved configuration; the check runs in the background (task 21.2).
+    void configStates.check(
+      report.value.components
+        .filter((c) => c.kind === 'switch' && c.status === 'ok')
+        .map((c) => c.name),
+    )
   } catch (e) {
     error.value = errorMessage(i18n, e)
   } finally {
@@ -154,7 +163,14 @@ onUnmounted(() => clearInterval(timer))
               :ui="c.links.ui"
               :ssh="c.links.ssh"
               :rdp="c.links.rdp"
-            />
+            >
+              <template #after>
+                <UnsavedMark
+                  v-if="c.kind === 'switch' && configStates.unsaved[c.name]"
+                  :name="c.name"
+                />
+              </template>
+            </LinkButtons>
             <StatusBadge
               :status="c.status === 'ok' ? 'ok' : 'error'"
               :label="c.status === 'ok' ? t('home.ok') : t('home.error')"

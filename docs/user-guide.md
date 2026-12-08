@@ -96,7 +96,12 @@ cluster, choose it at the top.
   network devices), the options of a VM, the configuration, the backups and the snapshots;
   recent tasks are listed below.
 - **Console:** VMs open a graphical console (VNC) in the browser. The toolbar sends
-  Ctrl+Alt+Del and switches to full screen. Containers open a terminal.
+  Ctrl+Alt+Del and switches to full screen. Containers open a terminal. "Text to send" types
+  a text into the console when you click "Send", for example a long password or a command.
+  Backslash escapes stand for special keys: `\n` Enter, `\t` Tab, `\b` Backspace, `\e`
+  Escape, `\\` a backslash, `\xHH` or `\uHHHH` a character by its code (`\x03` is Ctrl+C).
+  For VMs, choose the keyboard layout of the guest (English (US) or German), so dcdash
+  presses the right keys; the browser remembers it.
 - **Node shell:** a root shell on a node, with the "Shell" button on the node's tile. It
   requires administrator rights on the node. The tile also has UI and SSH buttons for the
   node (`node_links` in the configuration, or the endpoint named after the node).
@@ -175,6 +180,7 @@ The NetBox page compares every mapped Proxmox cluster with NetBox, one section e
 its physical machines (Proxmox nodes), and at the end the switches, each compared with its
 NetBox device; "Update NetBox" sets what dcdash can (cluster, primary IP, serial number). By default it lists only guests that
 differ, are missing in NetBox or exist only there; "Only differences" switches to all guests.
+Templates are marked "Template" and shown with all guests only.
 "Update NetBox" writes a guest's current state to NetBox, "Delete from NetBox" removes a
 virtual machine that exists only in NetBox (only those dcdash created). Refresh and "Compare
 DNS and DHCP" are at the top right; the latter checks the DHCP reservations and DNS records
@@ -202,11 +208,19 @@ See [projects.md](projects.md).
 The Switches page shows an **overview** of all switches, laid out like their front panels: ▲
 for ports that are up, ▼ for the others, with the VLAN below. The "Switch" selection above
 it only filters the overview; "Refresh" is at the top right. The UI and SSH buttons lead to
-the switch itself.
+the switch itself. An exclamation mark next to them says that the running configuration
+of the switch is not saved ("write memory" is due).
 
 **Find a device** is on the same line as the selection and the heading: enter (part of) a MAC address.
 "Connected here" marks the port the device is plugged into; "Behind another switch" marks
 uplinks.
+
+The **dependency tree** button (next to the search) opens a page with all switches as a
+tree. Each switch hangs below the switch it is connected to (LLDP); "Root" chooses the
+switch at the top. Below each switch are its ports with the devices on them: MAC address, IP
+addresses and, if available, the name from NetBox. Ports to other switches show no devices,
+because those devices are below the other switch. The filter finds devices by MAC address,
+IP address, name, port or VLAN. See [switches.md](switches.md#dependency-tree).
 
 The switch name opens the **details page** of that switch, with its model, firmware and
 uptime and two tabs:

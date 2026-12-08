@@ -3,6 +3,7 @@
 package aoscx
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
@@ -20,4 +21,21 @@ func (c *Client) RunningConfig(ctx context.Context) ([]byte, error) {
 		return nil, errors.New("aoscx: the running configuration is empty")
 	}
 	return rep.data, nil
+}
+
+// ConfigUnsaved reports whether the running configuration differs from the
+// startup configuration, that is whether "write memory" is due (task 21.2).
+// It compares both in CLI format: the JSON forms (/fullconfigs) differ even
+// right after a save (firmware 10.08 adds a default QoS DSCP map entry to the
+// startup configuration). The switch takes seconds to render them.
+func (c *Client) ConfigUnsaved(ctx context.Context) (bool, error) {
+	running, err := c.request(ctx, http.MethodGet, "/configs/running-config", nil, "text/plain")
+	if err != nil {
+		return false, err
+	}
+	startup, err := c.request(ctx, http.MethodGet, "/configs/startup-config", nil, "text/plain")
+	if err != nil {
+		return false, err
+	}
+	return !bytes.Equal(running.data, startup.data), nil
 }

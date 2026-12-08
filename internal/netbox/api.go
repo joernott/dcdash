@@ -217,6 +217,8 @@ func (s *Service) handleApplyGuest(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "unknown guest")
+	case errors.Is(err, ErrTemplate):
+		httpx.WriteError(w, http.StatusConflict, "template", err.Error())
 	case err != nil:
 		s.writeError(w, r, err)
 	default:

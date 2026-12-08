@@ -265,3 +265,46 @@ describe('NetBoxView', () => {
     w.unmount()
   })
 })
+
+describe('NetBoxView templates', () => {
+  it('shows templates as such, without update button (task 21.5)', async () => {
+    comparison.guests.push(
+      {
+        type: 'qemu',
+        vmid: 9000,
+        name: 'debian-tpl',
+        state: 'template',
+        differences: [],
+        netboxId: 9,
+        tagged: false,
+      },
+      {
+        type: 'qemu',
+        vmid: 9001,
+        name: 'alma-tpl',
+        state: 'template',
+        differences: [],
+        tagged: false,
+      },
+    )
+    try {
+      const { w } = await setup(['netbox:netbox:sync:write'])
+      expect(w.get('[data-testid="netbox-counts"]').text()).toBe(
+        '1 match, 1 differ, 1 missing in NetBox, 2 only in NetBox, 2 templates',
+      )
+      // Templates are no difference: shown with all guests only.
+      expect(w.text()).not.toContain('debian-tpl')
+      await w.get('input[type="checkbox"]').setValue(false)
+      const row = w
+        .findAll('table')[0]!
+        .findAll('tbody tr')
+        .find((r) => r.text().includes('debian-tpl'))!
+      expect(row.text()).toContain('Template')
+      expect(row.text()).not.toContain('only in NetBox')
+      expect(row.findAll('button')).toHaveLength(0)
+      w.unmount()
+    } finally {
+      comparison.guests.splice(-2)
+    }
+  })
+})

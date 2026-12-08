@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -59,6 +60,9 @@ type Guest struct {
 	Networks  []GuestNetwork
 	// Projects are the projects of the guest (names, which are the NetBox tag slugs).
 	Projects []string
+	// Template: the guest is a template. The comparison shows it as such and
+	// doesn't compare it (task 21.5).
+	Template bool
 }
 
 // GuestDisk is a disk of a guest.
@@ -163,10 +167,23 @@ func nonNil(s []string) []string {
 // findVM returns the NetBox VM of a guest, or ErrNotFound.
 func (s *Service) findVM(ctx context.Context, clusterID int64, vmid int, names ...string) (VirtualMachine, error) {
 	cl := strconv.FormatInt(clusterID, 10)
-	if s.cfg.VMIDField != "" {
-		vm, err := s.client.FindVM(ctx, url.Values{"cluster_id": {cl}, "cf_" + s.cfg.VMIDField: {strconv.Itoa(vmid)}})
-		if !errors.Is(err, ErrNotFound) {
-			return vm, err
+	if f := s.cfg.VMIDField; f != "" {
+		id := strconv.Itoa(vmid)
+		vms, count, err := s.client.FindVMs(ctx, url.Values{"cluster_id": {cl}, "cf_" + f: {id}}, 2)
+		if err != nil {
+			return VirtualMachine{}, err
+		}
+		// NetBox ignores the filter of a custom field that doesn't exist, isn't
+		// assigned to virtual machines or whose filter logic is disabled, and
+		// then lists all VMs of the cluster (task 21.4): fall back to the name.
+		ignored := slices.ContainsFunc(vms, func(vm VirtualMachine) bool { return fmt.Sprint(vm.CustomFields[f]) != id })
+		switch {
+		case ignored:
+			s.vmidFilterIgnored(f)
+		case count == 1:
+			return vms[0], nil
+		case count > 1:
+			return VirtualMachine{}, fmt.Errorf("NetBox: %d virtual machines in cluster %d have %s = %s", count, clusterID, f, id)
 		}
 	}
 	for _, n := range names {
@@ -546,4 +563,13 @@ func Base(r *http.Request) audit.Entry {
 	base := audit.FromRequest(r, "", "", "")
 	base.Time = time.Time{}
 	return base
+}
+
+// vmidFilterIgnored warns once that NetBox ignored the filter on the VMID
+// custom field.
+func (s *Service) vmidFilterIgnored(field string) {
+	s.vmidWarning.Do(func() {
+		s.log.Warn().Str("field", field).Msg("NetBox ignores the filter cf_" + field + ": check that the custom field exists, " +
+			"is assigned to virtual machines and its filter logic is not disabled; dcdash finds VMs by name until then")
+	})
 }

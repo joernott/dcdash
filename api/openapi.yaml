@@ -2022,6 +2022,7 @@ paths:
         Writes the current state of a guest to NetBox (creates or updates the VM, its disks,
         interfaces and addresses). Needs `netbox:<name>:sync:write` and read access to the
         guest. Audited as `netbox.apply`.
+        Templates are not written (code `template`).
       parameters:
         - { name: cluster, in: path, required: true, schema: { type: string } }
         - { name: type, in: path, required: true, schema: { type: string, enum: [qemu, lxc] } }
@@ -2035,6 +2036,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/Upstream" }
         default:
           $ref: "#/components/responses/Error"
@@ -2262,6 +2264,11 @@ paths:
         Returns the switches on which the user holds at least `read` on any resource
         (`switch:<name>:*:read`), with their inventory. The inventory is cached for a minute;
         switches are read in parallel.
+      parameters:
+        - name: fresh
+          in: query
+          description: Read the switches again instead of using the cache (the refresh button).
+          schema: { type: boolean, default: false }
       responses:
         "200":
           description: Visible switches.
@@ -2269,6 +2276,33 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SwitchList" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/switches/{switch}/config/state:
+    get:
+      tags: [switches]
+      operationId: getSwitchConfigState
+      summary: Whether the configuration of a switch is saved
+      description: |
+        Compares the running with the startup configuration in CLI format ("show
+        running-config" and "show startup-config"). The switch takes seconds for this, so it
+        isn't part of the list; the result is cached for a minute, and changes made by
+        dcdash update it. Needs `read` on any resource of the switch.
+      parameters:
+        - { name: switch, in: path, required: true, schema: { type: string } }
+        - name: fresh
+          in: query
+          description: Compare again instead of using the cache (the refresh button).
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: The state of the configuration.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchConfigState" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default:
           $ref: "#/components/responses/Error"
 
@@ -2514,6 +2548,30 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SwitchMACSearch" }
         "400": { $ref: "#/components/responses/SwitchInvalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/switches/topology:
+    get:
+      tags: [switches]
+      operationId: getSwitchTopology
+      summary: Dependency tree of the switches
+      description: |
+        The switches the user may see, the links between them and the devices on their ports.
+        Two switches are linked when one is the LLDP neighbor of the other (matched by system
+        MAC address, host name or management address). Ports to other known switches have no
+        devices: those are devices of the other switch. Devices are the MAC addresses the
+        switch learned on a port and its LLDP neighbors, with addresses from the ARP tables of
+        the switches and the LLDP management address. With `netbox:<name>:ipam:read`, the
+        NetBox object each MAC address is assigned to and its addresses are added. Devices on
+        ports the user may not read are left out. The client builds the tree from `root`.
+      responses:
+        "200":
+          description: Switches, links and devices.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchTopology" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         default:
           $ref: "#/components/responses/Error"
@@ -3991,7 +4049,7 @@ components:
         type: { type: string, enum: [qemu, lxc], description: Missing for VMs that exist only in NetBox. }
         vmid: { type: integer }
         name: { type: string }
-        state: { type: string, enum: [ok, missing, extra, differs] }
+        state: { type: string, enum: [ok, missing, extra, differs, template] }
         differences:
           type: array
           items: { $ref: "#/components/schemas/NetBoxDifference" }
@@ -5358,6 +5416,66 @@ components:
               switch: { type: string }
               error: { type: string }
 
+    SwitchTopology:
+      type: object
+      required: [root, switches, links, netbox]
+      properties:
+        root: { type: string, description: "The switch with the most links to other switches; \"\" without switches." }
+        switches: { type: array, items: { $ref: "#/components/schemas/SwitchTopologySwitch" } }
+        links: { type: array, items: { $ref: "#/components/schemas/SwitchTopologyLink" } }
+        netbox: { type: boolean, description: The devices were looked up in NetBox. }
+        netboxError: { type: string, description: Why the lookup in NetBox failed. }
+
+    SwitchTopologySwitch:
+      type: object
+      required: [name, status, ports]
+      properties:
+        name: { type: string }
+        hostname: { type: string }
+        status: { type: string, enum: [ok, unavailable] }
+        error: { type: string }
+        ports:
+          type: array
+          description: Ports with devices or LLDP neighbors that aren't known switches.
+          items: { $ref: "#/components/schemas/SwitchTopologyPort" }
+
+    SwitchTopologyLink:
+      type: object
+      required: [a, aPort, b, bPort]
+      description: A link between two switches; a port is a LAG for a link over one, "" if not known.
+      properties:
+        a: { type: string }
+        aPort: { type: string, examples: [1/1/49] }
+        b: { type: string }
+        bPort: { type: string, examples: [lag1] }
+
+    SwitchTopologyPort:
+      type: object
+      required: [name, neighbors, devices]
+      properties:
+        name: { type: string, examples: [1/1/5] }
+        description: { type: string }
+        neighbors: { type: array, items: { $ref: "#/components/schemas/SwitchNeighbor" } }
+        devices: { type: array, items: { $ref: "#/components/schemas/SwitchTopologyDevice" } }
+
+    SwitchTopologyDevice:
+      type: object
+      required: [mac, vlans, ips]
+      properties:
+        mac: { type: string, description: "\"\" for an LLDP neighbor that sends no MAC address.", examples: ["bc:24:11:12:34:56"] }
+        vlans: { type: array, items: { type: integer } }
+        ips: { type: array, items: { type: string }, examples: [[192.0.2.10]] }
+        lldpName: { type: string, description: The system name the device sends by LLDP. }
+        netbox:
+          type: object
+          description: The NetBox object the MAC address is assigned to.
+          required: [name, vm, ips]
+          properties:
+            name: { type: string, description: The device or virtual machine. }
+            interface: { type: string }
+            vm: { type: boolean }
+            ips: { type: array, items: { type: string } }
+
     SwitchMember:
       type: object
       description: A chassis of the switch, several for a stack (VSF).
@@ -5387,6 +5505,15 @@ components:
         members:
           type: array
           items: { $ref: "#/components/schemas/SwitchMember" }
+
+    SwitchConfigState:
+      type: object
+      required: [unsaved, checkedAt]
+      properties:
+        unsaved:
+          type: boolean
+          description: The running configuration differs from the startup configuration ("write memory" is due).
+        checkedAt: { type: string, format: date-time, description: When the configurations were compared. }
 
     SwitchList:
       type: object

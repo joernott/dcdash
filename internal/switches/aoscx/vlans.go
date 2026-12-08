@@ -4,6 +4,7 @@ package aoscx
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"sort"
 	"strconv"
@@ -73,9 +74,12 @@ func (c *Client) DeleteVLAN(ctx context.Context, id int) error {
 // SaveConfig copies the running configuration to the startup configuration
 // ("write memory").
 func (c *Client) SaveConfig(ctx context.Context) error {
-	c.mu.Lock()
-	prefix := c.prefix
-	c.mu.Unlock()
+	// The prefix is only known after the discovery; a save can be the first
+	// request of a client (task 21.2.1).
+	prefix, _, err := c.ensure(ctx)
+	if err != nil {
+		return err
+	}
 	return c.Do(ctx, http.MethodPut, "/fullconfigs/startup-config?from="+prefix+"/fullconfigs/running-config", nil, nil)
 }
 
@@ -113,6 +117,52 @@ func (c *Client) MACs(ctx context.Context) ([]MACEntry, error) {
 			return out[i].MAC < out[j].MAC
 		}
 		return out[i].VLAN < out[j].VLAN
+	})
+	return out, nil
+}
+
+// ARPEntry is an entry of the ARP and IPv6 neighbor tables of the switch: the switches learn
+// them on their own interfaces (VLAN interfaces, management), so the tables are often small.
+type ARPEntry struct {
+	IP  string `json:"ip"`
+	MAC string `json:"mac"`
+	// Port is the physical port, "" if not known.
+	Port string `json:"port,omitempty"`
+}
+
+// ARP reads the neighbor tables of all VRFs.
+func (c *Client) ARP(ctx context.Context) ([]ARPEntry, error) {
+	// {"<vrf>": {"<ip>,<interface>": {"ip_address": ..., "mac": ..., "phy_port": {"1/1/1": "/rest/..."}}}}
+	var raw map[string]map[string]struct {
+		IP      string            `json:"ip_address"`
+		MAC     string            `json:"mac"`
+		PhyPort map[string]string `json:"phy_port"`
+	}
+	err := c.Get(ctx, "/system/vrfs/*/neighbors?depth=2&attributes=ip_address,mac,phy_port", &raw)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []ARPEntry
+	for _, entries := range raw {
+		for _, e := range entries {
+			if e.IP == "" || e.MAC == "" {
+				continue
+			}
+			a := ARPEntry{IP: e.IP, MAC: strings.ToLower(e.MAC)}
+			for p := range e.PhyPort {
+				a.Port = p
+			}
+			out = append(out, a)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].MAC != out[j].MAC {
+			return out[i].MAC < out[j].MAC
+		}
+		return out[i].IP < out[j].IP
 	})
 	return out, nil
 }
