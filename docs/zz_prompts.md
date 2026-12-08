@@ -677,3 +677,12 @@ deleted); "Map to guest actions" (list = read, create backup = operate, snapshot
 browse and download files = console, restore and delete backups = admin).
 
 yes, please merge ad release it a v0.7.0
+
+## 2026-12-08 — Sprint 21 (Switch overview and console text input)
+
+I replaced the certificates and configured a different password and the connection now works. The previous password contained a *, a & and a ! which might have been problematic, even though I could use it on the UI and ssh connection to the switch.
+
+For the next sprint, please add the following tasks to the sprint backlog:
+- On the switch overview page, there should be small gaps between the different switches,
+- There should be an exclamation mark icon next to the UI/SSH button if the running config is not saved
+- On the proxxmox console, I would like to have a text box with a send button, that sends the text in there when I click a "Send" button next to it. The feature should support backslash-escaped special characters.

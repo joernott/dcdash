@@ -52,6 +52,7 @@ These apply to every task:
 | 18 | `sprint/18-page-layout` | Common page layout: filters and refresh in the top line, all servers on one page, closable messages, colored tables, navigation order | v0.5.0 | done |
 | 19 | `sprint/19-netbox-token` | NetBox token permissions; project tags without prefix; switch and firewall backups in git | v0.6.0 | done |
 | 20 | `sprint/20-backups-snapshots` | Guest page in tabs; Proxmox snapshots; backups with Proxmox Backup Server: create, restore, delete, browse and download files; library updates | v0.7.0 | done |
+| 21 | `sprint/21-switch-ui-console` | Switch overview spacing; unsaved configuration indicator; text input for the Proxmox console | – | planned |
 
 ---
 
@@ -752,3 +753,12 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   download single files. Permission `console`; audit `proxmox.backup.download`
 - [x] **20.8** Download selected files and directories of a backup as an archive: tar,
   tar.gz, tar.xz or zip
+
+## Sprint 21 — Switch overview and console text input
+
+- [ ] **21.1** Switches overview: small gaps between the switch tiles
+- [ ] **21.2** Switches: an exclamation mark icon next to the UI/SSH buttons when the running
+  configuration differs from the startup configuration (not saved), with a tooltip
+- [ ] **21.3** Proxmox console: a text box with a "Send" button next to it that types its text
+  into the console (noVNC for VMs, termproxy for containers). Backslash escapes for special
+  characters (for example `\n`, `\t`, `\\`); permission `console`
