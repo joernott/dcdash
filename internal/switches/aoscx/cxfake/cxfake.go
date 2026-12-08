@@ -50,9 +50,9 @@ type Server struct {
 	Neighbors map[string][]Neighbor
 	// Saves counts copies of the running to the startup configuration.
 	Saves int
-	// startup is the startup configuration: the running configuration (see
-	// fullConfig) as of the last save, or of New.
-	startup []byte
+	// startup is the startup configuration: the running configuration as of
+	// the last save, or of New.
+	startup string
 
 	sessions map[string]string // session ID -> CSRF token
 	logins   int
@@ -78,7 +78,7 @@ func New(username, password string) *Server {
 		fail:       map[string]int{},
 	}
 	s.seed()
-	s.startup = s.fullConfig()
+	s.startup = s.runningConfig()
 	return s
 }
 
@@ -179,12 +179,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, filter(map[string]any{
 			"hostname": s.Hostname, "platform_name": s.Platform, "software_version": s.Firmware, "boot_time": s.BootTime,
 		}, r))
-	case path == "/fullconfigs/running-config" && r.Method == http.MethodGet:
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(s.fullConfig())
-	case path == "/fullconfigs/startup-config" && r.Method == http.MethodGet:
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(s.startup)
+	case path == "/configs/startup-config" && r.Method == http.MethodGet:
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = w.Write([]byte(s.startup))
 	case path == "/configs/running-config" && r.Method == http.MethodGet:
 		w.Header().Set("Content-Type", "text/plain")
 		_, _ = w.Write([]byte(s.runningConfig()))
@@ -270,25 +267,18 @@ func (s *Server) runningConfig() string {
 	}
 	for _, n := range slices.Sorted(maps.Keys(s.Ports)) {
 		fmt.Fprintf(&b, "interface %s\n", n)
-		if d := s.Ports[n].Description; d != "" {
-			fmt.Fprintf(&b, "    description %s\n", d)
+		p := s.Ports[n]
+		if p.Description != "" {
+			fmt.Fprintf(&b, "    description %s\n", p.Description)
+		}
+		if p.Admin == "down" {
+			b.WriteString("    shutdown\n")
+		}
+		if p.Mode == "" {
+			fmt.Fprintf(&b, "    vlan access %d\n", p.VLAN)
+		} else {
+			fmt.Fprintf(&b, "    vlan trunk native %d\n    vlan trunk allowed %v\n", p.VLAN, p.Trunks)
 		}
 	}
 	return b.String()
-}
-
-// fullConfig is the running configuration as JSON, much shorter than the real
-// one: the host name, the VLANs and the ports.
-func (s *Server) fullConfig() []byte {
-	vlans := map[string]any{}
-	for id, v := range s.VLANs {
-		vlans[fmt.Sprint(id)] = map[string]any{"name": v.Name, "type": v.Type}
-	}
-	ports := map[string]any{}
-	for n, p := range s.Ports {
-		ports[n] = map[string]any{"description": p.Description, "admin": p.Admin, "vlan_mode": p.Mode,
-			"vlan_tag": p.VLAN, "vlan_trunks": p.Trunks}
-	}
-	b, _ := json.Marshal(map[string]any{"System": map[string]any{"hostname": s.Hostname, "Vlan": vlans, "Interface": ports}})
-	return b
 }

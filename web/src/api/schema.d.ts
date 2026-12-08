@@ -1536,10 +1536,31 @@ export interface paths {
      * @description Returns the switches on which the user holds at least `read` on any resource
      *     (`switch:<name>:*:read`), with their inventory. The inventory is cached for a minute;
      *     switches are read in parallel.
-     *     `unsaved` compares the running with the startup configuration (both cached like the
-     *     inventory).
      */
     get: operations['listSwitches']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/switches/{switch}/config/state': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Whether the configuration of a switch is saved
+     * @description Compares the running with the startup configuration in CLI format ("show
+     *     running-config" and "show startup-config"). The switch takes seconds for this, so it
+     *     isn't part of the list; the result is cached for a minute, and changes made by
+     *     dcdash update it. Needs `read` on any resource of the switch.
+     */
+    get: operations['getSwitchConfigState']
     put?: never
     post?: never
     delete?: never
@@ -3972,12 +3993,15 @@ export interface components {
       /** Format: date-time */
       booted?: string
       members: components['schemas']['SwitchMember'][]
-      /**
-       * @description The running configuration differs from the startup configuration ("write memory" is
-       *     due). False if unknown, for example when the account may not read the startup
-       *     configuration.
-       */
+    }
+    SwitchConfigState: {
+      /** @description The running configuration differs from the startup configuration ("write memory" is due). */
       unsaved: boolean
+      /**
+       * Format: date-time
+       * @description When the configurations were compared.
+       */
+      checkedAt: string
     }
     SwitchList: {
       switches: components['schemas']['Switch'][]
@@ -7200,6 +7224,34 @@ export interface operations {
         }
       }
       401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  getSwitchConfigState: {
+    parameters: {
+      query?: {
+        /** @description Compare again instead of using the cache (the refresh button). */
+        fresh?: boolean
+      }
+      header?: never
+      path: {
+        switch: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The state of the configuration. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SwitchConfigState']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['NotFound']
       default: components['responses']['Error']
     }
   }

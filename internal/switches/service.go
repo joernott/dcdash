@@ -70,10 +70,14 @@ type sw struct {
 	inv      aoscx.Inventory
 	err      error
 	probedAt time.Time
-	// unsaved says whether the running configuration is not saved, as of
-	// unsavedAt (zero: not known).
+
+	// cfgMu guards the state of the configuration (task 21.2) and serializes
+	// its checks, which take seconds: unsaved says whether the running
+	// configuration is not saved, as of checkedAt (zero: not known).
+	cfgMu     sync.Mutex
 	unsaved   bool
-	unsavedAt time.Time
+	cfgErr    error
+	checkedAt time.Time
 }
 
 // Service is the switch API of dcdash.
@@ -147,12 +151,8 @@ func (s *Service) StatusChecks() []status.Check {
 				return status.Detail{}, &status.Error{Code: errorCode(err), Err: err}
 			}
 			model := model(inv)
-			params := map[string]string{"model": model, "hostname": inv.Hostname, "firmware": inv.Firmware}
-			// The tile on the overview marks an unsaved configuration (task 21.2).
-			if s.configUnsaved(ctx, x, false) {
-				params["unsaved"] = "true"
-			}
-			return status.Detail{Text: model + " " + inv.Hostname + ", AOS-CX " + inv.Firmware, Code: "switch.aoscx", Params: params}, nil
+			return status.Detail{Text: model + " " + inv.Hostname + ", AOS-CX " + inv.Firmware, Code: "switch.aoscx",
+				Params: map[string]string{"model": model, "hostname": inv.Hostname, "firmware": inv.Firmware}}, nil
 		}})
 	}
 	return out
@@ -209,6 +209,7 @@ func errorText(err error) string {
 // Register adds the switch routes.
 func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/switches", s.handleSwitches)
+	mux.HandleFunc("GET /api/v1/switches/{switch}/config/state", s.handleConfigState)
 	s.registerNetwork(mux)
 	if s.backups != nil {
 		s.backups.Register(mux, "/api/v1/switches", "switch")
@@ -232,9 +233,6 @@ type SwitchView struct {
 	APIVersion string         `json:"apiVersion,omitempty"`
 	Booted     *time.Time     `json:"booted,omitempty"`
 	Members    []aoscx.Member `json:"members"`
-	// Unsaved: the running configuration differs from the startup
-	// configuration ("write memory" is due).
-	Unsaved bool `json:"unsaved"`
 }
 
 // SwitchList is the response of GET /api/v1/switches.
@@ -242,33 +240,65 @@ type SwitchList struct {
 	Switches []SwitchView `json:"switches"`
 }
 
-// configUnsaved returns the cached state of the configuration of a switch,
-// reading it again when it is older than probeTTL (or always with fresh). An
-// error (for example an account that may not read the startup configuration)
-// counts as saved: the UI only warns about what it knows.
-func (s *Service) configUnsaved(ctx context.Context, x *sw, fresh bool) bool {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	if !fresh && !x.unsavedAt.IsZero() && s.now().Sub(x.unsavedAt) < probeTTL {
-		return x.unsaved
+// ConfigState is the response of GET /api/v1/switches/{switch}/config/state.
+type ConfigState struct {
+	// Unsaved: the running configuration differs from the startup
+	// configuration ("write memory" is due).
+	Unsaved   bool      `json:"unsaved"`
+	CheckedAt time.Time `json:"checkedAt"`
+}
+
+// configState returns the cached state of the configuration of a switch,
+// comparing it again when it is older than probeTTL (or always with fresh).
+// The comparison takes seconds, so it has its own endpoint and lock: the list
+// of switches doesn't wait for it (task 21.2).
+func (s *Service) configState(ctx context.Context, x *sw, fresh bool) (ConfigState, error) {
+	x.cfgMu.Lock()
+	defer x.cfgMu.Unlock()
+	ttl := probeTTL
+	if x.cfgErr != nil {
+		ttl = probeErrorTTL
+	}
+	if !fresh && !x.checkedAt.IsZero() && s.now().Sub(x.checkedAt) < ttl {
+		return ConfigState{Unsaved: x.unsaved, CheckedAt: x.checkedAt}, x.cfgErr
 	}
 	unsaved, err := x.backend.ConfigUnsaved(ctx)
 	if errors.Is(err, context.Canceled) {
-		return false
+		return ConfigState{}, err // do not cache a canceled request
 	}
 	if err != nil {
-		s.log.Debug().Err(err).Str("switch", x.backend.Name()).Msg("comparing the running and startup configuration failed")
+		s.log.Warn().Err(err).Str("switch", x.backend.Name()).Msg("comparing the running and startup configuration failed")
 	}
-	x.unsaved, x.unsavedAt = unsaved, s.now()
-	return unsaved
+	x.unsaved, x.cfgErr, x.checkedAt = unsaved, err, s.now()
+	return ConfigState{Unsaved: unsaved, CheckedAt: x.checkedAt}, err
 }
 
 // setUnsaved notes the state of the configuration after dcdash changed or
 // saved it.
 func (x *sw) setUnsaved(unsaved bool, now time.Time) {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	x.unsaved, x.unsavedAt = unsaved, now
+	x.cfgMu.Lock()
+	defer x.cfgMu.Unlock()
+	x.unsaved, x.cfgErr, x.checkedAt = unsaved, nil, now
+}
+
+func (s *Service) handleConfigState(w http.ResponseWriter, r *http.Request) {
+	subj := auth.SubjectFromContext(r.Context())
+	if subj == nil {
+		httpx.WriteError(w, http.StatusUnauthorized, "not_authenticated", "not logged in")
+		return
+	}
+	name := r.PathValue("switch")
+	x, ok := s.switches[name]
+	if !ok || !subj.Permissions.AllowsAny(Module, name, rbac.ActionRead) {
+		httpx.WriteError(w, http.StatusNotFound, "not_found", "unknown switch")
+		return
+	}
+	st, err := s.configState(r.Context(), x, r.URL.Query().Get("fresh") == "true")
+	if err != nil {
+		s.writeError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, st)
 }
 
 func (s *Service) view(ctx context.Context, name string, fresh bool) SwitchView {
@@ -290,7 +320,6 @@ func (s *Service) view(ctx context.Context, name string, fresh bool) SwitchView 
 	if inv.Members != nil {
 		v.Members = inv.Members
 	}
-	v.Unsaved = s.configUnsaved(ctx, x, fresh)
 	return v
 }
 

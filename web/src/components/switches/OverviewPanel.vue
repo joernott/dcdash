@@ -22,7 +22,8 @@ import { systemStyle } from '@/systems'
  * and one for the even ports, the SFP ports at the end. Each port shows an arrow (up or down)
  * and its VLAN.
  */
-const props = defineProps<{ switches: SwitchInfo[] }>()
+// unsaved: whether the configuration of a switch is not saved, by name (task 21.2).
+const props = defineProps<{ switches: SwitchInfo[]; unsaved?: Record<string, boolean> }>()
 
 const i18n = useI18n()
 const { t } = i18n
@@ -142,7 +143,7 @@ defineExpose({ load })
                   :ssh="sshUrl(b.sw.host)"
                 >
                   <template #after>
-                    <UnsavedMark v-if="b.sw.unsaved" :name="b.sw.name" />
+                    <UnsavedMark v-if="props.unsaved?.[b.sw.name]" :name="b.sw.name" />
                   </template>
                 </LinkButtons>
               </th>

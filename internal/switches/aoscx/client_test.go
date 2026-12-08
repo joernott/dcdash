@@ -231,3 +231,13 @@ func TestPortsVLANsAndMACs(t *testing.T) {
 		t.Errorf("MACs: %+v %v", macs, err)
 	}
 }
+
+// TestSaveAsFirstRequest: the save needs the API prefix, which the client only
+// knows after the discovery (task 21.2.1).
+func TestSaveAsFirstRequest(t *testing.T) {
+	fake := cxfake.New("dcdash", "pw")
+	c := newClient(t, fake, nil)
+	if err := c.SaveConfig(context.Background()); err != nil || fake.Saves != 1 {
+		t.Errorf("%v, %d saves", err, fake.Saves)
+	}
+}

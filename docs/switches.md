@@ -81,9 +81,14 @@ across the switches.
 An exclamation mark next to the UI and SSH buttons (also on the switch tile of the dcdash
 overview and on the details page) says that the running configuration differs from the
 startup configuration: someone changed the switch without "write memory". dcdash compares
-both configurations (`GET /fullconfigs/running-config` and `startup-config`) and caches the
-result for a minute; "Refresh" reads them again. Changes made in dcdash are saved right away
-and clear the mark. If the account may not read the startup configuration, no mark is shown.
+both configurations in CLI format (`GET /configs/running-config` and `startup-config`, as
+"show running-config" prints them). The JSON form (`/fullconfigs`) can't be used: firmware
+10.08 adds a default QoS DSCP map entry to the startup configuration, so the two differ even
+right after a save. The switch takes several seconds (about 10 on an Aruba 6000) to render
+both, so the pages load without waiting and the mark appears when the comparison is done. The
+result is cached for a minute; "Refresh" compares again. Changes made in dcdash are saved
+right away and clear the mark. If the comparison fails, for example because the account may
+not read the startup configuration, no mark is shown and dcdash logs a warning.
 
 ## Ports
 

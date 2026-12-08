@@ -73,9 +73,12 @@ func (c *Client) DeleteVLAN(ctx context.Context, id int) error {
 // SaveConfig copies the running configuration to the startup configuration
 // ("write memory").
 func (c *Client) SaveConfig(ctx context.Context) error {
-	c.mu.Lock()
-	prefix := c.prefix
-	c.mu.Unlock()
+	// The prefix is only known after the discovery; a save can be the first
+	// request of a client (task 21.2.1).
+	prefix, _, err := c.ensure(ctx)
+	if err != nil {
+		return err
+	}
 	return c.Do(ctx, http.MethodPut, "/fullconfigs/startup-config?from="+prefix+"/fullconfigs/running-config", nil, nil)
 }
 

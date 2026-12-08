@@ -2264,8 +2264,6 @@ paths:
         Returns the switches on which the user holds at least `read` on any resource
         (`switch:<name>:*:read`), with their inventory. The inventory is cached for a minute;
         switches are read in parallel.
-        `unsaved` compares the running with the startup configuration (both cached like the
-        inventory).
       parameters:
         - name: fresh
           in: query
@@ -2278,6 +2276,33 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/SwitchList" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/switches/{switch}/config/state:
+    get:
+      tags: [switches]
+      operationId: getSwitchConfigState
+      summary: Whether the configuration of a switch is saved
+      description: |
+        Compares the running with the startup configuration in CLI format ("show
+        running-config" and "show startup-config"). The switch takes seconds for this, so it
+        isn't part of the list; the result is cached for a minute, and changes made by
+        dcdash update it. Needs `read` on any resource of the switch.
+      parameters:
+        - { name: switch, in: path, required: true, schema: { type: string } }
+        - name: fresh
+          in: query
+          description: Compare again instead of using the cache (the refresh button).
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: The state of the configuration.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SwitchConfigState" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default:
           $ref: "#/components/responses/Error"
 
@@ -5379,7 +5404,7 @@ components:
 
     Switch:
       type: object
-      required: [name, type, url, host, status, members, unsaved]
+      required: [name, type, url, host, status, members]
       properties:
         name: { type: string, description: Name from the configuration. }
         type: { type: string, enum: [aoscx] }
@@ -5396,12 +5421,15 @@ components:
         members:
           type: array
           items: { $ref: "#/components/schemas/SwitchMember" }
+
+    SwitchConfigState:
+      type: object
+      required: [unsaved, checkedAt]
+      properties:
         unsaved:
           type: boolean
-          description: |
-            The running configuration differs from the startup configuration ("write memory" is
-            due). False if unknown, for example when the account may not read the startup
-            configuration.
+          description: The running configuration differs from the startup configuration ("write memory" is due).
+        checkedAt: { type: string, format: date-time, description: When the configurations were compared. }
 
     SwitchList:
       type: object

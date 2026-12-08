@@ -44,7 +44,6 @@ const switches = [
     apiVersion: 'v10.08',
     booted: '2026-11-01T00:00:00Z',
     members: [{ name: '1', product: '6000 24G 4SFP Swch', serial: 'CN1', partNumber: 'R8N88A' }],
-    unsaved: false,
   },
   {
     name: 'sw2',
@@ -54,7 +53,6 @@ const switches = [
     status: 'unavailable',
     error: 'switch not reachable',
     members: [],
-    unsaved: false,
   },
 ]
 
@@ -114,6 +112,12 @@ async function setup(path = '/switches', list: unknown[] = switches) {
     routes: [{ path: '/switches/:switch?', name: 'switches', component: SwitchesView }],
   })
   api.on('GET /api/v1/switches', () => [200, { switches: list }])
+  if (!api.handlers.has('GET /api/v1/switches/{switch}/config/state')) {
+    api.on('GET /api/v1/switches/{switch}/config/state', () => [
+      200,
+      { unsaved: false, checkedAt: '2026-12-08T10:00:00Z' },
+    ])
+  }
   api.on('GET /api/v1/switches/{switch}/vlans', () => [
     200,
     {
@@ -375,10 +379,24 @@ describe('switch overview', () => {
 })
 
 describe('unsaved configuration', () => {
-  const unsaved = [{ ...switches[0]!, unsaved: true }, switches[1]!]
+  /** Answers the state of the configurations: sw1 unsaved if dirty; records the queries. */
+  function states(dirty: boolean) {
+    const seen: unknown[] = []
+    api.on('GET /api/v1/switches/{switch}/config/state', (_, params) => {
+      seen.push({ switch: params?.path?.switch, ...params?.query })
+      return [
+        200,
+        { unsaved: dirty && params?.path?.switch === 'sw1', checkedAt: '2026-12-08T10:00:00Z' },
+      ]
+    })
+    return seen
+  }
 
   it('marks a switch with an unsaved configuration next to its links', async () => {
-    const { w } = await setup('/switches', unsaved)
+    const seen = states(true)
+    const { w } = await setup()
+    // Only available switches are checked, in the background.
+    expect(seen).toEqual([{ switch: 'sw1' }])
     const marks = w.findAll('[data-unsaved]')
     expect(marks).toHaveLength(1)
     const mark = marks[0]!
@@ -393,28 +411,31 @@ describe('unsaved configuration', () => {
   })
 
   it('marks it on the details page too', async () => {
-    const { w } = await setup('/switches/sw1', unsaved)
+    states(true)
+    const { w } = await setup('/switches/sw1')
     const top = w.get('h1').element.parentElement!
     expect(top.querySelector('[data-unsaved]')).not.toBeNull()
     w.unmount()
   })
 
-  it('shows no mark for saved switches', async () => {
+  it('shows no mark for saved switches or unknown states', async () => {
+    states(false)
     const { w } = await setup()
     expect(w.find('[data-unsaved]').exists()).toBe(false)
     w.unmount()
+    api.on('GET /api/v1/switches/{switch}/config/state', () => [502, apiError('switch_error')])
+    const again = await setup()
+    expect(again.w.find('[data-unsaved]').exists()).toBe(false)
+    again.w.unmount()
   })
 
-  it('reads the switches again on refresh', async () => {
-    const seen: unknown[] = []
+  it('compares again on refresh', async () => {
+    states(false)
     const { w } = await setup()
-    api.on('GET /api/v1/switches', (_, params) => {
-      seen.push(params?.query)
-      return [200, { switches: unsaved }]
-    })
+    const seen = states(true)
     await w.get('button[aria-label="Refresh"]').trigger('click')
     await flushPromises()
-    expect(seen).toEqual([{ fresh: true }])
+    expect(seen).toEqual([{ switch: 'sw1', fresh: true }])
     expect(w.find('[data-unsaved]').exists()).toBe(true)
     w.unmount()
   })

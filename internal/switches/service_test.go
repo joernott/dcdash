@@ -212,33 +212,28 @@ func TestNetBoxSwitches(t *testing.T) {
 	}
 }
 
-// TestUnsavedConfig: the list marks a switch whose running configuration
-// differs from the startup configuration (task 21.2).
-func TestUnsavedConfig(t *testing.T) {
+// TestConfigState: the state of the configuration has its own endpoint,
+// because the switch takes seconds to compare (task 21.2).
+func TestConfigState(t *testing.T) {
 	e := newAPIEnv(t)
-	unsaved := func(path string) bool {
+	state := func(user, query string) (int, string, switches.ConfigState) {
 		t.Helper()
-		var l switches.SwitchList
-		if st := e.get(t, "admin", path, &l); st != 200 || len(l.Switches) != 2 {
-			t.Fatalf("%d %+v", st, l)
-		}
-		if l.Switches[1].Unsaved {
-			t.Error("unavailable switch marked as unsaved")
-		}
-		return l.Switches[0].Unsaved
+		var st switches.ConfigState
+		code, errCode := e.do(t, user, "GET", "/api/v1/switches/sw1/config/state"+query, nil, &st)
+		return code, errCode, st
 	}
-	if unsaved("/api/v1/switches") {
-		t.Error("unsaved at start")
+	if code, _, st := state("viewer", ""); code != 200 || st.Unsaved || st.CheckedAt.IsZero() {
+		t.Fatalf("%d %+v", code, st)
 	}
 	// A change on the switch itself, not by dcdash: the cache hides it until
 	// the refresh button asks for fresh data.
 	e.sw1.Lock()
 	e.sw1.Ports["1/1/5"].Description = "changed on the CLI"
 	e.sw1.Unlock()
-	if unsaved("/api/v1/switches") {
+	if _, _, st := state("viewer", ""); st.Unsaved {
 		t.Error("cache not used")
 	}
-	if !unsaved("/api/v1/switches?fresh=true") {
+	if _, _, st := state("viewer", "?fresh=true"); !st.Unsaved {
 		t.Error("change not noticed")
 	}
 	// A change by dcdash saves the configuration.
@@ -246,7 +241,7 @@ func TestUnsavedConfig(t *testing.T) {
 	if st, code := e.do(t, "netops", "PUT", "/api/v1/switches/sw1/ports/1/1/5", switches.PortUpdate{Description: ptr("esx1")}, &res); st != 200 || !res.Saved {
 		t.Fatal(st, code, res)
 	}
-	if unsaved("/api/v1/switches") {
+	if _, _, st := state("viewer", ""); st.Unsaved {
 		t.Error("unsaved after saving")
 	}
 	// A failed save leaves it unsaved.
@@ -254,11 +249,17 @@ func TestUnsavedConfig(t *testing.T) {
 	if st, code := e.do(t, "netops", "PUT", "/api/v1/switches/sw1/ports/1/1/5", switches.PortUpdate{Description: ptr("esx2")}, &res); st != 200 || res.Saved {
 		t.Fatal(st, code, res)
 	}
-	if !unsaved("/api/v1/switches") {
+	if _, _, st := state("viewer", ""); !st.Unsaved {
 		t.Error("saved after a failed save")
 	}
-	// The tile on the overview page shows it too.
-	if d, err := e.svc.StatusChecks()[0].Detail(context.Background()); err != nil || d.Params["unsaved"] != "true" {
-		t.Errorf("status: %+v %v", d, err)
+	// Errors of the switch; unknown and invisible switches.
+	if code, _ := e.do(t, "admin", "GET", "/api/v1/switches/sw2/config/state", nil, nil); code < 400 {
+		t.Errorf("unavailable switch: %d", code)
+	}
+	if code, _ := e.do(t, "other", "GET", "/api/v1/switches/sw1/config/state", nil, nil); code != 404 {
+		t.Errorf("invisible: %d", code)
+	}
+	if code, _ := e.do(t, "admin", "GET", "/api/v1/switches/nope/config/state", nil, nil); code != 404 {
+		t.Errorf("unknown: %d", code)
 	}
 }

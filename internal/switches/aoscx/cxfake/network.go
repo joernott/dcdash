@@ -218,7 +218,7 @@ func (s *Server) network(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, out)
 	case key == "PUT fullconfigs|startup-config" && r.URL.Query().Get("from") == Prefix+"/fullconfigs/running-config":
 		s.Saves++
-		s.startup = s.fullConfig()
+		s.startup = s.runningConfig()
 		w.WriteHeader(http.StatusOK)
 	default:
 		http.NotFound(w, r)

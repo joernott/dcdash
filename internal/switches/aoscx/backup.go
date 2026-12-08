@@ -3,10 +3,10 @@
 package aoscx
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net/http"
-	"reflect"
 )
 
 // RunningConfig returns the running configuration in CLI format, as "show
@@ -25,14 +25,17 @@ func (c *Client) RunningConfig(ctx context.Context) ([]byte, error) {
 
 // ConfigUnsaved reports whether the running configuration differs from the
 // startup configuration, that is whether "write memory" is due (task 21.2).
-// Both are compared as JSON documents, so the order of keys does not matter.
+// It compares both in CLI format: the JSON forms (/fullconfigs) differ even
+// right after a save (firmware 10.08 adds a default QoS DSCP map entry to the
+// startup configuration). The switch takes seconds to render them.
 func (c *Client) ConfigUnsaved(ctx context.Context) (bool, error) {
-	var running, startup any
-	if err := c.Get(ctx, "/fullconfigs/running-config", &running); err != nil {
+	running, err := c.request(ctx, http.MethodGet, "/configs/running-config", nil, "text/plain")
+	if err != nil {
 		return false, err
 	}
-	if err := c.Get(ctx, "/fullconfigs/startup-config", &startup); err != nil {
+	startup, err := c.request(ctx, http.MethodGet, "/configs/startup-config", nil, "text/plain")
+	if err != nil {
 		return false, err
 	}
-	return !reflect.DeepEqual(running, startup), nil
+	return !bytes.Equal(running.data, startup.data), nil
 }

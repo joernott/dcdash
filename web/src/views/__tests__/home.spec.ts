@@ -175,7 +175,7 @@ describe('HomeView', () => {
 
 describe('HomeView switches', () => {
   it('marks a switch with an unsaved configuration next to its links (task 21.2)', async () => {
-    const sw = (name: string, unsaved: boolean) => ({
+    const sw = (name: string) => ({
       name,
       kind: 'switch',
       status: 'ok',
@@ -185,14 +185,18 @@ describe('HomeView switches', () => {
         model: '6000',
         hostname: name,
         firmware: 'PL.10.08.1010',
-        ...(unsaved ? { unsaved: 'true' } : {}),
       },
       latencyMs: 3,
       links: { ui: `https://${name}.example.com`, ssh: `ssh://${name}.example.com` },
     })
     api.on('GET /api/v1/status', () => [
       200,
-      { checkedAt: '2026-12-08T10:00:00Z', components: [sw('sw1', true), sw('sw2', false)] },
+      { checkedAt: '2026-12-08T10:00:00Z', components: [sw('sw1'), sw('sw2')] },
+    ])
+    // The state comes from its own endpoint, per switch.
+    api.on('GET /api/v1/switches/{switch}/config/state', (_, p) => [
+      200,
+      { unsaved: p?.path?.switch === 'sw1', checkedAt: '2026-12-08T10:00:00Z' },
     ])
     const w = mountWith(HomeView)
     await flushPromises()

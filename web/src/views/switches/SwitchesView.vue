@@ -17,6 +17,7 @@ import IconButton from '@/components/ui/IconButton.vue'
 import LinkButtons from '@/components/ui/LinkButtons.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useBackup } from '@/backup/backup'
+import { useConfigStates } from '@/switches/configState'
 import { uptimeDays, type SwitchInfo } from '@/switches/switches'
 
 /**
@@ -62,6 +63,9 @@ const shown = computed(() =>
   filter.value ? switches.value.filter((s) => s.name === filter.value) : switches.value,
 )
 
+// Whether the configurations are saved, by switch.
+const configStates = useConfigStates()
+
 /** Loads the switches; fresh reads them again instead of the cache of the server. */
 async function load(fresh = false) {
   loading.value = true
@@ -69,6 +73,11 @@ async function load(fresh = false) {
     const query = fresh ? { fresh: true } : {}
     switches.value = (await unwrap(api.GET('/api/v1/switches', { params: { query } }))).switches
     error.value = ''
+    // In the background: the comparison takes seconds per switch (task 21.2).
+    void configStates.check(
+      switches.value.filter((s) => s.status === 'ok').map((s) => s.name),
+      fresh,
+    )
   } catch (e) {
     error.value = errorMessage(i18n, e)
   } finally {
@@ -142,7 +151,7 @@ onMounted(() => load())
           />
           <LinkButtons :name="current.name" :ui="current.url" :ssh="sshUrl(current.host)">
             <template #after>
-              <UnsavedMark v-if="current.unsaved" :name="current.name" />
+              <UnsavedMark v-if="configStates.unsaved[current.name]" :name="current.name" />
             </template>
           </LinkButtons>
         </template>
@@ -233,7 +242,7 @@ onMounted(() => load())
         {{ macError }}
       </p>
       <MacResults v-if="macResult" :result="macResult" />
-      <OverviewPanel ref="overview" :switches="shown" />
+      <OverviewPanel ref="overview" :switches="shown" :unsaved="configStates.unsaved" />
     </template>
 
     <!-- Details of one switch. -->
@@ -298,14 +307,14 @@ onMounted(() => load())
               v-if="tab === 'ports'"
               ref="panel"
               :switch-name="current.name"
-              @changed="load()"
+              @changed="configStates.check([current.name])"
             />
             <VlansPanel
               v-else
               ref="panel"
               :switch-name="current.name"
               :switches="names"
-              @changed="load()"
+              @changed="configStates.check([current.name])"
             />
           </div>
         </div>
