@@ -53,7 +53,7 @@ These apply to every task:
 | 19 | `sprint/19-netbox-token` | NetBox token permissions; project tags without prefix; switch and firewall backups in git | v0.6.0 | done |
 | 20 | `sprint/20-backups-snapshots` | Guest page in tabs; Proxmox snapshots; backups with Proxmox Backup Server: create, restore, delete, browse and download files; library updates | v0.7.0 | done |
 | 21 | `sprint/21-switch-ui-console` | Switch overview spacing; unsaved configuration indicator; text input for the Proxmox console; NetBox VMID lookup check; templates on the NetBox page; switch dependency tree | v0.8.0 | done |
-| 22 | `sprint/22-switch-tree-graph` | Switch dependency tree as a graph | v0.9.0 | in progress |
+| 22 | `sprint/22-switch-tree-graph` | Switch dependency tree as a graph; encrypted backups; switch overview layout | v0.9.0 | in progress |
 
 ---
 
@@ -792,3 +792,16 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   address, IP addresses and NetBox name. Ports with many devices start collapsed and can be
   expanded, redundant links between switches are dashed, the graph can be zoomed and moved.
   The list view stays as an accessible alternative
+- [ ] **22.2** Backups: encrypt the backups with OpenPGP before they are committed, for the
+  switch and the firewall repository independently. A config option per repository lists the
+  recipients (fingerprints of public keys in dcdash's keyring); without it nothing changes.
+  The files become `<device>.<ext>.asc` (ASCII armor), the plain files are removed from the
+  tree, and an unchanged configuration still makes no commit (dcdash compares a hash of the
+  plain text kept outside the repository). A recipient missing from the keyring, expired,
+  revoked or without an encryption key fails the backup: nothing is stored in plain text.
+  Downloads return the encrypted file. A page manages the keyring: list keys, add keys by
+  uploading a file or from a configurable keyserver (HKPS, by fingerprint or email address),
+  delete keys; permissions `system:core:backupkeys:read` and `:write`, audited
+- [ ] **22.3** Switches overview: full width, two rows per switch (per stack member): the four
+  uplink (SFP) ports on the left, a small gap, then up to 24 columns of copper ports (odd
+  ports above, even below), so the port columns of all switches line up
