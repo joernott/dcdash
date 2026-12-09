@@ -11,8 +11,9 @@ and pushes them to an upstream repository if one is configured.
 | OPNsense firewall | `<firewall>.xml` | The configuration file `config.xml`, as System > Configuration > Backups downloads it |
 
 **The backups contain secrets:** password hashes, SNMP communities, RADIUS and TACACS+ keys,
-API keys, VPN keys and certificates with their private keys. dcdash doesn't encrypt them.
-Treat the repositories, and anyone who may download backups, accordingly.
+API keys, VPN keys and certificates with their private keys. Without [encryption](#encryption)
+they are stored in plain text: treat the repositories, and anyone who may download backups,
+accordingly.
 
 ## Repositories
 
@@ -83,6 +84,69 @@ and the next backup pushes all missing commits.
 dcdash refuses a git server whose host key isn't in `known_hosts`, and HTTPS remotes; there is
 no option to skip the check.
 
+## Encryption
+
+With `encrypt_to`, dcdash encrypts the backups of a repository with OpenPGP before it commits
+them, so that the secrets are neither in the repository on the dcdash host nor in its
+upstream. dcdash only has the public keys; decrypting needs one of the private keys.
+
+1. Add the public keys of the people (or the team key) who may read the backups to the
+   **keyring of dcdash**: in the web interface, user menu > **Backup keys**. Upload a key file
+   (armored `.asc` or binary `.gpg`; several keys per file are fine), or search the keyserver
+   by fingerprint, long key ID or email address and add the key you checked. Private keys are
+   refused.
+2. Configure the fingerprints per repository in [`backups`](configuration.md#backups) and
+   restart dcdash:
+
+   ```yaml
+   backups:
+     firewalls:
+       encrypt_to:
+         - "3AA5 C343 7154 3F2D 9C52  8A34 1F1B 1E30 E7F0 2D07"
+         - 0x9E8D1C0B5A4F3E2D1C0B5A4F3E2D1C0B5A4F3E2D
+     switches:
+       encrypt_to: ["3AA5C34371543F2D9C528A341F1B1E30E7F02D07"]
+   ```
+
+   The repositories are independent: one can be encrypted, the other not.
+
+The next backup stores `<device>.xml.asc` (or `.cfg.asc`), an ASCII-armored OpenPGP message
+encrypted to all listed keys, and removes the plain `<device>.xml` from the repository.
+Decrypt it with:
+
+```sh
+gpg --decrypt fw-core.xml.asc > fw-core.xml
+```
+
+- **Unchanged configurations** make no commit, as before: encrypting the same text twice gives
+  different files, so dcdash keeps a SHA-256 hash of each plain text (with the keys it was
+  encrypted to) in `.git/dcdash-encrypted.json`, which is never committed or pushed. A change
+  of `encrypt_to`, or a new encryption subkey, encrypts the files again with the next backup.
+- **Nothing in plain text:** if a listed key isn't in the keyring, is revoked or expired, or
+  has no valid encryption subkey, the backup fails with that reason and nothing is written.
+  dcdash logs these keys at startup, and the keyring page shows them.
+- **Downloads** of an encrypted backup return the `.asc` file (`application/pgp-encrypted`).
+- **The history keeps the plain files** of backups made before encryption was switched on. If
+  that matters, start a new repository: stop dcdash, move `<data_dir>/backups/<kind>` aside,
+  create a new upstream repository (or rewrite the old one with `git filter-repo`) and start
+  dcdash again.
+- Switching encryption off again (empty `encrypt_to`) stores the next backups in plain text and
+  removes the `.asc` files.
+
+The keyring is `<data_dir>/backups/keyring.asc` (mode `0600`). A key that a repository encrypts
+to can't be deleted; remove it from `encrypt_to` first. Adding a key that is already there
+replaces it, for example to load a new expiry date or a revocation.
+
+### Keyserver
+
+The keyring page searches `backups.keyserver` (default `https://keys.openpgp.org`) with the HKP
+interface over HTTPS (`/pks/lookup?op=get`). keys.openpgp.org only finds keys by email address
+if their owner verified it, and leaves out the user IDs that aren't verified. dcdash adds only
+the key with the fingerprint you chose, whatever else the keyserver sends. Check the
+fingerprint against one you got from the key owner before you add a key. With
+`keyserver: none` the search is off; for a keyserver with a private CA, see
+`backups.keyserver_tls`.
+
 ## Creating backups
 
 - **One device:** the download icon on the details page of a switch or firewall creates a
@@ -114,6 +178,8 @@ stored backup; `404 no_backup` if there is none), and the same for `firewalls`. 
 |---|---|
 | `switch:<switch>:backup:write` | Creating a backup of the switch and downloading it |
 | `firewall:<firewall>:backup:write` | Creating a backup of the firewall and downloading it |
+| `system:core:backupkeys:read` | Seeing the keyring of dcdash and which keys the repositories encrypt to |
+| `system:core:backupkeys:write` | Adding keys to the keyring (file or keyserver) and deleting them |
 
 Downloading needs `write` as well, because a backup contains secrets that `read` doesn't
 show. Note that `switch:*:*:write` and `firewall:*:*:write` include backups. The schedule
@@ -125,6 +191,8 @@ needs no permission.
 |---|---|
 | `switch.backup`, `firewall.backup` | `target` is the device; `details` contain the file, the commit, whether it `changed` and was `pushed`, the push error and the error. Scheduled backups have the actor `dcdash`, the source `system` and `details.scheduled` |
 | `switch.backup.download`, `firewall.backup.download` | A user downloaded the stored backup; `target` is the device, `details` contain the file |
+| `backup.key.add` | A key was added to the keyring; `target` is its fingerprint, `details` contain the user IDs, the `source` (`upload` or `keyserver`), whether it `replaced` a key, and the error of a failed upload or keyserver lookup |
+| `backup.key.delete` | A key was deleted; `target` is its fingerprint, `details` contain the user IDs |
 
 ## Restoring
 
@@ -143,3 +211,5 @@ dcdash doesn't restore configurations. Restore them with the device's own tools:
 | "knownhosts: key mismatch" | The git server presents another key than the pinned one. Check why before you replace it. |
 | "non-fast-forward" or "reference has changed concurrently" | The remote has commits the local repository doesn't have, for example because the remote couldn't be reached at startup. Stop dcdash, move `<data_dir>/backups/<kind>` aside and start dcdash again: it clones the remote and the next backup is pushed. |
 | OPNsense refuses a firewall backup as forbidden | The API user lacks the privilege "Diagnostics: Configuration History". |
+| "OpenPGP key ...: not in the keyring of dcdash" (or revoked, expired, has no valid encryption key) | A fingerprint in `encrypt_to` can't be used. Add the key (or its update) on the Backup keys page, or change `encrypt_to`. Nothing was stored. |
+| The keyserver finds no key for an email address | keys.openpgp.org only finds verified addresses. Search by fingerprint, or upload the key file. |

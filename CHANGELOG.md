@@ -6,6 +6,16 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Backups: OpenPGP encryption of the switch and firewall backups before they are committed and
+  pushed, per repository (`backups.<repository>.encrypt_to`). Unchanged configurations still
+  make no commit; a backup that can't be encrypted is not stored. Encrypted backups download
+  as `.asc` files.
+- Administration: the "Backup keys" page manages the keyring: upload key files, search and add
+  keys from a keyserver (`backups.keyserver`, default keys.openpgp.org), delete keys.
+  Permissions `system:core:backupkeys:read` and `:write`.
+
 ### Changed
 
 - Switches: the dependency tree is a graph (d3-hierarchy, SVG): switches, ports and devices

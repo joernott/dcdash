@@ -165,6 +165,10 @@ roles:
     groups: [dcdash-vm]
     require_totp: false
     permissions: ["firewall:fw1:*:read", "firewall:fw1:wireguard/*:operate", "firewall:fw1:alias/e2e_*:write", "firewall:fw1:rule/lan:write", "firewall:fw1:backup:write"]
+  - name: backup-keys
+    groups: [dcdash-vm]
+    require_totp: false
+    permissions: ["system:core:backupkeys:write"]
 $FULL_ROLES
 proxmox:
   clusters:
@@ -218,6 +222,12 @@ switches:
     username: dcdash
     password: "cx-e2e-test-only"
     netbox_device: sw-e2e
+# The switch backups are encrypted to the key of fixtures/backup-key.asc (task 22.2), which
+# zz-backup-keys.spec.ts adds to the keyring; no keyserver search.
+backups:
+  keyserver: none
+  switches:
+    encrypt_to: ["6FAC EDAB 7A78 1E62 8450  B235 A346 51BA FBBE BB44"]
 projects:
   dir: "$DIR/projects"
 security:

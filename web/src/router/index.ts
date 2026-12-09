@@ -170,6 +170,12 @@ export const routes = [
         meta: { title: 'nav.sessions', permission: PERMISSIONS.sessionsRead },
       },
       {
+        path: 'admin/backup-keys',
+        name: 'backup-keys',
+        component: () => import('@/views/admin/BackupKeysView.vue'),
+        meta: { title: 'nav.backupKeys', permission: PERMISSIONS.backupKeysRead },
+      },
+      {
         path: 'forbidden',
         name: 'forbidden',
         component: () => import('@/views/ForbiddenView.vue'),

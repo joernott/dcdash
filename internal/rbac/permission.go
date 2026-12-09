@@ -211,6 +211,10 @@ var (
 	PermSessionsRead = P("system", "core", "sessions", ActionRead)
 	// PermSessionsWrite allows terminating the sessions of other users.
 	PermSessionsWrite = P("system", "core", "sessions", ActionWrite)
+	// PermBackupKeysRead allows seeing the keyring the backups are encrypted with (task 22.2).
+	PermBackupKeysRead = P("system", "core", "backupkeys", ActionRead)
+	// PermBackupKeysWrite allows adding keys to it and deleting them.
+	PermBackupKeysWrite = P("system", "core", "backupkeys", ActionWrite)
 )
 
 // DeniedError reports a missing permission found outside of an HTTP handler,

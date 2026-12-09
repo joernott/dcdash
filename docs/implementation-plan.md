@@ -792,7 +792,7 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   address, IP addresses and NetBox name. Ports with many devices start collapsed and can be
   expanded, redundant links between switches are dashed, the graph can be zoomed and moved.
   The list view stays as an accessible alternative
-- [ ] **22.2** Backups: encrypt the backups with OpenPGP before they are committed, for the
+- [x] **22.2** Backups: encrypt the backups with OpenPGP before they are committed, for the
   switch and the firewall repository independently. A config option per repository lists the
   recipients (fingerprints of public keys in dcdash's keyring); without it nothing changes.
   The files become `<device>.<ext>.asc` (ASCII armor), the plain files are removed from the

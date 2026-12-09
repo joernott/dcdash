@@ -110,12 +110,13 @@ func (s *Source) backup(ctx context.Context, names []string, actor string) []Dev
 		fctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 		data, err := s.Fetch(fctx, n)
 		cancel()
-		res := DeviceResult{Name: n, File: s.file(n)}
+		// File is the name in the repository: with .asc if encrypted (task 22.2).
+		res := DeviceResult{Name: n, File: s.Repo.StoredName(s.file(n))}
 		if err != nil {
 			res.Error, res.fetchErr = err.Error(), err
 			s.Log.Warn().Err(err).Str(s.Kind, n).Msg("configuration not read for the backup")
 		} else {
-			files[res.File] = data
+			files[s.file(n)] = data
 		}
 		out = append(out, res)
 	}
@@ -206,7 +207,12 @@ func (s *Source) handleDownload(w http.ResponseWriter, r *http.Request, param st
 	if !ok {
 		return
 	}
-	data, err := s.Repo.Read(s.file(name))
+	// An encrypted backup is downloaded encrypted: dcdash has no private key (task 22.2).
+	file, contentType := s.file(name), s.ContentType
+	if s.Repo.Encrypted() {
+		file, contentType = s.Repo.StoredName(file), "application/pgp-encrypted"
+	}
+	data, err := s.Repo.Read(file)
 	if errors.Is(err, os.ErrNotExist) {
 		httpx.WriteError(w, http.StatusNotFound, "no_backup", "there is no backup of "+name+" yet")
 		return
@@ -216,9 +222,9 @@ func (s *Source) handleDownload(w http.ResponseWriter, r *http.Request, param st
 		s.Log.Error().Err(err).Str(s.Kind, name).Msg("backup not read")
 		return
 	}
-	s.Audit.RecordRequest(r, s.downloadAction(), name, audit.ResultSuccess, map[string]any{"file": s.file(name)})
-	w.Header().Set("Content-Type", s.ContentType)
-	w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(s.file(name), `"`, "")+`"`)
+	s.Audit.RecordRequest(r, s.downloadAction(), name, audit.ResultSuccess, map[string]any{"file": file})
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(file, `"`, "")+`"`)
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)

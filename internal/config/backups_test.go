@@ -22,6 +22,9 @@ backups:
     branch: backups/fw
     ssh_key: "key-data"
     known_hosts: /etc/dcdash/known_hosts
+    encrypt_to:
+      - "0x1234 5678 9abc def0 1234  5678 9ABC DEF0 1234 5678"
+  keyserver: hkps://keys.example.org/
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -33,6 +36,12 @@ backups:
 	if b.Switches.Branch != "main" || b.Firewalls.Branch != "backups/fw" || b.Switches.SSHKey.Value() != "key-data" {
 		t.Errorf("backups: %+v", b)
 	}
+	if r := b.Firewalls.Recipients(); len(r) != 1 || r[0] != "123456789ABCDEF0123456789ABCDEF012345678" || len(b.Switches.Recipients()) != 0 {
+		t.Errorf("recipients: %v", r)
+	}
+	if u := b.KeyserverURL(); u != "https://keys.example.org" {
+		t.Errorf("keyserver %q", u)
+	}
 
 	// No backups section: local repositories, no schedule.
 	cfg, err = Parse(strings.NewReader(testKeyYAML + "server:\n  tls: {mode: none}\n"))
@@ -41,6 +50,12 @@ backups:
 	}
 	if _, _, ok := cfg.Backups.ScheduleTime(); ok || cfg.Backups.Switches.Remote != "" || cfg.Backups.Switches.Branch != "main" {
 		t.Errorf("defaults: %+v", cfg.Backups)
+	}
+	if u := cfg.Backups.KeyserverURL(); u != DefaultKeyserver {
+		t.Errorf("default keyserver %q", u)
+	}
+	if u := (Backups{Keyserver: "none"}).KeyserverURL(); u != "" {
+		t.Errorf("no keyserver %q", u)
 	}
 }
 
@@ -53,8 +68,10 @@ backups:
   switches:
     remote: https://git.example.com/net/switches.git
     branch: "../x"
+  keyserver: http://keys.example.org
   firewalls:
     ssh_key: "key-data"
+    encrypt_to: [ABCD1234]
 `))
 	if err == nil {
 		t.Fatal("expected errors")
@@ -66,6 +83,8 @@ backups:
 		"backups.switches.ssh_key: required with a remote",
 		"backups.switches.known_hosts: required with a remote",
 		"backups.firewalls: ssh_key and known_hosts need a remote",
+		`backups.keyserver "http://keys.example.org": an https:// or hkps:// URL`,
+		`backups.firewalls.encrypt_to "ABCD1234": the fingerprint of an OpenPGP key`,
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("missing %q in:\n%v", want, err)

@@ -61,7 +61,7 @@ read the same text.
 
 The **top bar** lists the modules you may use: Projects, Directories, NetBox, Proxmox, DNS,
 DHCP, Firewalls and Switches. "dcdash" on the left leads to the overview. On the right are the
-Audit log and Sessions (for administrators), the documentation and your user menu.
+Audit log, Sessions and Backup keys (for administrators), the documentation and your user menu.
 
 **Messages** appear at the bottom right. Success messages disappear after a few seconds;
 error messages stay, also when you change pages, until you close them with the × button.
@@ -239,7 +239,7 @@ few seconds. See [switches.md](switches.md).
 
 **Backups:** the archive icon on the overview backs up the configuration of all switches you
 may back up; the download icon on the details page backs up one switch and downloads the
-file. See [backups.md](backups.md).
+file. If the backups are encrypted, the download is the encrypted `.asc` file. See [backups.md](backups.md).
 
 ## Firewalls
 
@@ -287,6 +287,12 @@ Users with the corresponding permissions see two more pages:
 - **Sessions:** the active sessions with user, state, client address and last activity.
   Terminate a single session or all sessions of a user. **Reset authenticator app** is for
   users who lost their phone and their recovery codes; it also ends all their sessions.
+- **Backup keys:** the OpenPGP public keys the switch and firewall backups can be encrypted
+  to. A warning lists the keys the configuration (`encrypt_to`) names that are missing,
+  revoked or expired: those backups fail until the key is there. Add keys by uploading a key
+  file or by searching the keyserver (fingerprint, key ID or email address); compare the
+  fingerprint before you add a key. Keys that a repository encrypts to can't be deleted. See
+  [backups.md](backups.md#encryption).
 
 ## When something is refused
 

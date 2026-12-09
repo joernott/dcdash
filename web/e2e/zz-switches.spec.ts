@@ -2,6 +2,8 @@
 // The switch pages against the switch fake (test/cxfake, see server.sh), whose device is in
 // the NetBox fake: bob may read sw1, change port 1/1/5 and VLANs from 4000 (role
 // switch-operator) and assign projects (role netbox-user).
+import { readFile } from 'node:fs/promises'
+
 import { expect, test } from '@playwright/test'
 
 import { expectAccessible } from './a11y'
@@ -122,10 +124,15 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
     .click()
   await expect(page.getByText('VLAN 4001 was deleted.')).toBeVisible()
 
-  // Backups (task 19.4): the running configuration is stored in git and downloaded.
+  // Backups (task 19.4): the running configuration is stored in git and downloaded, encrypted
+  // to the key that zz-backup-keys.spec.ts added (task 22.2).
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Back up sw1 and download the backup' }).click()
-  expect((await download).suggestedFilename()).toBe('sw1.cfg')
+  const file = await download
+  expect(file.suggestedFilename()).toBe('sw1.cfg.asc')
+  const text = await readFile((await file.path())!, 'utf8')
+  expect(text).toMatch(/^-----BEGIN PGP MESSAGE-----/)
+  expect(text).not.toContain('hostname')
   await expect(
     page.getByText('The configuration of sw1 was backed up and downloaded.'),
   ).toBeVisible()

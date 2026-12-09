@@ -69,7 +69,7 @@ describe('route guards', () => {
     const lists = w.get('nav').findAll('ul')
     expect(lists.map((l) => l.findAll('a').map((a) => a.text()))).toEqual([
       ['Projects', 'Directories', 'NetBox', 'Proxmox', 'DNS', 'DHCP', 'Firewalls', 'Switches'],
-      ['Audit log', 'Sessions', 'Documentation'],
+      ['Audit log', 'Sessions', 'Backup keys', 'Documentation'],
     ])
     // No "Overview" entry: the name leads there.
     expect(w.get('header a[href="/"]').text()).toBe('dcdash')

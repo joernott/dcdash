@@ -20,8 +20,11 @@ the database with **AES-256-GCM**:
 ### Configuration backups
 
 The backups of switches and firewalls in `<data_dir>/backups` contain their secrets (password
-hashes, shared keys, VPN and certificate keys) **unencrypted**; the directories have mode
-`0700`, the files `0600`. Downloading a backup needs `backup:write` on the device, not just
+hashes, shared keys, VPN and certificate keys). They are **unencrypted** unless
+`backups.<repository>.encrypt_to` lists OpenPGP keys: then dcdash stores and pushes only
+messages encrypted to those keys, has no private key itself, and refuses to store a backup it
+can't encrypt (see [backups.md](backups.md#encryption)). The directories have mode `0700`, the
+files `0600`. Downloading a backup needs `backup:write` on the device, not just
 `read`. dcdash pushes them only over SSH, with a deploy key and a pinned host key
 (`known_hosts`); it has no HTTPS remotes and no way to skip the host key check. Restrict
 access to the upstream repositories like access to the devices. See [backups.md](backups.md).
@@ -549,6 +552,7 @@ entry can't be stored, it is written to the application log as an error instead.
 | `firewall.rule.create`, `firewall.rule.update`, `firewall.rule.delete` | A filter rule change; `target` is `<firewall>/rule/<interface>`, `details` contain the rule, the previous rule and `rolledBack` if dcdash couldn't reach the firewall afterwards and OPNsense restores the rules (the result is then a failure), or `lockedOut` if that happens on a firewall without savepoints (the change stays) |
 | `switch.backup`, `firewall.backup` | A configuration backup; `target` is the device, `details` contain the file, the commit, whether it changed and was pushed, the push error and the error. Scheduled backups have the actor `dcdash` and `details.scheduled` |
 | `switch.backup.download`, `firewall.backup.download` | A user downloaded a stored backup; `target` is the device |
+| `backup.key.add`, `backup.key.delete` | A key was added to or deleted from the keyring of the backups; `target` is its fingerprint, `details` contain the user IDs and, for additions, the source (`upload`, `keyserver`) |
 | `project.tags` | dcdash created or changed project tags in NetBox; actor `dcdash`, `details` list the created, changed and renamed tags |
 
 ## Security review
