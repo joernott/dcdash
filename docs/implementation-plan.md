@@ -802,6 +802,6 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   Downloads return the encrypted file. A page manages the keyring: list keys, add keys by
   uploading a file or from a configurable keyserver (HKPS, by fingerprint or email address),
   delete keys; permissions `system:core:backupkeys:read` and `:write`, audited
-- [ ] **22.3** Switches overview: full width, two rows per switch (per stack member): the four
+- [x] **22.3** Switches overview: full width, two rows per switch (per stack member): the four
   uplink (SFP) ports on the left, a small gap, then up to 24 columns of copper ports (odd
   ports above, even below), so the port columns of all switches line up

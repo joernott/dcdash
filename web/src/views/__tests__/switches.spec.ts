@@ -368,16 +368,18 @@ describe('switch overview', () => {
     expect(ui.attributes('target')).toBe('_blank')
     expect(ui.text()).toMatch(/^UI: Open the web interface of /)
     expect(head.get('a[href="ssh://192.0.2.33"]').text()).toMatch(/^SSH: Connect to /)
-    // Port 1 above port 2, port 3 (here 4) in the next column.
+    // The SFP columns first (empty here), then port 1 above port 2, port 3 (here 4) in the
+    // next column (task 22.3).
     const cells = (r: number) =>
       rows[r]!.findAll('td').map((c) =>
         c.find('.sr-only').exists() ? c.get('.sr-only').text() : '',
       )
-    expect(cells(0)[0]).toBe('1/1/1: Up, trunk, native VLAN 1, uplink')
-    expect(cells(1)[0]).toBe('1/1/2: Up, VLAN 10, app1')
-    expect(cells(1)[1]).toBe('1/1/4: Disabled, VLAN 10')
-    expect(rows[0]!.findAll('td')[0]!.text()).toContain('▲')
-    expect(rows[1]!.findAll('td')[1]!.text()).toContain('▼')
+    expect(cells(0).slice(0, 2)).toEqual(['', ''])
+    expect(cells(0)[2]).toBe('1/1/1: Up, trunk, native VLAN 1, uplink')
+    expect(cells(1)[2]).toBe('1/1/2: Up, VLAN 10, app1')
+    expect(cells(1)[3]).toBe('1/1/4: Disabled, VLAN 10')
+    expect(rows[0]!.findAll('td')[2]!.text()).toContain('▲')
+    expect(rows[1]!.findAll('td')[3]!.text()).toContain('▼')
     expect(w.findAll('tbody')[1]!.text()).toContain(
       'The switch is not available: switch not reachable',
     )

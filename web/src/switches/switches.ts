@@ -76,9 +76,13 @@ export function uptimeDays(booted: string | undefined, now = Date.now()): number
   return Number.isNaN(t) ? null : Math.max(0, Math.floor((now - t) / 86_400_000))
 }
 
-/** Columns of the compact overview: 12 for copper ports (two per column), 2 for SFP ports. */
-export const OVERVIEW_COLUMNS = 14
-const COPPER_COLUMNS = 12
+/**
+ * Columns of the compact overview (task 22.3): first 2 for the SFP (uplink) ports, then 24 for
+ * the copper ports, two per column.
+ */
+export const SFP_COLUMNS = 2
+const COPPER_COLUMNS = 24
+export const OVERVIEW_COLUMNS = SFP_COLUMNS + COPPER_COLUMNS
 
 /** The member and port number of a port name ("1/1/5" -> [1, 5]); null for LAGs. */
 function portNumber(name: string): [number, number] | null {
@@ -87,9 +91,11 @@ function portNumber(name: string): [number, number] | null {
 }
 
 /**
- * Lays the physical ports of a switch out like its front panel: per member (stack) two rows
- * for each 24 copper ports, ports 1 and 2 in the first column, 3 and 4 in the second and so
- * on; the SFP ports in the last two columns. Unused cells are null.
+ * Lays the physical ports of a switch out like its front panel, but wider: per member (stack)
+ * two rows, the SFP ports in the first two columns (25 and 26 in the first, 27 and 28 in the
+ * second), then the copper ports, 1 and 2 in the first column, 3 and 4 in the second and so on
+ * up to 48 ports. More ports than that take two more rows. Unused cells are null, so the
+ * columns of all switches line up.
  */
 export function overviewLayout(ports: SwitchPort[]): (SwitchPort | null)[][] {
   const members = new Map<number, { copper: SwitchPort[]; sfp: SwitchPort[] }>()
@@ -101,6 +107,8 @@ export function overviewLayout(ports: SwitchPort[]): (SwitchPort | null)[][] {
     members.set(n[0], m)
   }
   const byNumber = (a: SwitchPort, b: SwitchPort) => portNumber(a.name)![1] - portNumber(b.name)![1]
+  const perRows = 2 * COPPER_COLUMNS
+  const sfpPerRows = 2 * SFP_COLUMNS
   const rows: (SwitchPort | null)[][] = []
   for (const key of [...members.keys()].sort((a, b) => a - b)) {
     const { copper, sfp } = members.get(key)!
@@ -108,9 +116,8 @@ export function overviewLayout(ports: SwitchPort[]): (SwitchPort | null)[][] {
     sfp.sort(byNumber)
     const count = Math.max(
       2,
-      2 *
-        Math.ceil(Math.max(0, ...copper.map((p) => portNumber(p.name)![1])) / (2 * COPPER_COLUMNS)),
-      2 * Math.ceil(sfp.length / 4),
+      2 * Math.ceil(Math.max(0, ...copper.map((p) => portNumber(p.name)![1])) / perRows),
+      2 * Math.ceil(sfp.length / sfpPerRows),
     )
     const block: (SwitchPort | null)[][] = Array.from({ length: count }, () =>
       Array<SwitchPort | null>(OVERVIEW_COLUMNS).fill(null),
@@ -118,11 +125,11 @@ export function overviewLayout(ports: SwitchPort[]): (SwitchPort | null)[][] {
     copper.forEach((p) => {
       // By port number, so that a missing port leaves its cell empty.
       const i = portNumber(p.name)![1] - 1
-      const within = i % (2 * COPPER_COLUMNS)
-      block[2 * Math.floor(i / (2 * COPPER_COLUMNS)) + (within % 2)]![Math.floor(within / 2)] = p
+      const within = i % perRows
+      block[2 * Math.floor(i / perRows) + (within % 2)]![SFP_COLUMNS + Math.floor(within / 2)] = p
     })
     sfp.forEach((p, i) => {
-      block[2 * Math.floor(i / 4) + (i % 2)]![COPPER_COLUMNS + Math.floor((i % 4) / 2)] = p
+      block[2 * Math.floor(i / sfpPerRows) + (i % 2)]![Math.floor((i % sfpPerRows) / 2)] = p
     })
     rows.push(...block)
   }
