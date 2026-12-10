@@ -6,7 +6,6 @@ import (
 	"net"
 	"net/url"
 	"path"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -104,12 +103,23 @@ type RNDC struct {
 	// Server and Port of the rndc control channel (default port 953).
 	Server string `yaml:"server"`
 	Port   int    `yaml:"port"`
-	// KeyFile contains the rndc key (rndc -k).
+	// Key is the BIND key file of the rndc key, given as "file:/path"
+	// because rndc reads it from the file (rndc -k).
+	Key Secret `yaml:"key"`
+	// KeyFile is the path of the key file, the older form of Key (deprecated).
 	KeyFile string `yaml:"key_file"`
 }
 
 // Enabled reports whether rndc is configured.
 func (r RNDC) Enabled() bool { return r.Binary != "" }
+
+// KeyPath returns the path of the rndc key file.
+func (r RNDC) KeyPath() string {
+	if p := r.Key.Path(); p != "" {
+		return p
+	}
+	return r.KeyFile
+}
 
 // SFTP configures the SFTP access to the zone directory of a primary.
 type SFTP struct {
@@ -117,7 +127,10 @@ type SFTP struct {
 	// is not used.
 	Address string `yaml:"address"`
 	User    string `yaml:"user"`
-	// PrivateKeyFile is the dedicated key of dcdash for this primary.
+	// PrivateKey is the dedicated SSH key of dcdash for this primary
+	// (OpenSSH or PEM format), usually "file:/path".
+	PrivateKey Secret `yaml:"private_key"`
+	// PrivateKeyFile is the path of the key, the older form of PrivateKey (deprecated).
 	PrivateKeyFile string `yaml:"private_key_file"`
 	// HostKey pins the server's host key ("ssh-ed25519 AAAA..."), or
 	// KnownHostsFile names a known_hosts file. One of them is required:
@@ -187,8 +200,13 @@ func (d *DNS) applyDefaults() {
 	def := defaultNewZones()
 	for i := range d.Providers {
 		b := &d.Providers[i].Bind
-		if b.TSIGAlgorithm == "" {
-			b.TSIGAlgorithm = "hmac-sha256"
+		b.resolveKey()
+		pre := "dns.providers[" + strconv.Itoa(i) + "].bind."
+		if b.RNDC.KeyFile != "" {
+			configWarning("%srndc.key_file is deprecated; use key: \"file:%s\"", pre, b.RNDC.KeyFile)
+		}
+		if b.SFTP.PrivateKeyFile != "" {
+			configWarning("%ssftp.private_key_file is deprecated; use private_key: \"file:%s\"", pre, b.SFTP.PrivateKeyFile)
 		}
 		if b.RNDC.Port == 0 {
 			b.RNDC.Port = 953
@@ -260,12 +278,7 @@ func (b Bind) validate(pre string, add func(string, ...any)) {
 	if b.Nameserver == "" {
 		add("%s.nameserver: required", pre)
 	}
-	if b.TSIGKey == "" || !b.TSIGSecret.IsSet() {
-		add("%s.tsig_key and tsig_secret: required", pre)
-	}
-	if !slices.Contains(tsigAlgorithms, b.TSIGAlgorithm) {
-		add("%s.tsig_algorithm %q: must be one of %s", pre, b.TSIGAlgorithm, strings.Join(tsigAlgorithms, ", "))
-	}
+	b.validateKey(pre+".", add)
 	for _, z := range b.Zones {
 		if !validDomain(z) || strings.HasPrefix(z, "*.") {
 			add("%s.zones: invalid zone %q", pre, z)
@@ -281,8 +294,16 @@ func (b Bind) validate(pre string, add func(string, ...any)) {
 		if !path.IsAbs(r.Binary) {
 			add("%s.rndc.binary %q: must be an absolute path", pre, r.Binary)
 		}
-		if r.Server == "" || r.KeyFile == "" {
-			add("%s.rndc: server and key_file required", pre)
+		if r.Server == "" {
+			add("%s.rndc.server: required", pre)
+		}
+		switch {
+		case r.Key.IsSet() == (r.KeyFile != ""):
+			add("%s.rndc.key: required (\"file:/path\" of the rndc key file; replaces key_file)", pre)
+		case r.Key.IsSet() && r.Key.Path() == "":
+			add("%s.rndc.key: must be \"file:/path\", because rndc reads the key from a file", pre)
+		case r.Key.IsSet() && ParseBindKeys(r.Key.Value()) == nil:
+			add("%s.rndc.key: %s is not a BIND key file (key \"name\" { algorithm ...; secret \"...\"; };)", pre, r.Key.Path())
 		}
 		if r.Port < 1 || r.Port > 65535 {
 			add("%s.rndc.port %d: invalid", pre, r.Port)
@@ -292,8 +313,11 @@ func (b Bind) validate(pre string, add func(string, ...any)) {
 		if _, _, err := net.SplitHostPort(withPort(s.Address, "22")); err != nil {
 			add("%s.sftp.address %q: must be host[:port]", pre, s.Address)
 		}
-		if s.User == "" || s.PrivateKeyFile == "" {
-			add("%s.sftp: user and private_key_file required", pre)
+		if s.User == "" {
+			add("%s.sftp.user: required", pre)
+		}
+		if s.PrivateKey.IsSet() == (s.PrivateKeyFile != "") {
+			add("%s.sftp.private_key: required (usually \"file:/path\"; replaces private_key_file)", pre)
 		}
 		if (s.HostKey == "") == (s.KnownHostsFile == "") {
 			add("%s.sftp: exactly one of host_key and known_hosts_file required", pre)

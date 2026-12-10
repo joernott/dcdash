@@ -57,6 +57,8 @@ func (d Duration) D() time.Duration { return time.Duration(d) }
 // Secrets are never printed: String, MarshalYAML and MarshalJSON return a mask.
 type Secret struct {
 	value string
+	// path is the file of a "file:" secret.
+	path string
 }
 
 const secretMask = "********"
@@ -75,8 +77,17 @@ func (s *Secret) UnmarshalYAML(n *yaml.Node) error {
 		return fmt.Errorf("line %d: %w", n.Line, err)
 	}
 	s.value = v
+	if p, ok := strings.CutPrefix(raw, "file:"); ok {
+		s.path = p
+	}
 	return nil
 }
+
+// NewFileSecret creates a secret read from the file path (tests).
+func NewFileSecret(v, path string) Secret { return Secret{value: v, path: path} }
+
+// Path returns the file of a "file:" secret, or "" for other secrets.
+func (s Secret) Path() string { return s.path }
 
 func resolveSecret(raw string) (string, error) {
 	switch {
@@ -142,6 +153,14 @@ func checkSecretFile(path string) {
 	defer secretWarnings.mu.Unlock()
 	secretWarnings.list = append(secretWarnings.list, fmt.Sprintf(
 		"secret file %s is accessible by other users (mode %04o); consider chmod 0640 or 0600", path, fi.Mode().Perm()))
+}
+
+// configWarning adds a warning about the configuration being parsed, e.g. a
+// deprecated key; Load returns it.
+func configWarning(format string, args ...any) {
+	secretWarnings.mu.Lock()
+	defer secretWarnings.mu.Unlock()
+	secretWarnings.list = append(secretWarnings.list, fmt.Sprintf(format, args...))
 }
 
 // takeSecretWarnings returns and clears the collected warnings.

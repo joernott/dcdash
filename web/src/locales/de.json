@@ -1087,6 +1087,13 @@
       "fit": "An das Fenster anpassen",
       "expandAll": "Alle Geräte zeigen",
       "collapseAll": "Alle Geräte verbergen",
+      "switchesOnly": "Nur Switches",
+      "withDevices": "Switches und Geräte",
+      "fullscreen": "Vollbild",
+      "exitFullscreen": "Vollbild beenden",
+      "fullscreenFailed": "Der Browser hat das Vollbild nicht erlaubt.",
+      "png": "Als PNG-Bild herunterladen",
+      "pngFailed": "Das Bild konnte nicht erstellt werden.",
       "redundant": "Weitere Verbindung zu {name}"
     },
     "info": {

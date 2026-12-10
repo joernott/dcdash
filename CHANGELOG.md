@@ -6,6 +6,30 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-10
+
+### Added
+
+- bind9 and ACME `rfc2136`: `tsig_secret` can be the BIND key file of `tsig-keygen`,
+  `ddns-confgen` or `rndc-confgen -a`, for example `"file:/etc/dcdash/rndc.key"`. The key name
+  and algorithm come from the file, so `tsig_key` and `tsig_algorithm` can be left out.
+- bind9: `rndc.key` (`"file:/path"`) and `sftp.private_key` configure the keys like all other
+  secrets.
+- Switches: the dependency graph can be shown in full screen and downloaded as a PNG image.
+
+### Changed
+
+- Switches: in the dependency graph, one toggle button shows or hides all devices, and
+  "Switches only" / "Switches and devices" shows just the switches and the ports between them.
+- dcdash refuses to start if a TSIG secret isn't base64, instead of failing on the first
+  request with "illegal base64 data".
+- Dependencies: lego 5.10.0, GoReleaser 2.20.6, jsdom 31.1.0, vue-i18n 11.4.28.
+
+### Deprecated
+
+- bind9: `rndc.key_file` and `sftp.private_key_file`. They still work; dcdash logs a warning
+  with the replacement.
+
 ## [0.9.0] - 2026-12-10
 
 ### Added
@@ -427,7 +451,8 @@ TOTP, roles and an audit log.
   [docs/security.md](https://github.com/joernott/dcdash/blob/v0.1.0/docs/security.md#security-review) for the results and the known
   limitations.
 
-[Unreleased]: https://github.com/joernott/dcdash/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/joernott/dcdash/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/joernott/dcdash/releases/tag/v0.10.0
 [0.9.0]: https://github.com/joernott/dcdash/releases/tag/v0.9.0
 [0.8.0]: https://github.com/joernott/dcdash/releases/tag/v0.8.0
 [0.7.0]: https://github.com/joernott/dcdash/releases/tag/v0.7.0

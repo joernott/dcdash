@@ -85,10 +85,14 @@ type Cloudflare struct {
 // RFC2136 configures dynamic DNS updates (e.g. bind9) for the DNS-01 challenge.
 type RFC2136 struct {
 	// Nameserver is the primary server accepting updates (host or host:port).
-	Nameserver    string `yaml:"nameserver"`
+	Nameserver string `yaml:"nameserver"`
+	// TSIGKey is the key name; TSIGSecret the base64 secret or a BIND key
+	// file, which also gives the name and the algorithm (see resolveKey).
 	TSIGKey       string `yaml:"tsig_key"`
 	TSIGSecret    Secret `yaml:"tsig_secret"`
 	TSIGAlgorithm string `yaml:"tsig_algorithm"`
+	// keyErr is a problem with the key file, reported by validateKey.
+	keyErr string
 }
 
 func defaultACME() ACME {
@@ -96,9 +100,6 @@ func defaultACME() ACME {
 		DirectoryURL: LetsEncryptDirectory,
 		KeyType:      "EC256",
 		RenewBefore:  Duration(30 * 24 * time.Hour),
-		DNS: ACMEDNS{
-			RFC2136: RFC2136{TSIGAlgorithm: "hmac-sha256"},
-		},
 	}
 }
 
@@ -155,12 +156,7 @@ func (a *ACME) validate(add func(string, ...any)) {
 		if r.Nameserver == "" {
 			add(p + "dns.rfc2136.nameserver: required")
 		}
-		if r.TSIGKey == "" || !r.TSIGSecret.IsSet() {
-			add(p + "dns.rfc2136: tsig_key and tsig_secret are required")
-		}
-		if !slices.Contains(tsigAlgorithms, r.TSIGAlgorithm) {
-			add(p+"dns.rfc2136.tsig_algorithm %q: must be one of %s", r.TSIGAlgorithm, strings.Join(tsigAlgorithms, ", "))
-		}
+		r.validateKey(p+"dns.rfc2136.", add)
 	default:
 		add(p+"dns.provider %q: must be %q or %q", dns.Provider, DNSProviderCloudflare, DNSProviderRFC2136)
 	}

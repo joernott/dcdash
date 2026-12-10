@@ -37,12 +37,14 @@ export const portId = (sw: string, port: string) => `p:${sw}:${port}`
  * The graph of a forest: below each switch its ports, below each port the switches connected
  * to it and the devices. Ports to other switches that aren't in the port list (the server
  * leaves them out, they have no devices) are added. expanded overrides whether a port is open;
- * with a filter all ports are open and show only what matches.
+ * with a filter all ports are open and show only what matches. switchesOnly leaves out the
+ * devices and the ports without a link to another switch (task 23.3); a filter overrides it.
  */
 export function graphData(
   forest: TreeNode[],
   filter: string,
   expanded: ReadonlyMap<string, boolean>,
+  switchesOnly = false,
 ): GraphDatum {
   const q = filter.trim()
   const sw = (n: TreeNode): GraphDatum => {
@@ -72,7 +74,7 @@ export function graphData(
     }
     const linkPort = (name: string) =>
       ports.get(name) ?? port({ name, neighbors: [], devices: [] }, [])
-    for (const p of shownPorts(n.sw, q)) port(p, shownDevices(p, q))
+    if (!switchesOnly || q) for (const p of shownPorts(n.sw, q)) port(p, shownDevices(p, q))
     for (const c of n.children) {
       const p = linkPort(c.via?.peerPort || '?')
       // Switches first, then the devices.

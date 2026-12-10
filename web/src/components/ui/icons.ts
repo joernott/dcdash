@@ -19,6 +19,8 @@ import {
   faMagnifyingGlass,
   faMagnifyingGlassMinus,
   faMagnifyingGlassPlus,
+  faMaximize,
+  faMinimize,
   faPaperPlane,
   faPencil,
   faPlus,
@@ -93,6 +95,8 @@ export const icons = {
   zoomIn: fa(faMagnifyingGlassPlus),
   zoomOut: fa(faMagnifyingGlassMinus),
   fit: fa(faExpand),
+  fullscreen: fa(faMaximize),
+  exitFullscreen: fa(faMinimize),
 } satisfies Record<string, Icon>
 
 export type IconName = keyof typeof icons

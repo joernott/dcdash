@@ -28,7 +28,7 @@ type RNDC struct {
 func NewRNDC(c config.RNDC, timeout time.Duration) *RNDC {
 	return &RNDC{
 		binary:  c.Binary,
-		args:    []string{"-s", c.Server, "-p", strconv.Itoa(c.Port), "-k", c.KeyFile},
+		args:    []string{"-s", c.Server, "-p", strconv.Itoa(c.Port), "-k", c.KeyPath()},
 		timeout: timeout,
 		run:     runCommand,
 	}

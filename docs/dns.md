@@ -21,9 +21,7 @@ dns:
       type: bind
       bind:
         nameserver: ns1.example.com           # port 53 by default
-        tsig_key: dcdash
-        tsig_secret: "file:/etc/dcdash/bind-dcdash.tsig"
-        tsig_algorithm: hmac-sha256
+        tsig_secret: "file:/etc/dcdash/dcdash.key"   # key file of tsig-keygen
         zones: [example.internal]             # zones from named.conf
         catalog_zone: catalog.example.internal
         rndc: {...}                           # optional, see below
@@ -79,11 +77,23 @@ Zone creation needs all three, a catalog zone and the `new_zones` template.
 
 ### TSIG key and zone settings
 
-Generate a key on the primary and copy its secret to the dcdash host (mode 0600):
+Generate a key on the primary and copy the key file to the dcdash host (mode 0600, owned by
+the dcdash user):
 
 ```sh
 tsig-keygen -a hmac-sha256 dcdash > /etc/bind/dcdash.key
 ```
+
+```yaml
+        tsig_secret: "file:/etc/dcdash/dcdash.key"
+```
+
+dcdash takes the key name, the algorithm and the secret from the key file. Files of
+`tsig-keygen`, `ddns-confgen` and `rndc-confgen -a` work. If the file has several keys, set
+`tsig_key` to the one to use. `tsig_secret` can also be the secret alone (the base64 text
+between the quotes after `secret`); then set `tsig_key` and, if it isn't `hmac-sha256`,
+`tsig_algorithm`. dcdash refuses to start if the secret isn't base64, or if `tsig_key` or
+`tsig_algorithm` don't match the key file.
 
 In `named.conf`, include the key and allow it to transfer and update the zones dcdash
 manages:
@@ -97,6 +107,15 @@ zone "example.internal" {
     update-policy { grant dcdash zonesub ANY; };
     allow-transfer { key dcdash; };     // add your secondaries here as well
 };
+```
+
+Zones that already allow updates with another key, for example for DHCP, can keep
+`allow-update` and list both keys. `allow-update` and `update-policy` can't be combined in one
+zone:
+
+```
+    allow-update { key "dhcp-key"; key "dcdash"; };
+    allow-transfer { 192.0.2.53; key "dcdash"; };
 ```
 
 Zones with dynamic updates must be in a directory that `named` can write to, because it keeps a
@@ -171,11 +190,16 @@ Copy the key file to the dcdash host (mode 0600, owned by the dcdash user) and c
           binary: /usr/sbin/rndc
           server: ns1.example.com
           port: 953
-          key_file: /etc/dcdash/dcdash-rndc.key
+          key: "file:/etc/dcdash/dcdash-rndc.key"
 ```
 
+`key` must be `file:` followed by the path, because `rndc` reads the key file itself. dcdash
+checks at startup that it is a key file. The older form `key_file: /path` still works, but
+dcdash logs a warning.
+
 The rndc key can control the whole server. Restrict `allow` to the dcdash host and protect
-the key file like a password.
+the key file like a password. You can use the same key file for `tsig_secret` and
+`rndc.key`, but then the TSIG key can control the whole server as well.
 
 ### SFTP user for zone files
 
@@ -219,10 +243,13 @@ dcdash rejects unknown host keys. Pin the primary's host key (the first two fiel
         sftp:
           address: ns1.example.com:22
           user: dcdash-sftp
-          private_key_file: /etc/dcdash/bind-sftp.key
+          private_key: "file:/etc/dcdash/bind-sftp.key"
           host_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA..."
           zone_dir: /zones          # as seen over SFTP (inside the chroot)
 ```
+
+`private_key` is a secret like the others (`file:`, `env:` or the key itself). The older form
+`private_key_file: /path` still works, but dcdash logs a warning.
 
 dcdash writes a file under a temporary name and renames it, so `named` never reads a half
 written file. Uploaded files are group-writable, because `named` rewrites zone files with
@@ -296,7 +323,8 @@ dns:
 
 | Message in dcdash | Cause |
 |---|---|
-| "The backend cannot be reached" | Network, firewall, wrong port, or the token or TSIG key is invalid (TSIG errors are logged). |
+| "The backend cannot be reached" | Network, firewall, wrong port, or the token or TSIG key is invalid (TSIG errors are logged). bind9 also refuses signed requests if the clocks differ by more than five minutes. |
+| dcdash doesn't start: `tsig_secret: not a base64 secret or a BIND key file` | The file has neither a `key "name" { ... };` statement nor only the secret. |
 | "The backend refused the request" (bind9) | `update-policy` or `allow-transfer` doesn't cover the TSIG key, or the zone isn't on this server. |
 | "The backend refused the request" (Cloudflare) | The token lacks a permission (see the table above) or is expired. |
 | "The data was changed in the meantime" | Someone else changed the zone (bind9) or the record (Cloudflare). dcdash reloaded the records; repeat the change. |

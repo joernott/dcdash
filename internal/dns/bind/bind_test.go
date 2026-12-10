@@ -25,8 +25,8 @@ func testProvider(t *testing.T) *Provider {
 		Bind: config.Bind{
 			RFC2136:     config.RFC2136{Nameserver: "127.0.0.1", TSIGKey: "dcdash", TSIGSecret: config.NewSecret("c2VjcmV0"), TSIGAlgorithm: "hmac-sha256"},
 			CatalogZone: "catalog.example.org",
-			RNDC:        config.RNDC{Binary: "/usr/sbin/rndc", Server: "ns1", Port: 953, KeyFile: "/etc/rndc.key"},
-			SFTP:        config.SFTP{Address: "ns1", User: "dcdash", PrivateKeyFile: "/k", HostKey: "x", ZoneDir: "/zones"},
+			RNDC:        config.RNDC{Binary: "/usr/sbin/rndc", Server: "ns1", Port: 953, Key: config.NewFileSecret("key", "/etc/rndc.key")},
+			SFTP:        config.SFTP{Address: "ns1", User: "dcdash", PrivateKey: config.NewSecret("k"), HostKey: "x", ZoneDir: "/zones"},
 			NewZones: config.NewZones{
 				FileDir: "/var/lib/bind/dyn",
 				TTL:     config.Duration(time.Hour),
@@ -90,7 +90,7 @@ func TestMemberLabel(t *testing.T) {
 }
 
 func TestRNDC(t *testing.T) {
-	r := NewRNDC(config.RNDC{Binary: "/usr/sbin/rndc", Server: "ns1", Port: 953, KeyFile: "/etc/rndc.key"}, time.Second)
+	r := NewRNDC(config.RNDC{Binary: "/usr/sbin/rndc", Server: "ns1", Port: 953, Key: config.NewFileSecret("key", "/etc/rndc.key")}, time.Second)
 	var got []string
 	r.run = func(_ context.Context, name string, args ...string) ([]byte, error) {
 		got = append([]string{name}, args...)

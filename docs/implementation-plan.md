@@ -54,6 +54,7 @@ These apply to every task:
 | 20 | `sprint/20-backups-snapshots` | Guest page in tabs; Proxmox snapshots; backups with Proxmox Backup Server: create, restore, delete, browse and download files; library updates | v0.7.0 | done |
 | 21 | `sprint/21-switch-ui-console` | Switch overview spacing; unsaved configuration indicator; text input for the Proxmox console; NetBox VMID lookup check; templates on the NetBox page; switch dependency tree | v0.8.0 | done |
 | 22 | `sprint/22-switch-tree-graph` | Switch dependency tree as a graph; encrypted backups; switch overview layout | v0.9.0 | done |
+| 23 | `sprint/23-bind-key-files` | BIND key files for TSIG; key material as secrets; graph display modes, full screen and PNG | v0.10.0 | done |
 
 ---
 
@@ -805,3 +806,21 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
 - [x] **22.3** Switches overview: full width, two rows per switch (per stack member): the four
   uplink (SFP) ports on the left, a small gap, then up to 24 columns of copper ports (odd
   ports above, even below), so the port columns of all switches line up
+
+## Sprint 23 — BIND key files, graph display modes
+
+- [x] **23.1** bind9 and ACME `rfc2136`: `tsig_secret` accepts the BIND key file (as written
+  by `tsig-keygen`, `ddns-confgen` or `rndc-confgen -a`); the key name and algorithm come from
+  it, `tsig_key` selects one of several keys. A secret that isn't base64, a missing key name
+  or an algorithm that doesn't match the file stops dcdash at startup with a clear message
+- [x] **23.2** bind9: key material is configured like all other secrets: `rndc.key`
+  (`"file:/path"`, checked to be a key file) and `sftp.private_key` replace `rndc.key_file` and
+  `sftp.private_key_file`, which still work with a deprecation warning
+- [x] **23.3** Switches: in the dependency graph, one toggle button replaces "Show all devices"
+  and "Hide all devices", and a second one switches between "Switches only" (only switches
+  and the ports linking them) and "Switches and devices"; both are off while a filter is set
+- [x] **23.4** Switches: the dependency graph can be shown in full screen (the graph with its
+  buttons, Escape ends it) and downloaded as a PNG image as it is shown (styles inlined, twice
+  the size, scaled down for very large graphs)
+- [x] **23.5** Dependency updates before the release: lego 5.10.0, GoReleaser 2.20.6, jsdom
+  31.1.0, vue-i18n 11.4.28 (TypeScript 7 held back: vue-tsc does not support it yet)
