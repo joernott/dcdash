@@ -223,7 +223,7 @@ describe('SwitchTreeView', () => {
   it('shows the graph in full screen', async () => {
     Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true })
     let active = false
-    const request = vi.fn(() => {
+    const request = vi.fn<HTMLElement['requestFullscreen']>(() => {
       active = true
       document.dispatchEvent(new Event('fullscreenchange'))
       return Promise.resolve()
