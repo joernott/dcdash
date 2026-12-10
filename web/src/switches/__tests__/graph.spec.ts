@@ -114,11 +114,16 @@ describe('layoutGraph', () => {
     expect(leaf.left).toBe(false)
     expect(l.width).toBeGreaterThan(leaf.x + textWidth(label(leaf.datum)))
     // No two nodes in one column overlap.
-    for (const a of l.nodes) {
-      for (const b of l.nodes) {
-        if (a !== b && a.x === b.x) expect(Math.abs(a.y - b.y)).toBeGreaterThanOrEqual(20)
-      }
-    }
+    const columns = new Map<number, number[]>()
+    for (const n of l.nodes) columns.set(n.x, [...(columns.get(n.x) ?? []), n.y])
+    const gaps = [...columns.values()].flatMap((ys) =>
+      ys
+        .sort((a, b) => a - b)
+        .slice(1)
+        .map((y, i) => y - ys[i]!),
+    )
+    expect(gaps.length).toBeGreaterThan(0)
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(20)
     expect(Math.max(...l.nodes.map((n) => n.y))).toBeLessThanOrEqual(l.height)
   })
 
