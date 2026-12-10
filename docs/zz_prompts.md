@@ -738,3 +738,5 @@ Also, for the dependency tree of switches, implement the following changes:
 - Also add a similar button "Switches only" that toggles to "Switches and devices"
 
 Also add a button to download the graph as PNG image and a button to show the graph in full screen mode
+
+yes, merge and push, then create the release
