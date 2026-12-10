@@ -38,7 +38,7 @@ dns:
           nameservers: [ns1.example.com, ns2.example.com]
     - name: bind-ro
       type: bind
-      bind: {nameserver: "10.0.0.1:5353", tsig_key: k, tsig_secret: s, zones: [example.org]}
+      bind: {nameserver: "10.0.0.1:5353", tsig_key: k, tsig_secret: "c2VjcmV0", zones: [example.org]}
 `))
 	if err != nil {
 		t.Fatal(err)

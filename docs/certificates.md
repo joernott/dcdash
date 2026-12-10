@@ -75,9 +75,7 @@ server:
         provider: rfc2136
         rfc2136:
           nameserver: ns1.example.com        # primary server, port 53 by default
-          tsig_key: dcdash-acme
-          tsig_secret: "file:/etc/dcdash/tsig-acme.secret"
-          tsig_algorithm: hmac-sha256       # default
+          tsig_secret: "file:/etc/dcdash/dcdash-acme.key"   # key file of tsig-keygen
 ```
 
 `ca_file` adds the CA root to the system roots for the connection to the ACME server. If the
@@ -113,7 +111,10 @@ zone "example.com" {
 };
 ```
 
-Put the `secret` value of the key into the file referenced by `tsig_secret`.
+Copy the key file to the dcdash host (mode 0600, owned by the dcdash user) and reference it
+with `tsig_secret`. dcdash takes the key name, the algorithm and the secret from it. As with
+the [DNS providers](dns.md#tsig-key-and-zone-settings), `tsig_secret` can also be the secret
+alone, together with `tsig_key` and `tsig_algorithm`.
 
 ### DNS propagation checks
 

@@ -44,13 +44,17 @@ type SFTPFiles struct {
 // NewSFTP creates the SFTP client. The private key and the host key (or
 // known_hosts file) are read now, so configuration errors show at startup.
 func NewSFTP(c config.SFTP, timeout time.Duration) (*SFTPFiles, error) {
-	keyPEM, err := os.ReadFile(c.PrivateKeyFile)
-	if err != nil {
-		return nil, fmt.Errorf("sftp: private key: %w", err)
+	keyPEM, keyName := []byte(c.PrivateKey.Value()), c.PrivateKey.Path()
+	if !c.PrivateKey.IsSet() {
+		var err error
+		if keyPEM, err = os.ReadFile(c.PrivateKeyFile); err != nil {
+			return nil, fmt.Errorf("sftp: private key: %w", err)
+		}
+		keyName = c.PrivateKeyFile
 	}
 	signer, err := ssh.ParsePrivateKey(keyPEM)
 	if err != nil {
-		return nil, fmt.Errorf("sftp: private key %s: %w", c.PrivateKeyFile, err)
+		return nil, fmt.Errorf("sftp: private key %s: %w", keyName, err)
 	}
 	var hostKey ssh.HostKeyCallback
 	if c.HostKey != "" {

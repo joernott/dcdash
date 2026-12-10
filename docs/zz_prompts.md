@@ -715,3 +715,20 @@ On the switch overview page, I have noticed, that we have plenty of space on the
 As a new permanent rule, I'd like you to always check whether there are any updates to the libraries, go modules etc before creating a new release.
 
 merge and push, then create the release
+
+## 2026-12-10 — Sprint 23 (BIND key files)
+
+I added a bind 9 server to server and deployed v0.9.0. When trying to look at a zone, I am getting
+Dec 10 11:20:58 dcdash dcdash[86454]: {"level":"warn","req_id":"dcd7q2leg6ip4eic7tt0","ip":"10.114.10.209:61899","error":"bind bind-internal: dns: backend not reachable: illegal base64 data at input byte 3","time":"2026-12-10T11:20:58.378743771+01:00","message":"dns backend unavailable"}
+
+How do I need to set up bind 9 to accept dcdash
+
+I am using the rndc-key I already have on the server as it was not used before.
+
+A zone lookss like this: (zone "0.15.10.in-addr.arpa" with allow-update { key "rndc-key"; } and allow-transfer for the two domain controllers)
+
+and my bind config like this: (provider bind-internal with tsig_key: rndc, tsig_secret: "file:/etc/dcdash/rndc.key", the 31 reverse zones, rndc: {server: mgmt.vm.test.sf.thse.net, key_file: "file:/etc/dcdash/rndc.key"})
+
+the file containing the key is /etc/dcdash/rndc.key , tsig_secret: "file:/etc/dcdash/rndc.tsig" would point to something that does not exist
+
+yes, make dcdash read the secret from the key file. Also, all the file paths so far used "file:", except for the rndc key_file line. That should be consistent

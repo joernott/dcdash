@@ -83,11 +83,11 @@ if [[ "${DCDASH_E2E_FULL:-}" == 1 ]]; then
         tsig_algorithm: hmac-sha256
         zones: [static.dcdash.test]
         catalog_zone: catalog.dcdash.test
-        rndc: {binary: \"$DCDASH_IT_RNDC\", server: $DCDASH_IT_BIND_PRIMARY, port: 953, key_file: \"$DCDASH_IT_BIND_RNDC_KEY\"}
+        rndc: {binary: \"$DCDASH_IT_RNDC\", server: $DCDASH_IT_BIND_PRIMARY, port: 953, key: \"file:$DCDASH_IT_BIND_RNDC_KEY\"}
         sftp:
           address: \"$DCDASH_IT_BIND_PRIMARY:22\"
           user: dcdash
-          private_key_file: \"$DCDASH_IT_BIND_SFTP_KEY\"
+          private_key: \"file:$DCDASH_IT_BIND_SFTP_KEY\"
           host_key: \"$DCDASH_IT_BIND_SFTP_HOSTKEY\"
           zone_dir: /zones
         new_zones:

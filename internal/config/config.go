@@ -133,6 +133,7 @@ func Parse(r io.Reader) (*Config, error) {
 		return nil, fmt.Errorf("%w: %w", errParse, err)
 	}
 	cfg.Auth.LDAP.ApplyDefaults()
+	cfg.Server.TLS.ACME.DNS.RFC2136.resolveKey()
 	cfg.DNS.applyDefaults()
 	cfg.Switches.applyDefaults()
 	cfg.Firewalls.applyDefaults()

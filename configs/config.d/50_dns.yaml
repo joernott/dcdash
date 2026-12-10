@@ -18,9 +18,11 @@ dns:
 #    bind:
 #      # Records: AXFR and RFC 2136 updates, signed with the TSIG key.
 #      nameserver: ns1.example.com
-#      tsig_key: dcdash
-#      tsig_secret: "file:/etc/dcdash/bind-dcdash.tsig"
-#      tsig_algorithm: hmac-sha256
+#      # The key file of tsig-keygen; it gives the key name and the algorithm.
+#      # tsig_secret can also be only the secret, then set tsig_key and
+#      # tsig_algorithm (default hmac-sha256).
+#      tsig_secret: "file:/etc/dcdash/dcdash.key"
+#      tsig_key: dcdash                  # only needed if the file has several keys
 #      # Zones from named.conf, and the catalog zone (RFC 9432) with the
 #      # zones created by dcdash.
 #      zones: [example.internal]
@@ -30,11 +32,11 @@ dns:
 #        binary: /usr/sbin/rndc
 #        server: ns1.example.com
 #        port: 953
-#        key_file: /etc/dcdash/dcdash-rndc.key
+#        key: "file:/etc/dcdash/dcdash-rndc.key"   # a key file; rndc reads it itself
 #      sftp:
 #        address: ns1.example.com:22
 #        user: dcdash-sftp
-#        private_key_file: /etc/dcdash/bind-sftp.key
+#        private_key: "file:/etc/dcdash/bind-sftp.key"
 #        host_key: "ssh-ed25519 AAAA..."   # or known_hosts_file
 #        zone_dir: /zones                  # as seen over SFTP
 #      new_zones:

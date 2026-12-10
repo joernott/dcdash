@@ -110,7 +110,8 @@ The secret keys are: `server.tls.acme.eab.hmac_key`,
 `server.tls.acme.dns.rfc2136.tsig_secret`, `auth.ldap.bind_password`,
 `auth.local.password_hash`, `proxmox.clusters[].token_secret`,
 `proxmox.clusters[].console.password`, `dns.providers[].cloudflare.api_token`,
-`dns.providers[].bind.tsig_secret`, `dhcp.servers[].password`, `metrics.token`,
+`dns.providers[].bind.tsig_secret`, `dns.providers[].bind.rndc.key`,
+`dns.providers[].bind.sftp.private_key`, `dhcp.servers[].password`, `metrics.token`,
 `security.encryption_key` and `security.previous_encryption_keys[]`.
 
 **Durations.** Keys of type *duration* use Go's duration syntax: a number with a unit `ns`,
@@ -184,9 +185,9 @@ Used in mode `acme` only; validated only in that mode. See
 | `server.tls.acme.dns.cloudflare.api_token` | secret | empty | Cloudflare token with Zone:Read and DNS:Edit for the zones of all domains. Required for provider `cloudflare`. |
 | `server.tls.acme.dns.cloudflare.zone_token` | secret | empty | Optional separate token with Zone:Read for the zone lookup. |
 | `server.tls.acme.dns.rfc2136.nameserver` | string | empty | Primary name server that accepts updates, `host` or `host:port` (port 53 by default). Required for provider `rfc2136`. See [certificates.md](certificates.md#bind9-setup-for-rfc2136). |
-| `server.tls.acme.dns.rfc2136.tsig_key` | string | empty | Name of the TSIG key. Required for provider `rfc2136`. |
-| `server.tls.acme.dns.rfc2136.tsig_secret` | secret | empty | Secret of the TSIG key. Required for provider `rfc2136`. |
-| `server.tls.acme.dns.rfc2136.tsig_algorithm` | string | `hmac-sha256` | `hmac-sha1`, `hmac-sha224`, `hmac-sha256`, `hmac-sha384` or `hmac-sha512`. |
+| `server.tls.acme.dns.rfc2136.tsig_secret` | secret | empty | The BIND key file of the TSIG key (from `tsig-keygen`), or only its base64 secret. Required for provider `rfc2136`. |
+| `server.tls.acme.dns.rfc2136.tsig_key` | string | from the key file | Name of the TSIG key. Required if `tsig_secret` is only the secret, or the key file has several keys. |
+| `server.tls.acme.dns.rfc2136.tsig_algorithm` | string | from the key file, else `hmac-sha256` | `hmac-sha1`, `hmac-sha224`, `hmac-sha256`, `hmac-sha384` or `hmac-sha512`. Must match the key file. |
 | `server.tls.acme.dns.resolvers` | list of strings | system resolvers | Resolvers (`host` or `host:port`) used to check that the challenge record is visible. See [certificates.md](certificates.md#dns-propagation-checks). |
 | `server.tls.acme.dns.propagation_timeout` | duration | `0` (provider default) | How long to wait for the record to become visible. Must not be negative. |
 | `server.tls.acme.dns.disable_authoritative_check` | bool | `false` | Skips querying the zone's authoritative name servers directly, for example when they can't be reached from dcdash. |
@@ -382,18 +383,20 @@ See [dns.md](dns.md#bind9).
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `dns.providers[].bind.nameserver` | string | none | The primary, `host` or `host:port` (port 53 by default). Required. |
-| `dns.providers[].bind.tsig_key` | string | none | Name of the TSIG key. Required. See [dns.md](dns.md#tsig-key-and-zone-settings). |
-| `dns.providers[].bind.tsig_secret` | secret | none | Secret of the TSIG key. Required. |
-| `dns.providers[].bind.tsig_algorithm` | string | `hmac-sha256` | `hmac-sha1`, `hmac-sha224`, `hmac-sha256`, `hmac-sha384` or `hmac-sha512`. |
+| `dns.providers[].bind.tsig_secret` | secret | none | The BIND key file of the TSIG key (for example `file:/etc/dcdash/dcdash.key` from `tsig-keygen`), or only its base64 secret. Required. See [dns.md](dns.md#tsig-key-and-zone-settings). |
+| `dns.providers[].bind.tsig_key` | string | from the key file | Name of the TSIG key. Required if `tsig_secret` is only the secret, or the key file has several keys. |
+| `dns.providers[].bind.tsig_algorithm` | string | from the key file, else `hmac-sha256` | `hmac-sha1`, `hmac-sha224`, `hmac-sha256`, `hmac-sha384` or `hmac-sha512`. Must match the key file. |
 | `dns.providers[].bind.zones` | list of strings | empty | Zones to manage in addition to those in the catalog zone, for example zones from `named.conf`. `zones` or `catalog_zone` is required. |
 | `dns.providers[].bind.catalog_zone` | string | empty | Catalog zone (RFC 9432) that lists the zones of the primary. dcdash adds and removes the zones it creates or deletes. See [dns.md](dns.md#catalog-zone). |
 | `dns.providers[].bind.rndc.binary` | string | empty (rndc off) | Absolute path of `rndc`, used for server status and to add and delete zones. See [dns.md](dns.md#rndc). |
 | `dns.providers[].bind.rndc.server` | string | empty | Address of the rndc control channel. Required when `rndc.binary` is set. |
 | `dns.providers[].bind.rndc.port` | int | `953` | Port of the rndc control channel (1 to 65535). |
-| `dns.providers[].bind.rndc.key_file` | string | empty | File with the rndc key (`rndc -k`). Required when `rndc.binary` is set. |
+| `dns.providers[].bind.rndc.key` | secret | empty | The rndc key file, as `file:/path`, because `rndc -k` reads the file. Required when `rndc.binary` is set. |
+| `dns.providers[].bind.rndc.key_file` | string | empty | Deprecated: path of the rndc key file. Use `key: "file:/path"`. |
 | `dns.providers[].bind.sftp.address` | string | empty (SFTP off) | SSH server of the primary, `host[:port]` (port 22 by default), used to upload and remove zone files. See [dns.md](dns.md#sftp-user-for-zone-files). |
 | `dns.providers[].bind.sftp.user` | string | empty | SFTP user. Required when `sftp.address` is set. |
-| `dns.providers[].bind.sftp.private_key_file` | string | empty | Private key of dcdash for this primary. Required when `sftp.address` is set. |
+| `dns.providers[].bind.sftp.private_key` | secret | empty | SSH private key of dcdash for this primary, usually `file:/path`. Required when `sftp.address` is set. |
+| `dns.providers[].bind.sftp.private_key_file` | string | empty | Deprecated: path of the private key. Use `private_key: "file:/path"`. |
 | `dns.providers[].bind.sftp.host_key` | string | empty | Pins the server's host key, for example `ssh-ed25519 AAAA...`. Exactly one of `host_key` and `known_hosts_file` is required when `sftp.address` is set. |
 | `dns.providers[].bind.sftp.known_hosts_file` | string | empty | `known_hosts` file with the server's host key. |
 | `dns.providers[].bind.sftp.zone_dir` | string | empty | Zone directory as seen over SFTP (for example inside a chroot). Must be an absolute path when `sftp.address` is set. |

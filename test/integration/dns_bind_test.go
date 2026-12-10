@@ -9,6 +9,9 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -30,49 +33,53 @@ const (
 	catalogZone = "catalog.dcdash.test"
 )
 
+// bindConfig parses the provider from YAML as an administrator writes it: the TSIG key as a
+// key file of tsig-keygen (name and algorithm from the file), the rndc key and the SFTP key
+// as "file:" secrets.
 func bindConfig(t *testing.T) config.DNSProvider {
 	t.Helper()
 	primary := requireEnv(t, "DCDASH_IT_BIND_PRIMARY")
-	cfg := config.DNSProvider{
-		Name: "bind-it",
-		Type: config.DNSTypeBind,
-		Bind: config.Bind{
-			RFC2136: config.RFC2136{
-				Nameserver:    primary,
-				TSIGKey:       "dcdash.",
-				TSIGSecret:    config.NewSecret(requireEnv(t, "DCDASH_IT_BIND_TSIG_SECRET")),
-				TSIGAlgorithm: "hmac-sha256",
-			},
-			Zones:       []string{staticZone},
-			CatalogZone: catalogZone,
-			RNDC: config.RNDC{
-				Binary:  requireEnv(t, "DCDASH_IT_RNDC"),
-				Server:  primary,
-				Port:    953,
-				KeyFile: requireEnv(t, "DCDASH_IT_BIND_RNDC_KEY"),
-			},
-			SFTP: config.SFTP{
-				Address:        primary + ":22",
-				User:           "dcdash",
-				PrivateKeyFile: requireEnv(t, "DCDASH_IT_BIND_SFTP_KEY"),
-				HostKey:        requireEnv(t, "DCDASH_IT_BIND_SFTP_HOSTKEY"),
-				ZoneDir:        "/zones",
-			},
-			NewZones: config.NewZones{
-				FileDir: "/srv/sftp/zones",
-				Options: "update-policy { grant dcdash. zonesub ANY; }; allow-transfer { key dcdash.; 10.77.0.55; }; also-notify { 10.77.0.55; };",
-				TTL:     config.Duration(time.Hour),
-				SOA: config.SOA{
-					MName: "ns1.dcdash.test", RName: "hostmaster.dcdash.test",
-					Refresh: config.Duration(time.Hour), Retry: config.Duration(10 * time.Minute),
-					Expire: config.Duration(24 * time.Hour), Minimum: config.Duration(time.Minute),
-				},
-				NameServers: []string{"ns1.dcdash.test"},
-			},
-		},
-		Timeout: config.Duration(10 * time.Second),
+	tsig := filepath.Join(t.TempDir(), "dcdash.key")
+	key := fmt.Sprintf("key \"dcdash.\" {\n\talgorithm hmac-sha256;\n\tsecret %q;\n};\n", requireEnv(t, "DCDASH_IT_BIND_TSIG_SECRET"))
+	if err := os.WriteFile(tsig, []byte(key), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	return cfg
+	cfg, err := config.Parse(strings.NewReader(fmt.Sprintf(`
+security: {encryption_key: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="}
+server: {tls: {mode: none}}
+dns:
+  providers:
+    - name: bind-it
+      type: bind
+      timeout: 10s
+      bind:
+        nameserver: %[1]s
+        tsig_secret: "file:%[2]s"
+        zones: [%[3]s]
+        catalog_zone: %[4]s
+        rndc: {binary: %[5]q, server: %[1]s, port: 953, key: "file:%[6]s"}
+        sftp:
+          address: "%[1]s:22"
+          user: dcdash
+          private_key: "file:%[7]s"
+          host_key: %[8]q
+          zone_dir: /zones
+        new_zones:
+          file_dir: /srv/sftp/zones
+          options: "update-policy { grant dcdash. zonesub ANY; }; allow-transfer { key dcdash.; 10.77.0.55; }; also-notify { 10.77.0.55; };"
+          ttl: 1h
+          soa: {mname: ns1.dcdash.test, rname: hostmaster.dcdash.test, refresh: 1h, retry: 10m, expire: 24h, minimum: 1m}
+          nameservers: [ns1.dcdash.test]
+`, primary, tsig, staticZone, catalogZone, requireEnv(t, "DCDASH_IT_RNDC"), requireEnv(t, "DCDASH_IT_BIND_RNDC_KEY"),
+		requireEnv(t, "DCDASH_IT_BIND_SFTP_KEY"), requireEnv(t, "DCDASH_IT_BIND_SFTP_HOSTKEY"))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := cfg.DNS.Providers[0]
+	if p.Bind.TSIGKey != "dcdash" || p.Bind.TSIGAlgorithm != "hmac-sha256" {
+		t.Fatalf("key from the key file: %q %q", p.Bind.TSIGKey, p.Bind.TSIGAlgorithm)
+	}
+	return p
 }
 
 func bindProvider(t *testing.T) *bind.Provider {

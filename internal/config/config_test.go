@@ -301,6 +301,9 @@ func TestExampleConfigIsValid(t *testing.T) {
 		t.Errorf("files = %v", got)
 	}
 
+	// Every secret reference points to a BIND key file named like the example TSIG key,
+	// which is valid for tsig_secret and rndc.key, and good enough for the other secrets.
+	keyFile := writeKey(t, "secret", tsigKeygen)
 	secrets := regexp.MustCompile(`"(file|env):[^"]*"`)
 	fingerprints := regexp.MustCompile(`fingerprint: "[^"]+"`)
 	example := regexp.MustCompile(`(?m)^#(  .*)$`)       // "#  - name: ..." in the module files
@@ -312,8 +315,8 @@ func TestExampleConfigIsValid(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		src := secrets.ReplaceAllString(string(b), `"placeholder"`)
-		src = strings.Replace(src, `encryption_key: "placeholder"`, `encryption_key: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="`, 1)
+		src := secrets.ReplaceAllString(string(b), `"file:`+keyFile+`"`)
+		src = strings.Replace(src, `encryption_key: "file:`+keyFile+`"`, `encryption_key: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="`, 1)
 		src = fingerprints.ReplaceAllString(src, `fingerprint: "`+strings.Repeat("ab", 32)+`"`)
 		shipped = append(shipped, source{name: n, data: []byte(src)})
 		on := src

@@ -62,9 +62,11 @@ server:
     #       api_token: "file:/etc/dcdash/cloudflare-acme.token"
     #     rfc2136:
     #       nameserver: ""
-    #       tsig_key: ""
+    #       # The key file of tsig-keygen (gives the name and the algorithm),
+    #       # or only the secret together with tsig_key and tsig_algorithm.
     #       tsig_secret: ""
-    #       tsig_algorithm: hmac-sha256
+    #       tsig_key: ""
+    #       tsig_algorithm: ""              # default hmac-sha256
     #     # Resolvers for zone lookup and propagation checks (default: system resolvers).
     #     resolvers: []
     #     # 0: provider default.

@@ -6,6 +6,24 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- bind9 and ACME `rfc2136`: `tsig_secret` can be the BIND key file of `tsig-keygen`,
+  `ddns-confgen` or `rndc-confgen -a`, for example `"file:/etc/dcdash/rndc.key"`. The key name
+  and algorithm come from the file, so `tsig_key` and `tsig_algorithm` can be left out.
+- bind9: `rndc.key` (`"file:/path"`) and `sftp.private_key` configure the keys like all other
+  secrets.
+
+### Changed
+
+- dcdash refuses to start if a TSIG secret isn't base64, instead of failing on the first
+  request with "illegal base64 data".
+
+### Deprecated
+
+- bind9: `rndc.key_file` and `sftp.private_key_file`. They still work; dcdash logs a warning
+  with the replacement.
+
 ## [0.9.0] - 2026-12-10
 
 ### Added
