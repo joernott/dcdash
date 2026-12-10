@@ -711,3 +711,5 @@ Those previews look nice. I  assume the "Show all devices/Hide all devices" butt
 I tested the firewall backup and noticed tht it shows secrets like PSK as plain text. To prevent security leaks when storing the data in a git repositor, I would like to add the option to encrypt these files using GPG. There should be a config option with a list of public keys and a UI feature that allows adding keys to the keyring used by dcdash either by uploading files or by querying a (configurable) keyserver.
 
 On the switch overview page, I have noticed, that we have plenty of space on the page. Therefore, I'd like to change the layout a bit. We should use the full width and have 2 rows with more slots. The 4 uplink ports (25-28 on 24 port switches and 49-52 on 48 port switches) should be on the left , followd by a small gap and then up to 24 columns, using the page width more efficiently.
+
+As a new permanent rule, I'd like you to always check whether there are any updates to the libraries, go modules etc before creating a new release.

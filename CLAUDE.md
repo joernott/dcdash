@@ -26,6 +26,11 @@ It has a Go backend and a Vue 3 + Tailwind CSS frontend, and is licensed under G
    branch into `main` with the commit message `Sprint N: <topic>`. Keep the sprint branch
    (never delete it), then fork the next sprint branch from `main`. Merges and pushes
    need the user's confirmation.
+7. **Check for dependency updates before every release.** Before tagging a release,
+   check Go modules (`go list -m -u all`), npm packages (`npm outdated` in `web/`),
+   GitHub Actions versions and container base images for updates. Apply the updates
+   (or report why one is held back), run all checks again, and commit the updates
+   before the release.
 
 ## Definition of done
 
