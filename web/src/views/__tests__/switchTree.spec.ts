@@ -184,15 +184,74 @@ describe('SwitchTreeView', () => {
     await w.find('button[aria-label="Zoom out"]').trigger('click')
     expect(w.find('[data-zoom]').text()).toBe('90 %')
 
+    // One button shows and hides all devices.
+    const devices = () => w.find('button[data-toggle="devices"]')
+    expect(devices().text()).toBe('Show all devices')
+    await port().trigger('click')
+    expect(kinds('device')).toHaveLength(1)
+    await devices().trigger('click')
+    expect(kinds('device')).toHaveLength(3)
+    expect(devices().text()).toBe('Hide all devices')
+    await devices().trigger('click')
+    expect(kinds('device')).toHaveLength(0)
+    expect(devices().text()).toBe('Show all devices')
+
+    // "Switches only" leaves out the devices and the ports without a link to a switch.
+    const switches = () => w.find('button[data-toggle="switches"]')
+    expect(switches().text()).toBe('Switches only')
+    await switches().trigger('click')
+    expect(switches().text()).toBe('Switches and devices')
+    expect(kinds('switch')).toEqual(['s:core', 's:sw4', 's:acc1'])
+    expect(kinds('port')).toEqual(['p:core:1/1/1'])
+    expect(devices().attributes('disabled')).toBeDefined()
+    await switches().trigger('click')
+    expect(kinds('port')).toEqual(['p:core:1/1/1', 'p:core:1/1/3', 'p:acc1:1/1/2'])
+    expect(devices().attributes('disabled')).toBeUndefined()
+
     // The filter: only what matches.
     await w.find('input[inputmode="search"]').setValue('app1')
     expect(kinds('device')).toHaveLength(1)
     expect(kinds('port')).toEqual(['p:core:1/1/1', 'p:acc1:1/1/2'])
+    expect(switches().attributes('disabled')).toBeDefined()
 
     await tabs[1]!.trigger('click')
     expect(localStorage.getItem('dcdash.switchTreeView')).toBe('list')
     expect(w.find('svg[aria-label="Graph of the dependency tree"]').exists()).toBe(false)
     expect(w.find('ul[aria-label="Dependency tree of the switches"]').exists()).toBe(true)
+  })
+
+  it('shows the graph in full screen', async () => {
+    Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true })
+    let current: Element | null = null
+    Object.defineProperty(document, 'fullscreenElement', { get: () => current, configurable: true })
+    HTMLElement.prototype.requestFullscreen = function (this: HTMLElement) {
+      current = this
+      document.dispatchEvent(new Event('fullscreenchange'))
+      return Promise.resolve()
+    }
+    document.exitFullscreen = () => {
+      current = null
+      document.dispatchEvent(new Event('fullscreenchange'))
+      return Promise.resolve()
+    }
+    try {
+      const w = await setup(topology, 200, 'graph')
+      const button = () => w.find('button[data-fullscreen]')
+      expect(button().attributes('aria-label')).toBe('Full screen')
+      await button().trigger('click')
+      await flushPromises()
+      expect(current).toBe(w.find('[data-graph-root]').element)
+      expect(button().attributes('aria-label')).toBe('Exit full screen')
+      expect(w.find('[data-graph]').classes()).toContain('flex-1')
+      await button().trigger('click')
+      await flushPromises()
+      expect(current).toBeNull()
+      expect(button().attributes('aria-label')).toBe('Full screen')
+      expect(w.find('button[aria-label="Download as PNG image"]').exists()).toBe(true)
+    } finally {
+      Reflect.deleteProperty(document, 'fullscreenEnabled')
+      Reflect.deleteProperty(document, 'fullscreenElement')
+    }
   })
 
   it('opens a switch from the graph', async () => {

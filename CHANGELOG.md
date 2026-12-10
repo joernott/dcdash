@@ -13,9 +13,12 @@ All notable changes to dcdash are listed here. The format follows
   and algorithm come from the file, so `tsig_key` and `tsig_algorithm` can be left out.
 - bind9: `rndc.key` (`"file:/path"`) and `sftp.private_key` configure the keys like all other
   secrets.
+- Switches: the dependency graph can be shown in full screen and downloaded as a PNG image.
 
 ### Changed
 
+- Switches: in the dependency graph, one toggle button shows or hides all devices, and
+  "Switches only" / "Switches and devices" shows just the switches and the ports between them.
 - dcdash refuses to start if a TSIG secret isn't base64, instead of failing on the first
   request with "illegal base64 data".
 

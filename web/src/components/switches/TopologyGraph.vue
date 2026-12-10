@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import IconButton from '@/components/ui/IconButton.vue'
+import { useToastStore } from '@/stores/toast'
 import {
   graphData,
   layoutGraph,
@@ -14,6 +15,7 @@ import {
   type GraphDatum,
   type Placed,
 } from '@/switches/graph'
+import { downloadPng } from '@/switches/graphImage'
 import { formatVlans } from '@/switches/switches'
 import type { TopologyDevice, TopologyPort, TreeNode } from '@/switches/topology'
 
@@ -30,10 +32,55 @@ const router = useRouter()
 const expanded = reactive(new Map<string, boolean>())
 const scale = ref(1)
 const box = ref<HTMLElement | null>(null)
+/** The display modes (task 23.3): all devices shown, and only the switches. */
+const allDevices = ref(false)
+const switchesOnly = ref(false)
 
-const data = computed(() => graphData(props.forest, props.filter, expanded))
+const data = computed(() => graphData(props.forest, props.filter, expanded, switchesOnly.value))
 const layout = computed(() => layoutGraph(data.value, labelWidth))
 const filtering = computed(() => !!props.filter.trim())
+
+/** Full screen and the PNG image (task 23.4). */
+const root = ref<HTMLElement | null>(null)
+const svgEl = ref<SVGSVGElement | null>(null)
+const canFullscreen = typeof document !== 'undefined' && !!document.fullscreenEnabled
+const fullscreen = ref(false)
+const saving = ref(false)
+const toast = useToastStore()
+
+function onFullscreenChange() {
+  fullscreen.value = !!root.value && document.fullscreenElement === root.value
+}
+onMounted(() => document.addEventListener('fullscreenchange', onFullscreenChange))
+onBeforeUnmount(() => document.removeEventListener('fullscreenchange', onFullscreenChange))
+
+async function toggleFullscreen() {
+  try {
+    if (fullscreen.value) await document.exitFullscreen()
+    else await root.value?.requestFullscreen()
+  } catch {
+    toast.error(t('switches.tree.fullscreenFailed'))
+  }
+}
+
+async function savePng() {
+  const svg = svgEl.value
+  const b = box.value
+  if (!svg || !b) return
+  saving.value = true
+  try {
+    await downloadPng(
+      svg,
+      layout.value.width,
+      layout.value.height,
+      getComputedStyle(b).backgroundColor,
+    )
+  } catch {
+    toast.error(t('switches.tree.pngFailed'))
+  } finally {
+    saving.value = false
+  }
+}
 
 /** Shortens a text to n characters. */
 function cut(s: string, n = 28): string {
@@ -152,10 +199,13 @@ function toggle(n: Placed) {
   expanded.set(n.datum.id, n.datum.collapsed)
 }
 
-function setAll(open: boolean) {
+/** Switches between all devices shown and all hidden. */
+function toggleDevices() {
+  const open = !allDevices.value
   for (const s of props.forest.flatMap(allSwitches)) {
     for (const p of s.sw.ports) expanded.set(portId(s.sw.name, p.name), open)
   }
+  allDevices.value = open
 }
 
 function allSwitches(n: TreeNode): TreeNode[] {
@@ -208,7 +258,12 @@ function onUp() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
+  <div
+    ref="root"
+    class="flex flex-col gap-2"
+    :class="fullscreen ? 'h-full overflow-hidden bg-surface p-4 text-fg' : ''"
+    data-graph-root
+  >
     <div class="flex flex-wrap items-center gap-2">
       <IconButton icon="zoomOut" :label="t('switches.tree.zoomOut')" @click="zoom(-1)" />
       <span class="w-12 text-center text-sm tabular-nums" data-zoom>
@@ -216,17 +271,45 @@ function onUp() {
       </span>
       <IconButton icon="zoomIn" :label="t('switches.tree.zoomIn')" @click="zoom(1)" />
       <IconButton icon="fit" :label="t('switches.tree.fit')" @click="fit" />
-      <BaseButton variant="secondary" size="sm" :disabled="filtering" @click="setAll(true)">
-        {{ t('switches.tree.expandAll') }}
+      <IconButton
+        v-if="canFullscreen"
+        :icon="fullscreen ? 'exitFullscreen' : 'fullscreen'"
+        :label="fullscreen ? t('switches.tree.exitFullscreen') : t('switches.tree.fullscreen')"
+        data-fullscreen
+        @click="toggleFullscreen"
+      />
+      <IconButton
+        icon="download"
+        :label="t('switches.tree.png')"
+        :loading="saving"
+        :disabled="!layout.nodes.length"
+        data-png
+        @click="savePng"
+      />
+      <BaseButton
+        variant="secondary"
+        size="sm"
+        :disabled="filtering || switchesOnly"
+        data-toggle="devices"
+        @click="toggleDevices"
+      >
+        {{ allDevices ? t('switches.tree.collapseAll') : t('switches.tree.expandAll') }}
       </BaseButton>
-      <BaseButton variant="secondary" size="sm" :disabled="filtering" @click="setAll(false)">
-        {{ t('switches.tree.collapseAll') }}
+      <BaseButton
+        variant="secondary"
+        size="sm"
+        :disabled="filtering"
+        data-toggle="switches"
+        @click="switchesOnly = !switchesOnly"
+      >
+        {{ switchesOnly ? t('switches.tree.withDevices') : t('switches.tree.switchesOnly') }}
       </BaseButton>
     </div>
     <p class="text-sm text-fg-muted">{{ t('switches.tree.graphHint') }}</p>
     <div
       ref="box"
-      class="max-h-[75vh] min-h-48 cursor-grab touch-none overflow-auto rounded-lg border border-border bg-surface-raised active:cursor-grabbing"
+      class="min-h-48 cursor-grab touch-none overflow-auto rounded-lg border border-border bg-surface-raised active:cursor-grabbing"
+      :class="fullscreen ? 'flex-1' : 'max-h-[75vh]'"
       data-graph
       @pointerdown="onDown"
       @pointermove="onMove"
@@ -235,6 +318,7 @@ function onUp() {
       @wheel="onWheel"
     >
       <svg
+        ref="svgEl"
         :width="layout.width * scale"
         :height="layout.height * scale"
         :viewBox="`0 0 ${layout.width} ${layout.height}`"

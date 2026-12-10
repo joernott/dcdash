@@ -1087,6 +1087,13 @@
       "fit": "Fit to the window",
       "expandAll": "Show all devices",
       "collapseAll": "Hide all devices",
+      "switchesOnly": "Switches only",
+      "withDevices": "Switches and devices",
+      "fullscreen": "Full screen",
+      "exitFullscreen": "Exit full screen",
+      "fullscreenFailed": "The browser did not allow full screen.",
+      "png": "Download as PNG image",
+      "pngFailed": "The image could not be created.",
       "redundant": "Further link to {name}"
     },
     "info": {

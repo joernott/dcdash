@@ -89,6 +89,17 @@ describe('graphData', () => {
     expect(shape(graphData(forest, 'app1', closed))).toBe(
       'root(core(1/1/1(acc1(1/1/2(01) 1/1/50)) 1/1/2(acc2(1/1/49))) lone)',
     )
+    // The filter overrides "switches only".
+    expect(shape(graphData(forest, 'app1', closed, true))).toBe(
+      'root(core(1/1/1(acc1(1/1/2(01) 1/1/50)) 1/1/2(acc2(1/1/49))) lone)',
+    )
+  })
+
+  it('shows only the switches and the ports between them', () => {
+    const open = new Map([['p:core:1/1/10', true]])
+    expect(shape(graphData(forest, '', open, true))).toBe(
+      'root(core(1/1/1(acc1(1/1/50)) 1/1/2(acc2(1/1/49))) lone)',
+    )
   })
 })
 

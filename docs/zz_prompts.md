@@ -732,3 +732,9 @@ and my bind config like this: (provider bind-internal with tsig_key: rndc, tsig_
 the file containing the key is /etc/dcdash/rndc.key , tsig_secret: "file:/etc/dcdash/rndc.tsig" would point to something that does not exist
 
 yes, make dcdash read the secret from the key file. Also, all the file paths so far used "file:", except for the rndc key_file line. That should be consistent
+
+Also, for the dependency tree of switches, implement the following changes:
+- The buttons "Show all devices" and "Hide all devices" should be replaced by one toggle button as they switch between two display modes.
+- Also add a similar button "Switches only" that toggles to "Switches and devices"
+
+Also add a button to download the graph as PNG image and a button to show the graph in full screen mode

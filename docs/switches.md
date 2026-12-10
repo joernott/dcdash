@@ -164,8 +164,14 @@ right: each switch, then its ports, then the switches and devices on each port. 
 has a row of its own. A device shows its MAC address, its IP addresses and its name;
 hovering over a node shows the details (VLANs, LLDP name, the link to the parent switch).
 Ports with more than five devices start collapsed (a filled circle); a click, Enter or Space
-opens and closes them, and "Show all devices" and "Hide all devices" do it for all ports.
-With a filter, all ports are open and show only what matches. Further links between
+opens and closes them. One button switches between "Show all devices" and "Hide all
+devices" for all ports. "Switches only" leaves out the devices and the ports without a link
+to another switch, which shows the structure of a large network at a glance; "Switches and
+devices" brings them back. With a filter, all ports are open and show only what matches, and
+both buttons are off. "Full screen" shows the graph and its buttons on the whole screen
+(Escape ends it). "Download as PNG image" saves the graph as it is shown, with the open
+ports, the display mode and the filter, at twice the size for sharp text
+(`switch-tree-<date>.png`; very large graphs are scaled down to fit a browser canvas). Further links between
 switches (redundant links) are dashed lines from the port to the other switch. The graph
 moves by dragging its background and zooms with the buttons or Ctrl + mouse wheel; "Fit to
 the window" shows all of it. A switch name opens its details page.
