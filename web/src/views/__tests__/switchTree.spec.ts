@@ -222,15 +222,19 @@ describe('SwitchTreeView', () => {
 
   it('shows the graph in full screen', async () => {
     Object.defineProperty(document, 'fullscreenEnabled', { value: true, configurable: true })
-    let current: Element | null = null
-    Object.defineProperty(document, 'fullscreenElement', { get: () => current, configurable: true })
-    HTMLElement.prototype.requestFullscreen = function (this: HTMLElement) {
-      current = this
+    let active = false
+    const request = vi.fn(() => {
+      active = true
       document.dispatchEvent(new Event('fullscreenchange'))
       return Promise.resolve()
-    }
+    })
+    // The element in full screen is the one requestFullscreen was last called on.
+    const current = () =>
+      active ? (request.mock.contexts[request.mock.contexts.length - 1] as Element) : null
+    Object.defineProperty(document, 'fullscreenElement', { get: current, configurable: true })
+    HTMLElement.prototype.requestFullscreen = request
     document.exitFullscreen = () => {
-      current = null
+      active = false
       document.dispatchEvent(new Event('fullscreenchange'))
       return Promise.resolve()
     }
@@ -240,12 +244,12 @@ describe('SwitchTreeView', () => {
       expect(button().attributes('aria-label')).toBe('Full screen')
       await button().trigger('click')
       await flushPromises()
-      expect(current).toBe(w.find('[data-graph-root]').element)
+      expect(current()).toBe(w.find('[data-graph-root]').element)
       expect(button().attributes('aria-label')).toBe('Exit full screen')
       expect(w.find('[data-graph]').classes()).toContain('flex-1')
       await button().trigger('click')
       await flushPromises()
-      expect(current).toBeNull()
+      expect(current()).toBeNull()
       expect(button().attributes('aria-label')).toBe('Full screen')
       expect(w.find('button[aria-label="Download as PNG image"]').exists()).toBe(true)
     } finally {
