@@ -340,6 +340,100 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/backups/keys': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the keyring of the backups
+     * @description The OpenPGP public keys the backups can be encrypted to (task 22.2), with the
+     *     repositories that encrypt to each one, and the recipients configured in
+     *     `backups.<repository>.encrypt_to` with the reason one can't be used. Requires
+     *     `system:core:backupkeys:read`.
+     */
+    get: operations['listBackupKeys']
+    put?: never
+    /**
+     * Add keys from a file
+     * @description Adds the public keys of a key file (armored or binary, base64 encoded in `data`, at most
+     *     20 keys). A key that is already there is replaced. Private keys are refused
+     *     (`invalid_key`). Requires `system:core:backupkeys:write`; audited as `backup.key.add`.
+     */
+    post: operations['uploadBackupKeys']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/backups/keys/search': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Search the keyserver
+     * @description Looks keys up on `backups.keyserver` (HKPS, `op=get`) by fingerprint, long key ID or
+     *     email address, without adding them. Requires `system:core:backupkeys:write`.
+     *     `no_keyserver` (409) if the search is off, `keyserver_error` (502) if the keyserver
+     *     fails.
+     */
+    post: operations['searchBackupKeys']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/backups/keys/keyserver': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Add a key from the keyserver
+     * @description Fetches the key with the fingerprint from the keyserver and adds it; other keys in the
+     *     answer are ignored. Requires `system:core:backupkeys:write`; audited as `backup.key.add`.
+     */
+    post: operations['addBackupKeyFromKeyserver']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/backups/keys/{fingerprint}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Delete a key from the keyring
+     * @description Requires `system:core:backupkeys:write`; audited as `backup.key.delete`. A key that a
+     *     repository encrypts to can't be deleted (`key_in_use`, 409).
+     */
+    delete: operations['deleteBackupKey']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/admin/users/{username}/sessions': {
     parameters: {
       query?: never
@@ -1698,7 +1792,8 @@ export interface paths {
     }
     /**
      * Download the last backup of a switch
-     * @description The last stored backup as a file (`<name>.cfg`). It contains secrets, so it needs
+     * @description The last stored backup as a file (`<name>.cfg`; `<name>.cfg.asc`, encrypted, if the
+     *     repository is encrypted, see `backups.switches.encrypt_to`). It contains secrets, so it needs
      *     `switch:<name>:backup:write` like creating one. Audited as `switch.backup.download`;
      *     `no_backup` (404) if there is none yet.
      */
@@ -1820,7 +1915,8 @@ export interface paths {
     }
     /**
      * Download the last backup of a firewall
-     * @description The last stored backup as a file (`<name>.xml`). It contains secrets, so it needs
+     * @description The last stored backup as a file (`<name>.xml`; `<name>.xml.asc`, encrypted, if the
+     *     repository is encrypted, see `backups.firewalls.encrypt_to`). It contains secrets, so it needs
      *     `firewall:<name>:backup:write` like creating one. Audited as `firewall.backup.download`;
      *     `no_backup` (404) if there is none yet.
      */
@@ -2931,12 +3027,60 @@ export interface components {
         ssh?: string
       }
     }
+    /** @description An OpenPGP public key of the keyring of the backups. */
+    BackupKey: {
+      /** @description Upper-case hex. */
+      fingerprint: string
+      /** @description The long key ID. */
+      keyId: string
+      userIds: string[]
+      /** @example EdDSA */
+      algorithm: string
+      /** @description Key size of RSA */
+      bits?: number
+      /** Format: date-time */
+      created: string
+      /** Format: date-time */
+      expires?: string
+      revoked: boolean
+      expired: boolean
+      /** @description The key has a valid encryption (sub)key now. */
+      canEncrypt: boolean
+    }
+    BackupKeyList: {
+      keys: (components['schemas']['BackupKey'] & {
+        /** @description The repositories that encrypt to the key. */
+        usedBy: string[]
+      })[]
+      /** @description The configured recipients of the repositories. */
+      recipients: {
+        /** @enum {string} */
+        repository: 'firewalls' | 'switches'
+        fingerprint: string
+        /**
+         * @description Why the key can't be used; absent if it can.
+         * @enum {string}
+         */
+        problem?: 'missing' | 'revoked' | 'expired' | 'noEncryption'
+      }[]
+      /** @description The keyserver of the search; empty if it is off. */
+      keyserver: string
+    }
+    BackupKeySearchResult: {
+      keys: components['schemas']['BackupKey'][]
+    }
+    BackupKeyAddResult: {
+      added: (components['schemas']['BackupKey'] & {
+        /** @description The key was in the keyring and was replaced. */
+        replaced: boolean
+      })[]
+    }
     /** @description The backup of a switch or firewall in its git repository. */
     BackupResult: {
       /** @description The switch or firewall. */
       name: string
       /**
-       * @description The file in the repository, <name>.cfg or <name>.xml.
+       * @description The file in the repository, <name>.cfg or <name>.xml; with .asc if the repository is encrypted (backups.<repository>.encrypt_to).
        * @example sw1.cfg
        */
       file: string
@@ -5293,6 +5437,235 @@ export interface operations {
       default: components['responses']['Error']
     }
   }
+  listBackupKeys: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The keyring. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackupKeyList']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      default: components['responses']['Error']
+    }
+  }
+  uploadBackupKeys: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * Format: byte
+           * @description The key file
+           */
+          data: string
+        }
+      }
+    }
+    responses: {
+      /** @description The keys were added. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackupKeyAddResult']
+        }
+      }
+      /** @description Not base64 or no public key (codes: invalid_request, invalid_key). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      default: components['responses']['Error']
+    }
+  }
+  searchBackupKeys: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description A fingerprint, a long key ID (16 hex digits) or an email address. */
+          query: string
+        }
+      }
+    }
+    responses: {
+      /** @description The keys found; empty if none. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackupKeySearchResult']
+        }
+      }
+      /** @description Not a fingerprint, key ID or email address (code: invalid_query). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      /** @description No keyserver is configured (code: no_keyserver). */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description The keyserver failed (code: keyserver_error). */
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  addBackupKeyFromKeyserver: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @description 40 or 64 hex digits; spaces, colons and 0x are allowed. */
+          fingerprint: string
+        }
+      }
+    }
+    responses: {
+      /** @description The key was added. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['BackupKeyAddResult']
+        }
+      }
+      /** @description Not a fingerprint (code: invalid_query). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      /** @description The keyserver has no such key (code: not_found). */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description No keyserver is configured (code: no_keyserver). */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description The keyserver failed (code: keyserver_error). */
+      502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  deleteBackupKey: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        fingerprint: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Deleted. */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      /** @description No such key (code: not_found). */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description The key is in use (code: key_in_use). */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
   terminateUserSessions: {
     parameters: {
       query?: never
@@ -7574,6 +7947,7 @@ export interface operations {
         }
         content: {
           'text/plain': string
+          'application/pgp-encrypted': string
         }
       }
       401: components['responses']['Unauthorized']
@@ -7725,6 +8099,7 @@ export interface operations {
         }
         content: {
           'application/xml': string
+          'application/pgp-encrypted': string
         }
       }
       401: components['responses']['Unauthorized']

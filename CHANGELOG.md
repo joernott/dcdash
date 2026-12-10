@@ -6,6 +6,28 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-10
+
+### Added
+
+- Backups: OpenPGP encryption of the switch and firewall backups before they are committed and
+  pushed, per repository (`backups.<repository>.encrypt_to`). Unchanged configurations still
+  make no commit; a backup that can't be encrypted is not stored. Encrypted backups download
+  as `.asc` files.
+- Administration: the "Backup keys" page manages the keyring: upload key files, search and add
+  keys from a keyserver (`backups.keyserver`, default keys.openpgp.org), delete keys.
+  Permissions `system:core:backupkeys:read` and `:write`.
+
+### Changed
+
+- Switches: the dependency tree is a graph (d3-hierarchy, SVG): switches, ports and devices
+  from left to right, ports with many devices collapsed, redundant links dashed, zoom and
+  move. The tables are still there as "List".
+- Switches: the overview uses the full width, two rows per switch: the uplink (SFP) ports on
+  the left, then up to 24 columns of the other ports.
+- Dependencies: Go 1.27.5, Node.js 26.15.0, golang.org/x/crypto 0.61.0 (and other x/ modules),
+  golangci-lint 2.16.0, GoReleaser 2.20.5, oxlint 1.97.0, Vite 8.4.2, vue-i18n 11.4.27.
+
 ## [0.8.0] - 2026-12-08
 
 ### Upgrade notes
@@ -405,7 +427,8 @@ TOTP, roles and an audit log.
   [docs/security.md](https://github.com/joernott/dcdash/blob/v0.1.0/docs/security.md#security-review) for the results and the known
   limitations.
 
-[Unreleased]: https://github.com/joernott/dcdash/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/joernott/dcdash/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/joernott/dcdash/releases/tag/v0.9.0
 [0.8.0]: https://github.com/joernott/dcdash/releases/tag/v0.8.0
 [0.7.0]: https://github.com/joernott/dcdash/releases/tag/v0.7.0
 [0.6.0]: https://github.com/joernott/dcdash/releases/tag/v0.6.0

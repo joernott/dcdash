@@ -7,12 +7,15 @@ package backup
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -43,6 +46,9 @@ type Repo struct {
 
 	mu   sync.Mutex
 	repo *git.Repository
+	// keyring and recipients encrypt the files (task 22.2); no recipients: plain text.
+	keyring    *Keyring
+	recipients []string
 }
 
 // Result is the outcome of a commit.
@@ -198,9 +204,57 @@ func (r *Repo) Dir() string { return r.dir }
 // HasRemote reports whether the repository is pushed to an upstream.
 func (r *Repo) HasRemote() bool { return r.cfg.Remote != "" }
 
+// EncryptedExt is the extension of encrypted backup files (ASCII armored OpenPGP).
+const EncryptedExt = ".asc"
+
+// stateFile keeps the hashes of the plain texts of encrypted files, in the .git
+// directory, so that it is never committed or pushed.
+const stateFile = "dcdash-encrypted.json"
+
+// SetEncryption makes the repository encrypt its files to the keys with the
+// fingerprints (task 22.2); no fingerprints: plain text.
+func (r *Repo) SetEncryption(k *Keyring, fingerprints []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.keyring, r.recipients = k, slices.Clone(fingerprints)
+}
+
+// Encrypted reports whether the files are encrypted.
+func (r *Repo) Encrypted() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.encrypted()
+}
+
+func (r *Repo) encrypted() bool { return r.keyring != nil && len(r.recipients) > 0 }
+
+// Recipients returns the fingerprints the files are encrypted to.
+func (r *Repo) Recipients() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.recipients)
+}
+
+// StoredName returns the name a file has in the repository: with EncryptedExt
+// if the files are encrypted.
+func (r *Repo) StoredName(name string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.storedName(name)
+}
+
+func (r *Repo) storedName(name string) string {
+	if r.encrypted() {
+		return name + EncryptedExt
+	}
+	return name
+}
+
 // Commit writes the files (name to content), commits them if they changed and
 // pushes to the remote, if there is one. A failed push is reported in the
-// result, not as error: the commit stays and is pushed with the next one.
+// result, not as error: the commit stays and is pushed with the next one. With
+// encryption, the files are stored encrypted (name + EncryptedExt) and the plain
+// ones removed; if a file can't be encrypted, nothing is written.
 func (r *Repo) Commit(ctx context.Context, files map[string][]byte, message string) (Result, error) {
 	for name := range files {
 		if !fileName.MatchString(name) {
@@ -213,12 +267,31 @@ func (r *Repo) Commit(ctx context.Context, files map[string][]byte, message stri
 	if err != nil {
 		return Result{}, err
 	}
-	for name, data := range files {
-		if err := os.WriteFile(filepath.Join(r.dir, name), data, 0o600); err != nil {
-			return Result{}, fmt.Errorf("backup: %w", err)
+	// The contents are replaced when encrypted; the caller's map stays as it is.
+	files = maps.Clone(files)
+	var state map[string]string
+	if r.encrypted() {
+		if state, err = r.encryptFiles(files); err != nil {
+			return Result{}, err
 		}
-		if _, err := wt.Add(name); err != nil {
-			return Result{}, fmt.Errorf("backup: add %s: %w", name, err)
+	}
+	for name, data := range files {
+		stored, stale := name, name+EncryptedExt
+		if r.encrypted() {
+			stored, stale = name+EncryptedExt, name
+		}
+		if data != nil {
+			if err := os.WriteFile(filepath.Join(r.dir, stored), data, 0o600); err != nil {
+				return Result{}, fmt.Errorf("backup: %w", err)
+			}
+			if _, err := wt.Add(stored); err != nil {
+				return Result{}, fmt.Errorf("backup: add %s: %w", stored, err)
+			}
+		}
+		// The file in the other form (plain after switching encryption on, encrypted
+		// after switching it off) is removed.
+		if err := r.remove(wt, stale); err != nil {
+			return Result{}, err
 		}
 	}
 	st, err := wt.Status()
@@ -238,6 +311,11 @@ func (r *Repo) Commit(ctx context.Context, files map[string][]byte, message stri
 		res.Commit, res.Changed = h.String(), true
 		r.log.Info().Str("commit", res.Commit).Str("message", message).Msg("backup committed")
 	}
+	if state != nil {
+		if err := r.writeState(state); err != nil {
+			r.log.Warn().Err(err).Msg("hashes of the encrypted backups not saved")
+		}
+	}
 	if r.cfg.Remote != "" && res.Commit != "" {
 		if err := r.push(ctx); err != nil {
 			res.PushError = err.Error()
@@ -247,6 +325,61 @@ func (r *Repo) Commit(ctx context.Context, files map[string][]byte, message stri
 		}
 	}
 	return res, nil
+}
+
+// encryptFiles replaces the contents of the files with their encrypted form, or
+// with nil if the plain text and the keys are those of the stored file. It
+// returns the new hashes of the plain texts.
+func (r *Repo) encryptFiles(files map[string][]byte) (map[string]string, error) {
+	to, keys, err := r.keyring.Recipients(r.recipients, time.Now())
+	if err != nil {
+		return nil, fmt.Errorf("backup: not encrypted, nothing stored: %w", err)
+	}
+	state := r.readState()
+	for name, data := range files {
+		h := plainHash(keys, data)
+		if _, err := os.Stat(filepath.Join(r.dir, name+EncryptedExt)); err == nil && state[name] == h {
+			files[name] = nil
+			continue
+		}
+		enc, err := encrypt(data, name, to)
+		if err != nil {
+			return nil, err
+		}
+		files[name], state[name] = enc, h
+	}
+	return state, nil
+}
+
+// remove deletes a file from the worktree and the index, if it is there.
+func (r *Repo) remove(wt *git.Worktree, name string) error {
+	if _, err := os.Stat(filepath.Join(r.dir, name)); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if _, err := wt.Remove(name); err != nil {
+		// Not tracked: only on disk.
+		if err := os.Remove(filepath.Join(r.dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("backup: remove %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+func (r *Repo) readState() map[string]string {
+	state := map[string]string{}
+	data, err := os.ReadFile(filepath.Join(r.dir, ".git", stateFile)) //nolint:gosec // G304: below the repository
+	if err == nil {
+		_ = json.Unmarshal(data, &state)
+	}
+	return state
+}
+
+func (r *Repo) writeState(state map[string]string) error {
+	data, err := json.Marshal(state)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(r.dir, ".git", stateFile), data, 0o600)
 }
 
 // push pushes the current branch to the configured branch of the remote.

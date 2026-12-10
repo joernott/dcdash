@@ -36,6 +36,7 @@ export const navigation: NavItem[] = [
 export const adminNavigation: NavItem[] = [
   { name: 'audit', label: 'nav.audit', permission: PERMISSIONS.auditRead },
   { name: 'sessions', label: 'nav.sessions', permission: PERMISSIONS.sessionsRead },
+  { name: 'backup-keys', label: 'nav.backupKeys', permission: PERMISSIONS.backupKeysRead },
 ]
 
 /** Returns the entries the user may see. */

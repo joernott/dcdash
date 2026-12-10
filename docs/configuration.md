@@ -513,6 +513,9 @@ Backups of the switch and firewall configurations in git repositories below
 | `backups.switches.branch`, `backups.firewalls.branch` | string | `main` | Branch that is pushed. |
 | `backups.switches.ssh_key`, `backups.firewalls.ssh_key` | secret | none | Private SSH key (OpenSSH or PEM format, without passphrase) of the deploy key, usually `file:/etc/dcdash/...`. Required with a remote. |
 | `backups.switches.known_hosts`, `backups.firewalls.known_hosts` | string | none | Path of a `known_hosts` file with the host key of the git server. Required with a remote. |
+| `backups.switches.encrypt_to`, `backups.firewalls.encrypt_to` | list of strings | empty | Fingerprints of the OpenPGP keys the backups of the repository are encrypted to (40 or 64 hex digits; spaces, colons and `0x` are allowed). The keys must be in the keyring of dcdash, see [Encryption](backups.md#encryption). Empty: the backups are stored in plain text. |
+| `backups.keyserver` | string | `https://keys.openpgp.org` | Keyserver (HKPS) the keyring page searches, `https://host` or `hkps://host`. `none` turns the search off; uploading key files still works. |
+| `backups.keyserver_tls` | TLS client | none | TLS to the keyserver, for example `ca_file` for a keyserver with a private CA; the same keys as `<prefix>.tls` in [General rules](#general-rules). |
 
 ## directories
 

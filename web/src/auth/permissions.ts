@@ -92,4 +92,6 @@ export const PERMISSIONS = {
   auditRead: 'system:core:audit:read',
   sessionsRead: 'system:core:sessions:read',
   sessionsWrite: 'system:core:sessions:write',
+  backupKeysRead: 'system:core:backupkeys:read',
+  backupKeysWrite: 'system:core:backupkeys:write',
 } as const

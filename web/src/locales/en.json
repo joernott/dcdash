@@ -23,6 +23,7 @@
     "proxmox": "Proxmox",
     "audit": "Audit log",
     "sessions": "Sessions",
+    "backupKeys": "Backup keys",
     "logout": "Log out",
     "backHome": "Back to the overview",
     "dns": "DNS",
@@ -268,6 +269,55 @@
     "resetTotpHint": "For users who lost their device and their recovery codes. Directory users set up a new app at their next login; the break-glass account must be set up on the server.",
     "resetTotpText": "Reset the authenticator app of {user}? The user's recovery codes stop working as well, and all their sessions end.",
     "resetDone": "The authenticator app of {user} was reset."
+  },
+  "backupKeys": {
+    "hint": "The backups of switches and firewalls are encrypted with OpenPGP to the keys listed in backups.switches.encrypt_to and backups.firewalls.encrypt_to of the configuration. Those keys must be in this keyring. dcdash only has the public keys: decrypting a backup needs one of the private keys.",
+    "key": "Key",
+    "algorithm": "Algorithm",
+    "created": "Created",
+    "expires": "Expires",
+    "never": "never",
+    "state": "State",
+    "usedBy": "Encrypts",
+    "actions": "Actions",
+    "empty": "The keyring is empty.",
+    "states": {
+      "ok": "valid",
+      "revoked": "revoked",
+      "expired": "expired",
+      "noEncryption": "no encryption key"
+    },
+    "repositories": {
+      "switches": "switch backups",
+      "firewalls": "firewall backups"
+    },
+    "problemsTitle": "Backups that can't be encrypted",
+    "problems": {
+      "missing": "The {repository} are encrypted to {fingerprint}, but that key is not in the keyring. Those backups fail until it is added.",
+      "revoked": "The {repository} are encrypted to {fingerprint}, but that key is revoked. Those backups fail until the configuration is changed.",
+      "expired": "The {repository} are encrypted to {fingerprint}, but that key has expired. Those backups fail until an extended key is added.",
+      "noEncryption": "The {repository} are encrypted to {fingerprint}, but that key has no valid encryption key. Those backups fail until an updated key is added."
+    },
+    "addTitle": "Add keys",
+    "file": "Key file",
+    "fileHint": "Public keys, armored (.asc) or binary (.gpg). Private keys are refused.",
+    "upload": "Upload",
+    "search": "Search the keyserver",
+    "searchHint": "Fingerprint, long key ID or email address, on {keyserver}",
+    "searchButton": "Search",
+    "noKeyserver": "The keyserver search is off (backups.keyserver: none).",
+    "notFound": "The keyserver has no key for this search.",
+    "found": "Keys on the keyserver",
+    "checkFingerprint": "Compare the fingerprint with one you got from the owner of the key before you add it.",
+    "add": "Add",
+    "update": "Update",
+    "added": "The key of {name} was added.",
+    "replaced": "The key of {name} was updated.",
+    "delete": "Delete the key of {name}",
+    "deleteTitle": "Delete key",
+    "deleteText": "Delete the key of {name} ({fingerprint}) from the keyring? Backups that were encrypted to it stay readable with its private key.",
+    "deleteButton": "Delete",
+    "deleted": "The key of {name} was deleted."
   },
   "forbidden": {
     "title": "No access",
@@ -990,7 +1040,7 @@
       "macs": "Find a device"
     },
     "overview": {
-      "hint": "All switches like their front panels: odd ports above, even ports below, the SFP ports on the right.",
+      "hint": "All switches like their front panels: the SFP (uplink) ports on the left, then the other ports, odd ports above, even ports below.",
       "legend": "▲ up, ▼ no link or disabled; the number is the VLAN, underlined and italic for the native VLAN of a trunk.",
       "vlan": "VLAN {vlan}",
       "trunk": "trunk, native VLAN {vlan}",
@@ -1026,7 +1076,18 @@
       "vm": "VM",
       "device": "device",
       "owner": "{name} ({interface}), {kind}",
-      "lldpName": "LLDP: {name}"
+      "lldpName": "LLDP: {name}",
+      "views": "Views of the dependency tree",
+      "graph": "Graph",
+      "list": "List",
+      "graphLabel": "Graph of the dependency tree",
+      "graphHint": "Click a port to show or hide its devices. Hover over a node for details. Drag the background to move the graph; Ctrl + mouse wheel zooms. Dashed lines are further links between switches.",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit to the window",
+      "expandAll": "Show all devices",
+      "collapseAll": "Hide all devices",
+      "redundant": "Further link to {name}"
     },
     "info": {
       "model": "Model",
@@ -1157,6 +1218,10 @@
     "invalid_port": "The port change is invalid: {message}",
     "invalid_vlan": "The VLAN is invalid: {message}",
     "invalid_query": "The search is invalid: {message}",
+    "invalid_key": "The file is not usable: {message}",
+    "no_keyserver": "No keyserver is configured.",
+    "keyserver_error": "The keyserver failed: {message}",
+    "key_in_use": "The key is in use: {message}",
     "vlan_in_use": "The VLAN is still in use: {message}",
     "default_vlan": "VLAN 1 cannot be deleted.",
     "rejected": "The server did not accept the change: {message}",

@@ -137,6 +137,12 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	}
 	// Backups of switches and firewalls (tasks 19.3–19.6).
 	var backupJobs []backup.Job
+	// The keyring the backups are encrypted with (task 22.2), and the repositories by name.
+	keyring, err := backup.OpenKeyring(filepath.Join(cfg.DataDir, "backups", "keyring.asc"))
+	if err != nil {
+		return nil, err
+	}
+	backupRepos := map[string]*backup.Repo{}
 	if len(cfg.Firewalls) > 0 {
 		fwSvc, err := firewalls.NewService(cfg.Firewalls, auditLog, log)
 		if err != nil {
@@ -146,6 +152,8 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		if err != nil {
 			return nil, err
 		}
+		repo.SetEncryption(keyring, cfg.Backups.Firewalls.Recipients())
+		backupRepos["firewalls"] = repo
 		fwSvc.SetBackups(repo)
 		backupJobs = append(backupJobs, fwSvc.BackupJob())
 		a.statusChecks = append(a.statusChecks, fwSvc.StatusChecks()...)
@@ -170,12 +178,22 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		if err != nil {
 			return nil, err
 		}
+		repo.SetEncryption(keyring, cfg.Backups.Switches.Recipients())
+		backupRepos["switches"] = repo
 		swSvc.SetBackups(repo)
 		backupJobs = append(backupJobs, swSvc.BackupJob())
 		a.statusChecks = append(a.statusChecks, swSvc.StatusChecks()...)
 		a.routes = append(a.routes, swSvc.Register)
 		a.closers = append(a.closers, swSvc.Close)
 		switchSvc = swSvc
+	}
+	if len(backupRepos) > 0 {
+		keys, err := backup.NewKeys(keyring, cfg.Backups, backupRepos, auditLog, log)
+		if err != nil {
+			return nil, err
+		}
+		keys.WarnUnusable()
+		a.routes = append(a.routes, keys.Register)
 	}
 	if h, m, ok := cfg.Backups.ScheduleTime(); ok && len(backupJobs) > 0 {
 		daily := backup.Daily(h, m, log.With().Str("component", "backup").Logger(), backupJobs...)

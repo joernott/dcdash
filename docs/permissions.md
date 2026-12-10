@@ -152,6 +152,8 @@ Instance: always `core`.
 | `system:core:audit:read` | Reading the audit log |
 | `system:core:sessions:read` | Listing the sessions of all users |
 | `system:core:sessions:write` | Terminating the sessions of other users |
+| `system:core:backupkeys:read` | Seeing the keyring the backups are encrypted with ([backups.md](backups.md#encryption)) |
+| `system:core:backupkeys:write` | Adding keys to the keyring (file or keyserver) and deleting them |
 
 Resetting another user's authenticator app is reserved for the `root` role.
 

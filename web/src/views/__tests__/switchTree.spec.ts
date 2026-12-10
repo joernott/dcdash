@@ -71,7 +71,8 @@ const topology = {
   links: [{ a: 'acc1', aPort: '1/1/49', b: 'core', bPort: '1/1/1' }],
 }
 
-async function setup(body: unknown = topology, status = 200) {
+async function setup(body: unknown = topology, status = 200, view = 'list') {
+  localStorage.setItem('dcdash.switchTreeView', view)
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -135,5 +136,70 @@ describe('SwitchTreeView', () => {
     w.unmount()
     w = await setup(apiError('upstream_error'), 502)
     expect(w.find('[role="alert"]').exists()).toBe(true)
+  })
+
+  it('shows the graph by default and switches to the list', async () => {
+    const w = await setup(topology, 200, 'graph')
+    const tabs = w.findAll('[role="tab"]')
+    expect(tabs.map((x) => [x.text(), x.attributes('aria-selected')])).toEqual([
+      ['Graph', 'true'],
+      ['List', 'false'],
+    ])
+    const svg = w.find('svg[aria-label="Graph of the dependency tree"]')
+    const kinds = (k: string) =>
+      svg.findAll(`[data-kind="${k}"]`).map((n) => n.attributes('data-node'))
+    expect(kinds('switch')).toEqual(['s:core', 's:sw4', 's:acc1'])
+    expect(kinds('port')).toEqual(['p:core:1/1/1', 'p:core:1/1/3', 'p:acc1:1/1/2'])
+    expect(kinds('device')).toHaveLength(3)
+    // A device shows MAC, address and NetBox name, with the details in its tooltip.
+    const app1 = svg.find('[data-node="p:acc1:1/1/2:bc:24:11:00:00:01|"]')
+    expect(app1.findAll('tspan').map((x) => x.text())).toEqual([
+      'bc:24:11:00:00:01',
+      '192.0.2.10',
+      'app1 (eth0), VM',
+    ])
+    expect(app1.find('title').text()).toBe(
+      'bc:24:11:00:00:01\nIP addresses: 192.0.2.10\nNetBox: app1 (eth0), VM\nVLAN: 10, 20',
+    )
+    expect(svg.find('[data-node="s:acc1"] title').text()).toContain('port 1/1/49 → core port 1/1/1')
+    expect(svg.find('[data-node="s:sw4"] title').text()).toContain('switch not reachable')
+    expect(svg.findAll('path[data-edge="tree"]')).toHaveLength(7)
+
+    // A port with devices closes and opens.
+    const port = () => svg.find('[data-node="p:acc1:1/1/2"] [role="button"]')
+    expect(port().attributes('aria-expanded')).toBe('true')
+    await port().trigger('click')
+    expect(port().attributes('aria-expanded')).toBe('false')
+    expect(kinds('device')).toHaveLength(1)
+    await port().trigger('keydown', { key: 'Enter' })
+    expect(kinds('device')).toHaveLength(3)
+    // A port without devices is no button.
+    expect(svg.find('[data-node="p:core:1/1/1"] [role="button"]').exists()).toBe(false)
+
+    // Zoom.
+    expect(w.find('[data-zoom]').text()).toBe('100 %')
+    await w.find('button[aria-label="Zoom in"]').trigger('click')
+    expect(w.find('[data-zoom]').text()).toBe('125 %')
+    await w.find('button[aria-label="Zoom out"]').trigger('click')
+    await w.find('button[aria-label="Zoom out"]').trigger('click')
+    expect(w.find('[data-zoom]').text()).toBe('90 %')
+
+    // The filter: only what matches.
+    await w.find('input[inputmode="search"]').setValue('app1')
+    expect(kinds('device')).toHaveLength(1)
+    expect(kinds('port')).toEqual(['p:core:1/1/1', 'p:acc1:1/1/2'])
+
+    await tabs[1]!.trigger('click')
+    expect(localStorage.getItem('dcdash.switchTreeView')).toBe('list')
+    expect(w.find('svg[aria-label="Graph of the dependency tree"]').exists()).toBe(false)
+    expect(w.find('ul[aria-label="Dependency tree of the switches"]').exists()).toBe(true)
+  })
+
+  it('opens a switch from the graph', async () => {
+    const w = await setup(topology, 200, 'graph')
+    const router = w.vm.$router
+    await w.find('[data-node="s:acc1"] a').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/switches/acc1')
   })
 })

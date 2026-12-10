@@ -68,9 +68,11 @@ repeats the request. dcdash logs out when it stops.
 
 ## Overview
 
-The Switches page shows all switches at a glance, laid out like their front panels: per
-switch two rows (four for a 48-port switch, two more per stack member), ports 1 and 2 in the
-first column, 3 and 4 in the second and so on, the SFP ports in the last two columns. Each
+The Switches page shows all switches at a glance over the full width, laid out like their
+front panels: per switch two rows (two more per stack member). The SFP (uplink) ports come
+first, in two columns (25 and 26, 27 and 28 on a 24-port switch; 49 to 52 on a 48-port
+switch), then a small gap and up to 24 columns of the other ports: 1 and 2 in the first
+column, 3 and 4 in the second and so on. Each
 port shows ▲ (up) or ▼ (no link or disabled) and its VLAN; the native VLAN of a trunk is
 underlined and italic. The first column has the switch name (to its details page with the ports and VLANs) and the UI
 and SSH buttons. Columns a smaller switch doesn't have stay empty.
@@ -154,6 +156,19 @@ management address (the host of its `url`). The root is the switch with the most
 other switches; "Root" chooses another one, and the browser remembers it. Every other switch
 hangs below the first switch that reaches it. Redundant links appear as "Also connected".
 Switches without a link to the others form trees of their own.
+
+The tree shows as a **graph** at first; "List" shows it as tables instead, which is easier
+to read with a screen reader, and the browser remembers the choice. The graph is laid out
+with [d3-hierarchy](https://d3js.org/d3-hierarchy/cluster) and drawn as SVG, from left to
+right: each switch, then its ports, then the switches and devices on each port. Every leaf
+has a row of its own. A device shows its MAC address, its IP addresses and its name;
+hovering over a node shows the details (VLANs, LLDP name, the link to the parent switch).
+Ports with more than five devices start collapsed (a filled circle); a click, Enter or Space
+opens and closes them, and "Show all devices" and "Hide all devices" do it for all ports.
+With a filter, all ports are open and show only what matches. Further links between
+switches (redundant links) are dashed lines from the port to the other switch. The graph
+moves by dragging its background and zooms with the buttons or Ctrl + mouse wheel; "Fit to
+the window" shows all of it. A switch name opens its details page.
 
 The leaves are the devices on the ports of each switch:
 

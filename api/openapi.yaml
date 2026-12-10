@@ -487,6 +487,188 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/backups/keys:
+    get:
+      tags: [admin]
+      operationId: listBackupKeys
+      summary: List the keyring of the backups
+      description: |
+        The OpenPGP public keys the backups can be encrypted to (task 22.2), with the
+        repositories that encrypt to each one, and the recipients configured in
+        `backups.<repository>.encrypt_to` with the reason one can't be used. Requires
+        `system:core:backupkeys:read`.
+      responses:
+        "200":
+          description: The keyring.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupKeyList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [admin]
+      operationId: uploadBackupKeys
+      summary: Add keys from a file
+      description: |
+        Adds the public keys of a key file (armored or binary, base64 encoded in `data`, at most
+        20 keys). A key that is already there is replaced. Private keys are refused
+        (`invalid_key`). Requires `system:core:backupkeys:write`; audited as `backup.key.add`.
+      security:
+        - { session: [], csrf: [] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              additionalProperties: false
+              properties:
+                data: { type: string, format: byte, description: The key file, base64 encoded. }
+      responses:
+        "200":
+          description: The keys were added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupKeyAddResult" }
+        "400":
+          description: "Not base64 or no public key (codes: invalid_request, invalid_key)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/backups/keys/search:
+    post:
+      tags: [admin]
+      operationId: searchBackupKeys
+      summary: Search the keyserver
+      description: |
+        Looks keys up on `backups.keyserver` (HKPS, `op=get`) by fingerprint, long key ID or
+        email address, without adding them. Requires `system:core:backupkeys:write`.
+        `no_keyserver` (409) if the search is off, `keyserver_error` (502) if the keyserver
+        fails.
+      security:
+        - { session: [], csrf: [] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              additionalProperties: false
+              properties:
+                query: { type: string, description: "A fingerprint, a long key ID (16 hex digits) or an email address." }
+      responses:
+        "200":
+          description: The keys found; empty if none.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupKeySearchResult" }
+        "400":
+          description: "Not a fingerprint, key ID or email address (code: invalid_query)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "No keyserver is configured (code: no_keyserver)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "502":
+          description: "The keyserver failed (code: keyserver_error)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/backups/keys/keyserver:
+    post:
+      tags: [admin]
+      operationId: addBackupKeyFromKeyserver
+      summary: Add a key from the keyserver
+      description: |
+        Fetches the key with the fingerprint from the keyserver and adds it; other keys in the
+        answer are ignored. Requires `system:core:backupkeys:write`; audited as `backup.key.add`.
+      security:
+        - { session: [], csrf: [] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fingerprint]
+              additionalProperties: false
+              properties:
+                fingerprint: { type: string, description: "40 or 64 hex digits; spaces, colons and 0x are allowed." }
+      responses:
+        "200":
+          description: The key was added.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BackupKeyAddResult" }
+        "400":
+          description: "Not a fingerprint (code: invalid_query)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: "The keyserver has no such key (code: not_found)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "409":
+          description: "No keyserver is configured (code: no_keyserver)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "502":
+          description: "The keyserver failed (code: keyserver_error)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/backups/keys/{fingerprint}:
+    delete:
+      tags: [admin]
+      operationId: deleteBackupKey
+      summary: Delete a key from the keyring
+      description: |
+        Requires `system:core:backupkeys:write`; audited as `backup.key.delete`. A key that a
+        repository encrypts to can't be deleted (`key_in_use`, 409).
+      security:
+        - { session: [], csrf: [] }
+      parameters:
+        - { name: fingerprint, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Deleted.
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: "No such key (code: not_found)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "409":
+          description: "The key is in use (code: key_in_use)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        default:
+          $ref: "#/components/responses/Error"
+
   /api/v1/admin/users/{username}/sessions:
     delete:
       tags: [admin]
@@ -2514,7 +2696,8 @@ paths:
       operationId: downloadSwitchBackup
       summary: Download the last backup of a switch
       description: |
-        The last stored backup as a file (`<name>.cfg`). It contains secrets, so it needs
+        The last stored backup as a file (`<name>.cfg`; `<name>.cfg.asc`, encrypted, if the
+        repository is encrypted, see `backups.switches.encrypt_to`). It contains secrets, so it needs
         `switch:<name>:backup:write` like creating one. Audited as `switch.backup.download`;
         `no_backup` (404) if there is none yet.
       parameters:
@@ -2524,6 +2707,8 @@ paths:
           description: The backup file.
           content:
             text/plain:
+              schema: { type: string, format: binary }
+            application/pgp-encrypted:
               schema: { type: string, format: binary }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2643,7 +2828,8 @@ paths:
       operationId: downloadFirewallBackup
       summary: Download the last backup of a firewall
       description: |
-        The last stored backup as a file (`<name>.xml`). It contains secrets, so it needs
+        The last stored backup as a file (`<name>.xml`; `<name>.xml.asc`, encrypted, if the
+        repository is encrypted, see `backups.firewalls.encrypt_to`). It contains secrets, so it needs
         `firewall:<name>:backup:write` like creating one. Audited as `firewall.backup.download`;
         `no_backup` (404) if there is none yet.
       parameters:
@@ -2653,6 +2839,8 @@ paths:
           description: The backup file.
           content:
             application/xml:
+              schema: { type: string, format: binary }
+            application/pgp-encrypted:
               schema: { type: string, format: binary }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -4349,13 +4537,73 @@ components:
             ui: { type: string }
             ssh: { type: string }
 
+    BackupKey:
+      type: object
+      description: An OpenPGP public key of the keyring of the backups.
+      required: [fingerprint, keyId, userIds, algorithm, created, revoked, expired, canEncrypt]
+      properties:
+        fingerprint: { type: string, description: Upper-case hex. }
+        keyId: { type: string, description: The long key ID. }
+        userIds: { type: array, items: { type: string } }
+        algorithm: { type: string, example: EdDSA }
+        bits: { type: integer, description: Key size of RSA, DSA and ElGamal keys. }
+        created: { type: string, format: date-time }
+        expires: { type: string, format: date-time }
+        revoked: { type: boolean }
+        expired: { type: boolean }
+        canEncrypt: { type: boolean, description: The key has a valid encryption (sub)key now. }
+    BackupKeyList:
+      type: object
+      required: [keys, recipients, keyserver]
+      properties:
+        keys:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/BackupKey"
+              - type: object
+                required: [usedBy]
+                properties:
+                  usedBy: { type: array, items: { type: string }, description: The repositories that encrypt to the key. }
+        recipients:
+          type: array
+          description: The configured recipients of the repositories.
+          items:
+            type: object
+            required: [repository, fingerprint]
+            properties:
+              repository: { type: string, enum: [firewalls, switches] }
+              fingerprint: { type: string }
+              problem:
+                type: string
+                enum: [missing, revoked, expired, noEncryption]
+                description: Why the key can't be used; absent if it can.
+        keyserver: { type: string, description: The keyserver of the search; empty if it is off. }
+    BackupKeySearchResult:
+      type: object
+      required: [keys]
+      properties:
+        keys: { type: array, items: { $ref: "#/components/schemas/BackupKey" } }
+    BackupKeyAddResult:
+      type: object
+      required: [added]
+      properties:
+        added:
+          type: array
+          items:
+            allOf:
+              - $ref: "#/components/schemas/BackupKey"
+              - type: object
+                required: [replaced]
+                properties:
+                  replaced: { type: boolean, description: The key was in the keyring and was replaced. }
     BackupResult:
       type: object
       description: The backup of a switch or firewall in its git repository.
       required: [name, file, commit, changed, pushed]
       properties:
         name: { type: string, description: The switch or firewall. }
-        file: { type: string, description: "The file in the repository, <name>.cfg or <name>.xml.", examples: [sw1.cfg] }
+        file: { type: string, description: "The file in the repository, <name>.cfg or <name>.xml; with .asc if the repository is encrypted (backups.<repository>.encrypt_to).", examples: [sw1.cfg] }
         commit: { type: string, description: The commit with the file; the previous one if nothing changed. }
         changed: { type: boolean, description: False if the configuration was unchanged (no new commit). }
         pushed: { type: boolean, description: The commit is on the upstream; false without upstream. }

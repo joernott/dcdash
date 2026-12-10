@@ -11,6 +11,7 @@ import LinkButtons from '@/components/ui/LinkButtons.vue'
 import {
   OVERVIEW_COLUMNS,
   overviewLayout,
+  SFP_COLUMNS,
   portState,
   type SwitchInfo,
   type SwitchPort,
@@ -18,8 +19,9 @@ import {
 import { systemStyle } from '@/systems'
 
 /**
- * All switches at a glance, laid out like their front panels: per switch one row for the odd
- * and one for the even ports, the SFP ports at the end. Each port shows an arrow (up or down)
+ * All switches at a glance, laid out like their front panels, over the full width (task 22.3):
+ * per switch one row for the odd and one for the even ports, the SFP (uplink) ports first,
+ * then a small gap and up to 24 columns of copper ports. Each port shows an arrow (up or down)
  * and its VLAN.
  */
 // unsaved: whether the configuration of a switch is not saved, by name (task 21.2).
@@ -86,30 +88,34 @@ defineExpose({ load })
 <template>
   <div class="flex flex-col gap-3">
     <p class="text-sm text-fg-muted">{{ t('switches.overview.hint') }}</p>
-    <!-- One box per switch, as wide as its front panel, in the switch colors, with a small gap
-         between the switches (task 21.1). The name column has a fixed width, so the port columns
-         of all switches line up. -->
+    <!-- One box per switch over the full width, in the switch colors, with a small gap between
+         the switches (task 21.1). The table has fixed columns, so the port columns of all
+         switches line up (task 22.3). -->
     <div class="flex flex-col gap-2">
       <div
         v-for="b in blocks"
         :key="b.sw.name"
-        class="w-fit max-w-full overflow-x-auto rounded-md border border-border"
+        class="w-full overflow-x-auto rounded-md border border-border"
         :style="systemStyle('switch')"
       >
-        <table class="text-center text-xs">
+        <table class="w-full min-w-[70rem] table-fixed text-center text-xs">
           <caption class="sr-only">
             {{
               t('switches.overview.caption', { name: b.sw.name })
             }}
           </caption>
+          <colgroup>
+            <col class="w-44" />
+            <col v-for="c in OVERVIEW_COLUMNS" :key="c" />
+          </colgroup>
           <thead class="sr-only">
             <tr>
               <th scope="col">{{ t('switches.switch') }}</th>
               <th v-for="c in OVERVIEW_COLUMNS" :key="c" scope="col">
                 {{
-                  c > 12
-                    ? t('switches.overview.sfpColumn', { n: c - 12 })
-                    : t('switches.overview.column', { n: c })
+                  c <= SFP_COLUMNS
+                    ? t('switches.overview.sfpColumn', { n: c })
+                    : t('switches.overview.column', { n: c - SFP_COLUMNS })
                 }}
               </th>
             </tr>
@@ -150,8 +156,8 @@ defineExpose({ load })
               <td
                 v-for="(p, c) in row"
                 :key="c"
-                class="min-w-10 px-1 py-0.5"
-                :class="c === 12 ? 'border-l border-border' : ''"
+                class="px-1 py-0.5"
+                :class="c === SFP_COLUMNS ? 'border-l-8 border-l-surface' : ''"
               >
                 <template v-if="p">
                   <span class="sr-only">{{ label(p) }}</span>

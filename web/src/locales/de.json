@@ -23,6 +23,7 @@
     "proxmox": "Proxmox",
     "audit": "Audit-Log",
     "sessions": "Sitzungen",
+    "backupKeys": "Sicherungsschlüssel",
     "logout": "Abmelden",
     "backHome": "Zurück zur Übersicht",
     "dns": "DNS",
@@ -268,6 +269,55 @@
     "resetTotpHint": "Für Benutzer, die ihr Gerät und ihre Wiederherstellungscodes verloren haben. Verzeichnisbenutzer richten bei der nächsten Anmeldung eine neue App ein; das Notfallkonto muss auf dem Server eingerichtet werden.",
     "resetTotpText": "Die Authenticator-App von {user} zurücksetzen? Auch die Wiederherstellungscodes werden ungültig, und alle Sitzungen der Person werden beendet.",
     "resetDone": "Die Authenticator-App von {user} wurde zurückgesetzt."
+  },
+  "backupKeys": {
+    "hint": "Die Sicherungen von Switches und Firewalls werden mit OpenPGP für die Schlüssel verschlüsselt, die in backups.switches.encrypt_to und backups.firewalls.encrypt_to der Konfiguration stehen. Diese Schlüssel müssen in diesem Schlüsselbund sein. dcdash hat nur die öffentlichen Schlüssel: Zum Entschlüsseln einer Sicherung braucht man einen der privaten Schlüssel.",
+    "key": "Schlüssel",
+    "algorithm": "Algorithmus",
+    "created": "Erstellt",
+    "expires": "Läuft ab",
+    "never": "nie",
+    "state": "Zustand",
+    "usedBy": "Verschlüsselt",
+    "actions": "Aktionen",
+    "empty": "Der Schlüsselbund ist leer.",
+    "states": {
+      "ok": "gültig",
+      "revoked": "widerrufen",
+      "expired": "abgelaufen",
+      "noEncryption": "kein Verschlüsselungsschlüssel"
+    },
+    "repositories": {
+      "switches": "Switch-Sicherungen",
+      "firewalls": "Firewall-Sicherungen"
+    },
+    "problemsTitle": "Sicherungen, die nicht verschlüsselt werden können",
+    "problems": {
+      "missing": "Die {repository} werden für {fingerprint} verschlüsselt, aber dieser Schlüssel ist nicht im Schlüsselbund. Diese Sicherungen schlagen fehl, bis er hinzugefügt ist.",
+      "revoked": "Die {repository} werden für {fingerprint} verschlüsselt, aber dieser Schlüssel ist widerrufen. Diese Sicherungen schlagen fehl, bis die Konfiguration geändert ist.",
+      "expired": "Die {repository} werden für {fingerprint} verschlüsselt, aber dieser Schlüssel ist abgelaufen. Diese Sicherungen schlagen fehl, bis ein verlängerter Schlüssel hinzugefügt ist.",
+      "noEncryption": "Die {repository} werden für {fingerprint} verschlüsselt, aber dieser Schlüssel hat keinen gültigen Verschlüsselungsschlüssel. Diese Sicherungen schlagen fehl, bis ein aktualisierter Schlüssel hinzugefügt ist."
+    },
+    "addTitle": "Schlüssel hinzufügen",
+    "file": "Schlüsseldatei",
+    "fileHint": "Öffentliche Schlüssel, ASCII (.asc) oder binär (.gpg). Private Schlüssel werden abgelehnt.",
+    "upload": "Hochladen",
+    "search": "Auf dem Keyserver suchen",
+    "searchHint": "Fingerprint, lange Schlüssel-ID oder E-Mail-Adresse, auf {keyserver}",
+    "searchButton": "Suchen",
+    "noKeyserver": "Die Suche auf dem Keyserver ist ausgeschaltet (backups.keyserver: none).",
+    "notFound": "Der Keyserver hat keinen Schlüssel für diese Suche.",
+    "found": "Schlüssel auf dem Keyserver",
+    "checkFingerprint": "Vergleichen Sie den Fingerprint mit einem, den Sie vom Besitzer des Schlüssels haben, bevor Sie ihn hinzufügen.",
+    "add": "Hinzufügen",
+    "update": "Aktualisieren",
+    "added": "Der Schlüssel von {name} wurde hinzugefügt.",
+    "replaced": "Der Schlüssel von {name} wurde aktualisiert.",
+    "delete": "Den Schlüssel von {name} löschen",
+    "deleteTitle": "Schlüssel löschen",
+    "deleteText": "Den Schlüssel von {name} ({fingerprint}) aus dem Schlüsselbund löschen? Sicherungen, die für ihn verschlüsselt wurden, bleiben mit seinem privaten Schlüssel lesbar.",
+    "deleteButton": "Löschen",
+    "deleted": "Der Schlüssel von {name} wurde gelöscht."
   },
   "forbidden": {
     "title": "Kein Zugriff",
@@ -990,7 +1040,7 @@
       "macs": "Gerät finden"
     },
     "overview": {
-      "hint": "Alle Switches wie ihre Frontseite: ungerade Ports oben, gerade Ports unten, die SFP-Ports rechts.",
+      "hint": "Alle Switches wie ihre Frontseite: links die SFP-Ports (Uplinks), dann die übrigen Ports, ungerade oben, gerade unten.",
       "legend": "▲ aktiv, ▼ keine Verbindung oder abgeschaltet; die Zahl ist das VLAN, unterstrichen und kursiv beim nativen VLAN eines Trunks.",
       "vlan": "VLAN {vlan}",
       "trunk": "Trunk, natives VLAN {vlan}",
@@ -1026,7 +1076,18 @@
       "vm": "VM",
       "device": "Gerät",
       "owner": "{name} ({interface}), {kind}",
-      "lldpName": "LLDP: {name}"
+      "lldpName": "LLDP: {name}",
+      "views": "Ansichten des Abhängigkeitsbaums",
+      "graph": "Grafik",
+      "list": "Liste",
+      "graphLabel": "Grafik des Abhängigkeitsbaums",
+      "graphHint": "Ein Klick auf einen Port zeigt oder verbirgt seine Geräte. Details zeigt der Tooltip eines Knotens. Den Hintergrund ziehen, um die Grafik zu verschieben; Strg + Mausrad zoomt. Gestrichelte Linien sind weitere Verbindungen zwischen Switches.",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern",
+      "fit": "An das Fenster anpassen",
+      "expandAll": "Alle Geräte zeigen",
+      "collapseAll": "Alle Geräte verbergen",
+      "redundant": "Weitere Verbindung zu {name}"
     },
     "info": {
       "model": "Modell",
@@ -1157,6 +1218,10 @@
     "invalid_port": "Die Änderung des Ports ist ungültig: {message}",
     "invalid_vlan": "Das VLAN ist ungültig: {message}",
     "invalid_query": "Die Suche ist ungültig: {message}",
+    "invalid_key": "Die Datei ist nicht verwendbar: {message}",
+    "no_keyserver": "Es ist kein Keyserver konfiguriert.",
+    "keyserver_error": "Der Keyserver hat einen Fehler gemeldet: {message}",
+    "key_in_use": "Der Schlüssel wird verwendet: {message}",
     "vlan_in_use": "Das VLAN wird noch verwendet: {message}",
     "default_vlan": "VLAN 1 kann nicht gelöscht werden.",
     "rejected": "Der Server hat die Änderung nicht übernommen: {message}",

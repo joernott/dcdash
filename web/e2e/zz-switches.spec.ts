@@ -2,6 +2,8 @@
 // The switch pages against the switch fake (test/cxfake, see server.sh), whose device is in
 // the NetBox fake: bob may read sw1, change port 1/1/5 and VLANs from 4000 (role
 // switch-operator) and assign projects (role netbox-user).
+import { readFile } from 'node:fs/promises'
+
 import { expect, test } from '@playwright/test'
 
 import { expectAccessible } from './a11y'
@@ -43,6 +45,19 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
   await page.getByRole('button', { name: 'Dependency tree' }).click()
   await expect(page).toHaveURL(/\/switches-tree$/)
   await expect(page.getByRole('heading', { name: 'Dependency tree of the switches' })).toBeVisible()
+  // The graph (task 22.1) first: the device with its address, a port that closes.
+  const graph = page.getByRole('group', { name: 'Graph of the dependency tree' })
+  const leaf = graph.locator('[data-node="p:sw1:1/1/2:bc:24:11:00:00:01|"]')
+  await expect(leaf).toContainText('192.0.2.10')
+  const port = graph.locator('[data-node="p:sw1:1/1/2"] [role="button"]')
+  await expect(port).toHaveAttribute('aria-expanded', 'true')
+  await port.click()
+  await expect(leaf).toHaveCount(0)
+  await port.press('Enter')
+  await expect(leaf).toBeVisible()
+  await expectAccessible(page, 'Switch dependency graph')
+  await page.screenshot({ path: '../.e2e/screenshots/switches-tree-graph.png', fullPage: true })
+  await page.getByRole('tab', { name: 'List' }).click()
   const tree = page.getByRole('region', { name: 'sw1' })
   const app1 = tree.getByRole('table', { name: 'Devices on sw1 port 1/1/2' })
   await expect(app1.getByRole('row').filter({ hasText: 'bc:24:11:00:00:01' })).toContainText(
@@ -54,6 +69,7 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
   await page.getByLabel('Filter devices').fill('')
   await expectAccessible(page, 'Switch dependency tree')
   await page.screenshot({ path: '../.e2e/screenshots/switches-tree.png', fullPage: true })
+  await page.getByRole('tab', { name: 'Graph' }).click()
   await page.getByRole('link', { name: '← All switches' }).click()
   await expect(page).toHaveURL(/\/switches$/)
 
@@ -108,10 +124,15 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
     .click()
   await expect(page.getByText('VLAN 4001 was deleted.')).toBeVisible()
 
-  // Backups (task 19.4): the running configuration is stored in git and downloaded.
+  // Backups (task 19.4): the running configuration is stored in git and downloaded, encrypted
+  // to the key that zz-backup-keys.spec.ts added (task 22.2).
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Back up sw1 and download the backup' }).click()
-  expect((await download).suggestedFilename()).toBe('sw1.cfg')
+  const file = await download
+  expect(file.suggestedFilename()).toBe('sw1.cfg.asc')
+  const text = await readFile((await file.path())!, 'utf8')
+  expect(text).toMatch(/^-----BEGIN PGP MESSAGE-----/)
+  expect(text).not.toContain('hostname')
   await expect(
     page.getByText('The configuration of sw1 was backed up and downloaded.'),
   ).toBeVisible()
