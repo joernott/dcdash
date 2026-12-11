@@ -55,7 +55,7 @@ These apply to every task:
 | 21 | `sprint/21-switch-ui-console` | Switch overview spacing; unsaved configuration indicator; text input for the Proxmox console; NetBox VMID lookup check; templates on the NetBox page; switch dependency tree | v0.8.0 | done |
 | 22 | `sprint/22-switch-tree-graph` | Switch dependency tree as a graph; encrypted backups; switch overview layout | v0.9.0 | done |
 | 23 | `sprint/23-bind-key-files` | BIND key files for TSIG; key material as secrets; graph display modes, full screen and PNG | v0.10.0 | done |
-| 24 | `sprint/24-workflow-engine` | Workflow engine: BPMN subset in YAML/JSON, action registry, persistent instances | v0.11.0 | planning |
+| 24 | `sprint/24-workflow-engine` | Workflow engine: BPMN subset in YAML/JSON, action registry, persistent instances | v0.11.0 | in progress |
 | 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | planned |
 | 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view, **v0.11.0** | v0.11.0 | planned |
 | 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events, **v0.12.0** | v0.12.0 | planned |
@@ -890,16 +890,16 @@ changed decision amends the sprints.
   replaced by the shipped `create-guest` workflow in the slot `proxmox.cluster.toolbar`.
 - **Triggers (decided, W3):** besides the manual start (workflows page, UI slots): schedules,
   API calls (webhooks) and dcdash events (Sprint 27).
-- **Service identity (proposed):** a workflow started by a schedule, a webhook or an event
+- **Service identity (decided, W9):** a workflow started by a schedule, a webhook or an event
   has no user. Its definition names a `run_as` role from the configuration; the actor in the
   audit log is `workflow:<name>` with the source `system` (like the scheduled backups,
   19.6). Such workflows cannot contain user tasks, because user tasks belong to the starter
   (W4); `validate` rejects them.
-- **API tokens (proposed):** dcdash has none yet. Tokens are created by `root` (web
+- **API tokens (decided, W9):** dcdash has none yet. Tokens are created by `root` (web
   interface and CLI), bound to one role, stored hashed, with an expiry and a list of the
   workflows they may start; every use is audited. Webhooks from systems that sign instead
   of sending a token (NetBox webhooks) are checked with an HMAC secret.
-- **Events (proposed):** every state change already writes an audit entry with structured
+- **Events (decided, W9):** every state change already writes an audit entry with structured
   data; the events are these audit entries after their action succeeded (`proxmox.guest.delete`,
   `dns.record.create`, `switch.port.update`, `netbox.*`, ...). A workflow subscribes with the
   action name and an optional condition. Events caused by a workflow carry its instance ID;
@@ -940,12 +940,11 @@ changed decision amends the sprints.
 - ~~**W7 Compensation**~~ decided 2026-12-11: the designer decides.
 - ~~**W8 Data sources**~~ decided 2026-12-11: all modules, including switch ports and
   firewall aliases.
-- **W9 Service identity, API tokens, events:** confirm the proposals above (`run_as` role,
-  no user tasks in triggered workflows, tokens managed by `root`, audit entries as events).
+- ~~**W9 Service identity, API tokens, events**~~ decided 2026-12-11: as proposed.
 
 ## Sprint 24 — Workflow engine
 
-- [ ] **24.1** Refine the design draft with the user: decide W1–W8, amend Sprints 24–26
+- [x] **24.1** Refine the design draft with the user: decide W1–W9, amend Sprints 24–27
 - [ ] **24.2** ADR 0011: workflow engine, notation, expressions, persistence, identity
 - [ ] **24.3** Definition format: YAML/JSON model of the BPMN subset, JSON Schema, loader for
   `/etc/dcdash/workflows` with reload and versions, configuration (`workflows` section),

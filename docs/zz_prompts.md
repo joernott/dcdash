@@ -754,3 +754,5 @@ Please plan those features in the implementation plan and refine them with me
 Answers to the planning questions: W1 curated registry, W2 files only, W4 starter only, W5: Replace it and remove the static button. I would like to have a workflows page showing all workflows and a way to associate workflows with the existing pages/elements dynamically. This way, more buttons can be added easily.
 
 Answers: W3 Schedule, API / webhook, dcdash events; W6 read-only diagram; W7 designer decides; W8: Proxmox, NetBox / IPAM, DNS / DHCP, Directory / projects / network, Switch port configurations and firewall aliases, too. I want to design workflows that configures new hardware to be added to the network. Depending on the purpose, I need to configure their switch ports with the right vlan and add their IP addresses to aliases on the firewall.
+
+yes, agreed with all four proposals
