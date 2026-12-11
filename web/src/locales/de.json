@@ -1586,10 +1586,16 @@
     "back": "Alle Verzeichnisse",
     "notFound": "Es gibt kein Verzeichnis {name}, oder Sie dürfen es nicht sehen.",
     "none": "Ihnen steht kein Verzeichnis zur Verfügung.",
-    "types": { "samba": "Samba Active Directory", "windows": "Windows Active Directory" },
+    "types": {
+      "samba": "Samba Active Directory",
+      "windows": "Windows Active Directory"
+    },
     "managed": "dcdash ändert Objekte in: {ous}",
     "views": "Ansichten",
-    "tabs": { "users": "Benutzer", "groups": "Gruppen" },
+    "tabs": {
+      "users": "Benutzer",
+      "groups": "Gruppen"
+    },
     "actions": "Aktionen",
     "search": "Suche",
     "searchButton": "Suchen",
@@ -1644,7 +1650,11 @@
       "name": "Gruppenname",
       "scope": "Bereich",
       "scopeHint": "Globale und lokale Domänengruppen lassen sich nur in universelle Gruppen ändern und zurück.",
-      "scopes": { "global": "Global", "domainLocal": "Lokal (Domäne)", "universal": "Universal" },
+      "scopes": {
+        "global": "Global",
+        "domainLocal": "Lokal (Domäne)",
+        "universal": "Universal"
+      },
       "security": "Sicherheitsgruppe",
       "distribution": "Verteilergruppe",
       "searchHint": "Name oder Beschreibung",
@@ -1662,7 +1672,12 @@
       "noMembers": "Die Gruppe hat keine direkten Mitglieder.",
       "member": "Mitglied",
       "kind": "Art",
-      "kinds": { "user": "Benutzer", "group": "Gruppe", "computer": "Computer", "other": "Andere" },
+      "kinds": {
+        "user": "Benutzer",
+        "group": "Gruppe",
+        "computer": "Computer",
+        "other": "Andere"
+      },
       "removeLabel": "{name} aus der Gruppe entfernen",
       "addMember": "Mitglied hinzufügen",
       "addMemberHint": "Kontoname eines Benutzers, einer Gruppe oder eines Computers",
@@ -1671,6 +1686,7 @@
   },
   "workflows": {
     "definitions": "Workflows",
+    "myTasks": "Meine offenen Aufgaben",
     "none": "Keine Workflows, die du starten oder sehen darfst.",
     "instances": "Instanzen",
     "noInstances": "Keine Instanzen",
@@ -1711,7 +1727,9 @@
       "compensated": "Rückgängig gemacht",
       "time": "Zeit",
       "event": "Ereignis",
-      "message": "Meldung"
+      "message": "Meldung",
+      "task": "Aufgabe",
+      "waiting": "Wartet seit"
     },
     "fields": {
       "id": "ID",

@@ -6,6 +6,7 @@ import type { Schemas } from '@/api/client'
 export type WorkflowText = Schemas['WorkflowText']
 export type WorkflowInfo = Schemas['WorkflowInfo']
 export type WorkflowInstance = Schemas['WorkflowInstance']
+export type WorkflowUserTask = Schemas['WorkflowUserTask']
 export type InstanceState = WorkflowInstance['state']
 
 /** A text in the language of the UI; falls back to the other language, then to fallback. */

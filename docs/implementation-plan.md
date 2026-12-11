@@ -1037,7 +1037,7 @@ changed decision amends the sprints.
   user's permissions, usable from Vueform's `items`; dependent fields (for example the
   nodes of the chosen cluster, the ports of the chosen switch). Sources: Proxmox, NetBox,
   DNS, DHCP, directories, projects, switches and ports, firewalls and aliases
-- [ ] **25.6** "My open tasks" on the workflows page: the forms waiting for the user, to
+- [x] **25.6** "My open tasks" on the workflows page: the forms waiting for the user, to
   continue an instance after the browser was closed
 - [ ] **25.7** Start forms: a workflow can open with a form instead of the generated one
   (24.10)

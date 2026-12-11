@@ -1586,10 +1586,16 @@
     "back": "All directories",
     "notFound": "There is no directory {name}, or you may not see it.",
     "none": "No directory is available to you.",
-    "types": { "samba": "Samba Active Directory", "windows": "Windows Active Directory" },
+    "types": {
+      "samba": "Samba Active Directory",
+      "windows": "Windows Active Directory"
+    },
     "managed": "dcdash changes objects in: {ous}",
     "views": "Views",
-    "tabs": { "users": "Users", "groups": "Groups" },
+    "tabs": {
+      "users": "Users",
+      "groups": "Groups"
+    },
     "actions": "Actions",
     "search": "Search",
     "searchButton": "Search",
@@ -1644,7 +1650,11 @@
       "name": "Group name",
       "scope": "Scope",
       "scopeHint": "Global and domain local groups can only be changed to universal and back.",
-      "scopes": { "global": "Global", "domainLocal": "Domain local", "universal": "Universal" },
+      "scopes": {
+        "global": "Global",
+        "domainLocal": "Domain local",
+        "universal": "Universal"
+      },
       "security": "Security group",
       "distribution": "Distribution group",
       "searchHint": "Name or description",
@@ -1662,7 +1672,12 @@
       "noMembers": "The group has no direct members.",
       "member": "Member",
       "kind": "Kind",
-      "kinds": { "user": "User", "group": "Group", "computer": "Computer", "other": "Other" },
+      "kinds": {
+        "user": "User",
+        "group": "Group",
+        "computer": "Computer",
+        "other": "Other"
+      },
       "removeLabel": "Remove {name} from the group",
       "addMember": "Add a member",
       "addMemberHint": "Account name of a user, group or computer",
@@ -1671,6 +1686,7 @@
   },
   "workflows": {
     "definitions": "Workflows",
+    "myTasks": "My open tasks",
     "none": "No workflows you may start or see.",
     "instances": "Instances",
     "noInstances": "No instances",
@@ -1711,7 +1727,9 @@
       "compensated": "Undone",
       "time": "Time",
       "event": "Event",
-      "message": "Message"
+      "message": "Message",
+      "task": "Task",
+      "waiting": "Waiting since"
     },
     "fields": {
       "id": "ID",

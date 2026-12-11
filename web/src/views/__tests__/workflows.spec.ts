@@ -136,10 +136,29 @@ describe('Workflows', () => {
       queries.push(p?.query)
       return [200, [instance]]
     })
+    api.on('GET /api/v1/workflow-tasks', () => [
+      200,
+      [
+        {
+          instance: '0123456789abcdef',
+          workflow: 'create-user',
+          title: { en: 'Create user', de: 'Benutzer anlegen' },
+          token: 't1',
+          element: 'approve',
+          name: { en: 'Approve', de: 'Freigeben' },
+          form: 'approve',
+          since: '2026-12-11T10:05:00Z',
+          started: '2026-12-11T10:00:00Z',
+        },
+      ],
+    ])
     const r = router()
     await r.push('/workflows')
     const w = mountWith(WorkflowsView, { global: { plugins: [r] }, locale: 'de' })
     await flushPromises()
+    expect(w.find('#workflow-tasks').text()).toBe('Meine offenen Aufgaben')
+    const task = w.findAll('a').find((a) => a.text() === 'Freigeben')
+    expect(task?.attributes('href')).toBe('/workflows/instances/0123456789abcdef/tasks/t1')
     expect(w.text()).toContain('Benutzer anlegen')
     expect(w.text()).toContain('Creates an AD user')
     expect(w.findAll('a').filter((a) => a.text() === 'Starten')).toHaveLength(1)
