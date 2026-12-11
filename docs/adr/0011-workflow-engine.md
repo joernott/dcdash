@@ -150,9 +150,10 @@ modification time).
 ### Persistence and execution
 
 SQLite tables (migration `0007_workflows.sql`): `workflow_definitions` (hash, name, content),
-`workflow_instances`, `workflow_tokens` (position and state of every token),
-`workflow_variables`, `workflow_history` (every element entered and left, with result and
-error) and `workflow_incidents`.
+`workflow_instances` (with the start and instance variables and the completed tasks for
+compensation as JSON), `workflow_tokens` (position and state of every token, with its
+incident) and `workflow_history` (every element entered and left, with result and error).
+Each change of an instance is one transaction.
 
 - A runner in the backend advances the tokens. State is committed before an action starts
   and after it ends, so actions run at least once.

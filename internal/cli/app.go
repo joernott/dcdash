@@ -84,7 +84,8 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	a.audit = auditLog
 	a.runners = append(a.runners, func(ctx context.Context) error { return auditLog.Run(ctx, cfg.Audit.Retention.D()) })
 
-	authz := auth.NewAuthorizer(rbac.NewResolver(cfg.Auth.RootGroup, cfg.RBACRoles()), auditLog)
+	roles := rbac.NewResolver(cfg.Auth.RootGroup, cfg.RBACRoles())
+	authz := auth.NewAuthorizer(roles, auditLog)
 	sessions := session.NewManager(st.DB(), cfg.Auth.Session.Lifetime.D(), cfg.Auth.Session.IdleTimeout.D(), log)
 	a.runners = append(a.runners, sessions.Run)
 
@@ -296,6 +297,11 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	}
 	workflows := workflow.New(cfg.Workflows, actions, log)
 	a.runners = append(a.runners, workflows.Run)
+	// The engine (tasks 24.6, 24.7) runs the instances as their starters, with the groups
+	// they have in the directory now.
+	engine := workflow.NewEngine(cfg.Workflows, workflows, actions, workflow.NewDirectoryIdentity(directory, roles),
+		workflow.NewSQLStore(st.DB()), auditLog, log)
+	a.runners = append(a.runners, engine.Run)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
 	a.middleware = append(a.middleware,
 		httpx.ClientIPMiddleware(proxies), sessions.Middleware, authz.Middleware, session.CSRFExcept(auth.LoginPath, directories.ChangePasswordPath))

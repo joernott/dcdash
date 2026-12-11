@@ -985,8 +985,12 @@ changed decision amends the sprints.
   time, loops). The engine works on a `Store` interface (in memory for the tests, SQLite in
   24.7); retries apply to the codes `unavailable`, `backend` and `timeout` with a doubling
   delay; user tasks are an incident `not_supported` until Sprint 25, throw events until 24.8
-- [ ] **24.7** Persistence: SQLite migrations for instances, tokens, variables (secrets
-  encrypted), history; resume after restart; incidents with retry and cancel
+- [x] **24.7** Persistence: SQLite migrations for instances, tokens, variables (secrets
+  encrypted), history; resume after restart; incidents with retry and cancel. The engine
+  runs in dcdash with the SQLite store and resolves the starter's roles from the directory
+  (at most every 5 minutes; the break-glass account keeps root). Secret values only come
+  with forms: secret form fields are encrypted in 25.3; until then the completions for
+  compensation leave out the secret input fields of actions
 - [ ] **24.8** Compensation: undo actions in the registry, compensation of tasks, error
   boundary events and compensation throw events (W7)
 - [ ] **24.9** API: list definitions, start, list and show instances (history, variables

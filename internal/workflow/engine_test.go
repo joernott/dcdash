@@ -154,7 +154,7 @@ func (i *testIdentity) Subject(_ context.Context, s Starter) (*rbac.Subject, err
 
 type testEnv struct {
 	e        *Engine
-	store    *MemoryStore
+	store    Store
 	acts     *testActions
 	clock    *fakeClock
 	defs     testDefs
@@ -168,6 +168,9 @@ func testConfig() config.Workflows {
 	return config.Workflows{MaxInstances: 5, MaxInstancesPerUser: 3, MaxSteps: 50, MaxLifetime: config.Duration(24 * time.Hour),
 		Retention: config.Duration(48 * time.Hour)}
 }
+
+// useSQLStore runs the engine tests with the SQLite store (TestEngineWithSQLStore).
+var useSQLStore bool
 
 // newTestEnv parses the workflows, given as name and YAML.
 func newTestEnv(t *testing.T, workflows ...string) *testEnv {
@@ -187,6 +190,11 @@ func newTestEnv(t *testing.T, workflows ...string) *testEnv {
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	env.audit = audit.New(st.DB(), zerolog.Nop())
+	if useSQLStore {
+		sqlStore := NewSQLStore(st.DB())
+		sqlStore.now = env.clock.Now
+		env.store = sqlStore
+	}
 	env.e = env.newEngine()
 	t.Cleanup(env.stop)
 	return env
@@ -803,5 +811,18 @@ func TestPrune(t *testing.T) {
 	}
 	if _, err := env.e.Get(context.Background(), inst.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("get: %v", err)
+	}
+}
+
+// TestEngineWithSQLStore runs the engine tests with the SQLite store.
+func TestEngineWithSQLStore(t *testing.T) {
+	useSQLStore = true
+	defer func() { useSQLStore = false }()
+	for name, test := range map[string]func(*testing.T){
+		"sequence": TestSequence, "parallel": TestParallel, "errors": TestErrorsRetriesAndIncidents, "poll": TestEnginePoll,
+		"timers": TestTimers, "call": TestCallActivity, "limits": TestLimits, "resume": TestResume, "identity": TestIdentity,
+		"prune": TestPrune,
+	} {
+		t.Run(name, test)
 	}
 }
