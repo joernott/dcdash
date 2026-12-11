@@ -15,6 +15,7 @@ import (
 
 	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/config"
+	"github.com/joernott/dcdash/internal/formsource"
 	"github.com/joernott/dcdash/internal/status"
 )
 
@@ -22,6 +23,7 @@ import (
 type Service struct {
 	cfg     config.Workflows
 	actions action.Catalog
+	sources []formsource.Spec
 	log     zerolog.Logger
 
 	mu   sync.RWMutex
@@ -29,9 +31,10 @@ type Service struct {
 	errs []string
 }
 
-// New loads the workflow files; actions are the actions they may use.
-func New(cfg config.Workflows, actions action.Catalog, log zerolog.Logger) *Service {
-	s := &Service{cfg: cfg, actions: actions, log: log.With().Str("component", "workflows").Logger()}
+// New loads the workflow files; actions are the actions they may use, sources the data
+// sources their forms may use.
+func New(cfg config.Workflows, actions action.Catalog, sources []formsource.Spec, log zerolog.Logger) *Service {
+	s := &Service{cfg: cfg, actions: actions, sources: sources, log: log.With().Str("component", "workflows").Logger()}
 	s.Reload()
 	return s
 }
@@ -39,7 +42,7 @@ func New(cfg config.Workflows, actions action.Catalog, log zerolog.Logger) *Serv
 // Reload reads the workflow files again. Running instances keep the version they started
 // with; new ones use the reloaded definitions.
 func (s *Service) Reload() {
-	defs, errs := Load(s.cfg.Dir, s.cfg.FormsDir, s.actions)
+	defs, errs := Load(s.cfg.Dir, s.cfg.FormsDir, s.actions, s.sources)
 	msgs := make([]string, 0, len(errs))
 	for _, err := range errs {
 		msgs = append(msgs, err.Error())

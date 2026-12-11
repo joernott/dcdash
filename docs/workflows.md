@@ -295,7 +295,33 @@ language. Unknown fields are errors.
 source: `{source: <name>, params: {<parameter>: <field>}}` loads the options with the
 permissions of the user, and loads them again when one of the fields in `params` changes
 (the ports of the chosen switch). dcdash loads the options again when the form is submitted
-and refuses a value that isn't one of them.
+and refuses a value that isn't one of them. A source only returns the objects the user may
+read; a parameter whose field is empty gives no options. `dcdash workflow validate` and the
+start of dcdash refuse a form that names an unknown source or other parameters.
+
+| Source | Parameters | Options (value) |
+|---|---|---|
+| `proxmox.clusters` | | Proxmox clusters |
+| `proxmox.nodes` | `cluster` | nodes of the cluster |
+| `proxmox.templates` | `cluster` | VM templates (VM ID); with provisioning only those that may be cloned |
+| `proxmox.storages` | `cluster`, `node` | storages of the node |
+| `proxmox.bridges` | `cluster`, `node` | bridges and SDN VNets of the node; with provisioning only the allowed ones |
+| `netbox.vlans` | | VLANs in the configured VLAN group or site (VLAN ID) |
+| `netbox.prefixes` | `vlan` | prefixes of the VLAN in the configured VRF |
+| `dns.providers` | | DNS providers |
+| `dns.zones` | `provider` | zones of the provider |
+| `dhcp.servers` | | DHCP servers |
+| `dhcp.subnets` | `server` | subnets of the server (subnet ID) |
+| `directories` | | directories |
+| `directory.groups` | `directory` | groups of the directory (sAMAccountName) |
+| `projects` | | projects (name) |
+| `switches` | | switches |
+| `switch.ports` | `switch` | ports of the switch |
+| `firewalls` | | firewalls |
+| `firewall.aliases` | `firewall` | aliases of the firewall |
+
+Only the sources of configured modules exist at run time; the browser loads them from
+`GET /api/v1/form-sources/{source}` with the parameters in the query (at most 2000 options).
 
 **Rules** have the names and meaning of Vueform's: `required`, `nullable`, `min`, `max`,
 `between`, `size` (numbers with `numeric` or `integer` and for number inputs, the count of a

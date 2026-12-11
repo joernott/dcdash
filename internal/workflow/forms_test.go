@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/joernott/dcdash/internal/formsource"
 	"github.com/joernott/dcdash/internal/workflow/form"
 )
 
@@ -123,6 +124,40 @@ func TestCheckFormsErrors(t *testing.T) {
 			}
 			defs, errs := CheckForms([]*Definition{d}, parseForms(t, c.forms))
 			if len(defs) != 0 || len(errs) != 1 || !strings.Contains(errs[0].Error(), c.want) {
+				t.Errorf("defs %d, errors %v, want %q", len(defs), errs, c.want)
+			}
+		})
+	}
+}
+
+func TestCheckSources(t *testing.T) {
+	specs := []formsource.Spec{{Name: "switches"}, {Name: "switch.ports", Params: []string{"switch"}}}
+	start := "elements:\n  host: {type: text}\n"
+	for _, c := range []struct {
+		name, details, want string
+	}{
+		{"ok", "elements:\n  sw: {type: select, items: {source: switches}}\n" +
+			"  size: {type: select, items: {source: switch.ports, params: {switch: sw}}}\n", ""},
+		{"unknown", "elements:\n  size: {type: select, items: {source: nope}}\n", "form details: size: the data source nope doesn't exist"},
+		{"missing param", "elements:\n  size: {type: select, items: {source: switch.ports}}\n",
+			"form details: size: switch.ports needs the parameters switch"},
+		{"extra param", "elements:\n  sw: {type: text}\n  size: {type: select, items: {source: switches, params: {switch: sw}}}\n",
+			"form details: size: switches has no parameters"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d, err := Parse("ask", []byte(formsWorkflow))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defs, errs := CheckForms([]*Definition{d}, parseForms(t, map[string]string{"start": start, "details": c.details}))
+			if len(errs) != 0 {
+				t.Fatal(errs)
+			}
+			defs, errs = CheckSources(defs, specs)
+			switch {
+			case c.want == "" && (len(defs) != 1 || len(errs) != 0):
+				t.Errorf("defs %d, errors %v", len(defs), errs)
+			case c.want != "" && (len(defs) != 0 || len(errs) != 1 || !strings.Contains(errs[0].Error(), c.want)):
 				t.Errorf("defs %d, errors %v, want %q", len(defs), errs, c.want)
 			}
 		})

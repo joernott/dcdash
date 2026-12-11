@@ -2757,6 +2757,29 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/form-sources/{source}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Options of a data source of forms
+     * @description The options of a selection in a workflow form (ADR 0012), with the permissions of the
+     *     user: only the objects the user may see in the module they come from, at most 2000.
+     *     The parameters of the source are query parameters; an empty one gives no options.
+     *     Sources: see docs/workflows.md, "Data sources".
+     */
+    get: operations['getFormSourceOptions']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -3181,6 +3204,10 @@ export interface components {
         /** @description The problems of single fields of a submitted form (invalid_input). */
         fields?: components['schemas']['FormFieldError'][]
       }
+    }
+    FormOption: {
+      value: string | number | boolean
+      label: string
     }
     FormFieldError: {
       field: string
@@ -10106,6 +10133,41 @@ export interface operations {
       401: components['responses']['Unauthorized']
       404: components['responses']['NotFound']
       409: components['responses']['WorkflowConflict']
+      default: components['responses']['Error']
+    }
+  }
+  getFormSourceOptions: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        source: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The options. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormOption'][]
+        }
+      }
+      /** @description A parameter is missing or unknown (invalid_request). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['NotFound']
+      502: components['responses']['Upstream']
       default: components['responses']['Error']
     }
   }

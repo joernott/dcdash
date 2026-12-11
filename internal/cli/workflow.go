@@ -55,9 +55,10 @@ func newWorkflowCommand(configPath *string) *cobra.Command {
 					f := forms[name]
 					fmt.Fprintf(out, "%s: form %q with %d fields is valid\n", f.File, f.Name, len(f.Fields()))
 				}
-				var formCheckErrs []error
+				var formCheckErrs, sourceErrs []error
 				defs, formCheckErrs = workflow.CheckForms(defs, forms)
-				errs = append(errs, formCheckErrs...)
+				defs, sourceErrs = workflow.CheckSources(defs, formSourceSpecs())
+				errs = append(append(errs, formCheckErrs...), sourceErrs...)
 			} else if slices.ContainsFunc(defs, usesForms) {
 				fmt.Fprintln(errOut, "Warning: forms not checked; give their directory with --forms")
 			}

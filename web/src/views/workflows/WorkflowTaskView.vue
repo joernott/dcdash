@@ -10,6 +10,7 @@ import { errorMessage } from '@/api/errors'
 import DcForm from '@/forms/DcForm.vue'
 import { fieldMessages } from '@/forms/errors'
 import type { FormDefinition } from '@/forms/schema'
+import { loadSourceItems } from '@/forms/sources'
 import { useToastStore } from '@/stores/toast'
 import { localized } from '@/workflows/workflows'
 
@@ -96,6 +97,7 @@ watch([id, token], () => void load(), { immediate: true })
       <DcForm
         :form="task.definition as FormDefinition"
         :values="task.values"
+        :load="loadSourceItems"
         :submit-label="t('workflows.task.submit')"
         :busy="busy"
         :errors="errors"

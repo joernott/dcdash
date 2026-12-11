@@ -4030,6 +4030,37 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/form-sources/{source}:
+    get:
+      tags: [workflows]
+      operationId: getFormSourceOptions
+      summary: Options of a data source of forms
+      description: |
+        The options of a selection in a workflow form (ADR 0012), with the permissions of the
+        user: only the objects the user may see in the module they come from, at most 2000.
+        The parameters of the source are query parameters; an empty one gives no options.
+        Sources: see docs/workflows.md, "Data sources".
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string }, examples: { ports: { value: switch.ports } } }
+      responses:
+        "200":
+          description: The options.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/FormOption" }
+        "400":
+          description: "A parameter is missing or unknown (invalid_request)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/Upstream" }
+        default:
+          $ref: "#/components/responses/Error"
+
 components:
   securitySchemes:
     session:
@@ -4723,6 +4754,13 @@ components:
               type: array
               description: The problems of single fields of a submitted form (invalid_input).
               items: { $ref: "#/components/schemas/FormFieldError" }
+
+    FormOption:
+      type: object
+      required: [value, label]
+      properties:
+        value: { oneOf: [{ type: string }, { type: number }, { type: boolean }] }
+        label: { type: string }
 
     FormFieldError:
       type: object

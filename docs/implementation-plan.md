@@ -1033,7 +1033,7 @@ changed decision amends the sprints.
 - [x] **25.3** User tasks: a form per task for the user who started the instance, variables
   from the form (secret fields encrypted), default values from expressions
 - [x] **25.4** Server-side validation of the submitted data with the rules of the form
-- [ ] **25.5** Data sources for selections (W8): an API that returns the options with the
+- [x] **25.5** Data sources for selections (W8): an API that returns the options with the
   user's permissions, usable from Vueform's `items`; dependent fields (for example the
   nodes of the chosen cluster, the ports of the chosen switch). Sources: Proxmox, NetBox,
   DNS, DHCP, directories, projects, switches and ports, firewalls and aliases
