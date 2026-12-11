@@ -41,5 +41,8 @@ export default defineConfig({
   build: {
     outDir: '../internal/ui/dist',
     emptyOutDir: true,
+    // Vueform (forms of workflows, ADR 0012) is one chunk of about 750 kB that only pages
+    // with forms load.
+    chunkSizeWarningLimit: 800,
   },
 })

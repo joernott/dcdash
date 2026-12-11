@@ -5,6 +5,7 @@ package workflow
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -45,6 +46,7 @@ var apiUsers = map[string][]string{
 	"alice": {"workflow:user:instance:operate"},
 	"bob":   {"workflow:user:instance:operate", "workflow:other:definition:read"},
 	"carol": {"workflow:*:instance:admin", "workflow:*:definition:read"},
+	"frank": {"workflow:ask:instance:operate"},
 	"dave":  {"workflow:user:definition:read"},
 	"eve":   {"dns:*:*:read"},
 }
@@ -56,9 +58,14 @@ type apiTest struct {
 
 func newAPITest(t *testing.T) *apiTest {
 	t.Helper()
-	env := newTestEnv(t, "user", wfAPI, "other", wfSequence)
+	return serveAPI(t, newTestEnv(t, "user", wfAPI, "other", wfSequence), nil)
+}
+
+// serveAPI serves the API of a test environment.
+func serveAPI(t *testing.T, env *testEnv, sources FormSources) *apiTest {
+	t.Helper()
 	mux := http.NewServeMux()
-	NewAPI(env.defs, env.e).Register(mux)
+	NewAPI(env.defs, env.e, sources).Register(mux)
 	authz := auth.NewAuthorizer(rbac.NewResolver("", nil), env.audit)
 	inject := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user := r.Header.Get("X-Test-User")
@@ -299,5 +306,79 @@ func TestAPILimit(t *testing.T) {
 		if i == 3 && (st != http.StatusTooManyRequests || code != "limit") {
 			t.Errorf("over the limit: %d %s", st, code)
 		}
+	}
+}
+
+// testFormSources gives the test source to users who may operate the workflow.
+type testFormSources struct{}
+
+func (testFormSources) Values(ctx context.Context, subj *rbac.Subject, source string, params map[string]string) ([]any, error) {
+	if !subj.Can(perm("ask", ResourceInstance, rbac.ActionOperate)) {
+		return nil, nil
+	}
+	return testSources(ctx, source, params)
+}
+
+func TestAPITasks(t *testing.T) {
+	env := newTestEnv(t, "ask", wfUserTask)
+	env.withForms(t, map[string]string{"details": formDetails})
+	a := serveAPI(t, env, testFormSources{})
+	var inst Instance
+	if st, code := a.do(t, "frank", "POST", "/api/v1/workflows/ask/instances", map[string]any{"input": map[string]any{"n": 2}}, &inst); st != http.StatusCreated {
+		t.Fatalf("start: %d %s", st, code)
+	}
+	a.settle()
+
+	var tasks []UserTask
+	a.do(t, "frank", "GET", "/api/v1/workflow-tasks", nil, &tasks)
+	if len(tasks) != 1 || tasks[0].Instance != inst.ID || tasks[0].Element != "ask" {
+		t.Fatalf("tasks %+v", tasks)
+	}
+	var none []UserTask
+	if st, _ := a.do(t, "carol", "GET", "/api/v1/workflow-tasks", nil, &none); st != http.StatusOK || none == nil || len(none) != 0 {
+		t.Errorf("carol's tasks: %d %v", st, none)
+	}
+	path := "/api/v1/workflow-instances/" + inst.ID + "/tasks/" + tasks[0].Token
+
+	// The form with its start values, only for the starter (an admin neither).
+	var tf map[string]any
+	if st, code := a.do(t, "frank", "GET", path, nil, &tf); st != http.StatusOK {
+		t.Fatalf("task: %d %s", st, code)
+	}
+	def, _ := tf["definition"].(map[string]any)
+	if tf["values"].(map[string]any)["size"] != 4.0 || def["name"] != "details" || def["elements"].(map[string]any)["pin"] == nil {
+		t.Errorf("task form %v", tf)
+	}
+	for _, user := range []string{"carol", "alice"} {
+		if st, code := a.do(t, user, "GET", path, nil, nil); st != http.StatusNotFound || code != "not_found" {
+			t.Errorf("%s: %d %s", user, st, code)
+		}
+	}
+
+	// Invalid values come back by field.
+	req, _ := http.NewRequest(http.MethodPost, a.srv.URL+path, bytes.NewReader([]byte(`{"values": {"size": 0, "host": "h7"}}`)))
+	req.Header.Set("X-Test-User", "frank")
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusBadRequest || !bytes.Contains(data, []byte(`"fields":[{"field":"size","code":"invalid","rule":"between"},{"field":"host","code":"option"}]`)) {
+		t.Errorf("invalid: %d %s", res.StatusCode, data)
+	}
+
+	if st, code := a.do(t, "frank", "POST", path, map[string]any{"values": map[string]any{"size": 3, "pin": "1234", "host": "h1"}}, nil); st != http.StatusNoContent {
+		t.Fatalf("complete: %d %s", st, code)
+	}
+	a.settle()
+	if st, code := a.do(t, "frank", "POST", path, map[string]any{"values": map[string]any{"size": 3}}, nil); st != http.StatusConflict || code != "ended" {
+		t.Errorf("again: %d %s", st, code)
+	}
+	var d InstanceDetail
+	a.do(t, "frank", "GET", "/api/v1/workflow-instances/"+inst.ID, nil, &d)
+	if d.Instance.State != StateCompleted || d.Instance.Vars["pin"] != SecretValue || d.Instance.Vars["size"] != 3.0 {
+		t.Errorf("instance %+v", d.Instance)
 	}
 }

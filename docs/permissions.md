@@ -153,8 +153,12 @@ starter may.
 | Permission | Allows |
 |---|---|
 | `workflow:<workflow>:definition:read` | Seeing the workflow and the content of its file |
-| `workflow:<workflow>:instance:operate` | Starting the workflow; seeing, retrying and canceling one's own instances |
+| `workflow:<workflow>:instance:operate` | Starting the workflow; seeing, retrying and canceling one's own instances; completing the user tasks (forms) of one's own instances |
 | `workflow:<workflow>:instance:admin` | Seeing, retrying and canceling the instances of all users |
+
+User tasks wait for the user who started the instance: nobody else can see or complete
+their forms, an admin neither. The options of selections in forms (data sources) are those
+the user may see with the permissions of the module they come from.
 
 ## System
 

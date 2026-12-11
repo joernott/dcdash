@@ -170,6 +170,12 @@ export const routes = [
         meta: { title: 'nav.workflows', module: 'workflow' },
       },
       {
+        path: 'workflows/instances/:id/tasks/:token',
+        name: 'workflow-task',
+        component: () => import('@/views/workflows/WorkflowTaskView.vue'),
+        meta: { title: 'nav.workflows', module: 'workflow' },
+      },
+      {
         path: 'docs/:page?',
         name: 'docs',
         component: () => import('@/views/DocsView.vue'),

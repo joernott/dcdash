@@ -417,8 +417,7 @@ func (e *Engine) step(r *live, t *Token) {
 	case TypeServiceTask:
 		e.startTask(r, t, el)
 	case TypeUserTask:
-		// Forms come with Sprint 25 (25.3).
-		e.incident(r, t, CodeNotSupported, "user tasks need forms (Sprint 25)")
+		e.enterUserTask(r, t, el)
 	case TypeExclusiveGateway:
 		e.choose(r, t, el)
 	case TypeParallelGateway:
@@ -890,7 +889,7 @@ func (e *Engine) finish(r *live, state string) {
 	}
 	r.launch = nil
 	r.inst.State, r.inst.Ended = state, e.now().UTC()
-	r.inst.Input = redact(r.inst)
+	r.inst.Input, r.inst.Vars = redact(r.inst), redactVars(r.inst)
 	e.commit(r)
 	delete(e.runs, r.inst.ID)
 	result := audit.ResultSuccess

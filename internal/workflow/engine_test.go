@@ -22,6 +22,7 @@ import (
 	"github.com/joernott/dcdash/internal/rbac"
 	"github.com/joernott/dcdash/internal/store"
 	"github.com/joernott/dcdash/internal/vault"
+	"github.com/joernott/dcdash/internal/workflow/form"
 )
 
 // fakeClock is the engine's clock in the tests.
@@ -851,7 +852,7 @@ func TestEngineWithSQLStore(t *testing.T) {
 	for name, test := range map[string]func(*testing.T){
 		"sequence": TestSequence, "parallel": TestParallel, "errors": TestErrorsRetriesAndIncidents, "poll": TestEnginePoll,
 		"timers": TestTimers, "call": TestCallActivity, "limits": TestLimits, "resume": TestResume, "identity": TestIdentity,
-		"prune": TestPrune, "compensation": TestCompensation, "secrets": TestSecretInputs, "user task": TestUserTaskNotSupported,
+		"prune": TestPrune, "compensation": TestCompensation, "secrets": TestSecretInputs, "user task": TestUserTasks,
 	} {
 		t.Run(name, test)
 	}
@@ -1003,31 +1004,175 @@ func TestSecretInputs(t *testing.T) {
 
 const wfUserTask = `
 title: User task
+input:
+  type: object
+  properties:
+    n: {type: integer}
 elements:
-  - {id: start, type: startEvent, next: approve}
-  - {id: approve, type: userTask, form: approval, next: end}
+  - {id: start, type: startEvent, next: ask}
+  - {id: ask, type: userTask, name: {en: Details, de: Details}, form: details, next: check}
+  - {id: late, type: boundaryEvent, attached_to: ask, event: timer, after: 1h, next: timeout}
+  - id: check
+    type: exclusiveGateway
+    flows:
+      - {when: 'size > 5', to: use}
+      - {default: true, to: end}
+  - id: use
+    type: serviceTask
+    action: test.item.wait
+    input: {value: "${pin}"}
+    output: {got: "${result.value}"}
+    next: end
   - {id: end, type: endEvent}
+  - {id: timeout, type: endEvent}
 `
 
-// TestUserTaskNotSupported: user tasks come with the forms (Sprint 25); until then the
-// token stops with an incident that a retry doesn't resolve.
-func TestUserTaskNotSupported(t *testing.T) {
+const formDetails = `
+elements:
+  size:
+    type: text
+    input-type: number
+    default: '${input.n * 2}'
+    rules: [required, integer, "between:1,10"]
+  pin:
+    type: text
+    secret: true
+    rules: ["digits:4"]
+  host:
+    type: select
+    items: {source: test.hosts}
+    conditions: [[size, '!=', 1]]
+`
+
+// testSources is the data source of the forms in the tests.
+func testSources(_ context.Context, source string, _ map[string]string) ([]any, error) {
+	if source != "test.hosts" {
+		return nil, errors.New("unknown source")
+	}
+	return []any{"h1", "h2"}, nil
+}
+
+// withForms gives the workflows of the test their forms.
+func (env *testEnv) withForms(t *testing.T, forms map[string]string) {
+	t.Helper()
+	parsed := map[string]*form.Form{}
+	for name, src := range forms {
+		f, err := form.Parse(name, []byte(src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed[name] = f
+	}
+	for _, d := range env.defs {
+		if _, errs := CheckForms([]*Definition{d}, parsed); len(errs) > 0 {
+			t.Fatal(errs)
+		}
+	}
+}
+
+func TestUserTasks(t *testing.T) {
 	env := newTestEnv(t, "user", wfUserTask)
-	inst := env.start(t, "user", nil)
+	env.withForms(t, map[string]string{"details": formDetails})
+	ctx := context.Background()
+	inst := env.start(t, "user", map[string]any{"n": 3})
 	s := env.get(t, inst.ID)
-	wantState(t, s, StateIncident)
-	if s.Tokens[0].Element != "approve" || s.Tokens[0].Error == nil || s.Tokens[0].Error.Code != CodeNotSupported {
-		t.Fatalf("tokens %+v", s.Tokens)
+	wantState(t, s, StateRunning)
+	tok := s.Tokens[0]
+	if tok.Element != "ask" || tok.State != TokenUser || !tok.Since.Equal(env.clock.Now()) || tok.Deadline.IsZero() {
+		t.Fatalf("token %+v", tok)
 	}
-	if err := env.e.Retry(context.Background(), inst.ID, audit.Entry{}); err != nil {
+
+	// Only the starter sees and completes the task.
+	tasks := env.e.Tasks("alice")
+	if len(tasks) != 1 || tasks[0].Instance != inst.ID || tasks[0].Token != tok.ID || tasks[0].Form != "details" ||
+		tasks[0].Name.In("en") != "Details" || tasks[0].Title.In("en") != "User task" {
+		t.Fatalf("tasks %+v", tasks)
+	}
+	if l := env.e.Tasks("bob"); len(l) != 0 {
+		t.Errorf("bob's tasks %+v", l)
+	}
+	if _, err := env.e.Task(ctx, inst.ID, tok.ID, "bob"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("bob: %v", err)
+	}
+	tf, err := env.e.Task(ctx, inst.ID, tok.ID, "alice")
+	if err != nil || tf.Definition.Name != "details" || tf.Values["size"] != 6 {
+		t.Fatalf("task %+v, %v", tf, err)
+	}
+	if _, err := env.e.Task(ctx, inst.ID, "nope", "alice"); !errors.Is(err, ErrNoTask) {
+		t.Errorf("unknown token: %v", err)
+	}
+
+	// Invalid values are refused and the task stays open.
+	complete := func(user string, values map[string]any) error {
+		return env.e.CompleteTask(ctx, CompleteRequest{Instance: inst.ID, Token: tok.ID, User: user, Values: values,
+			Sources: testSources, Audit: audit.Entry{Actor: user, ActorSource: "ldap"}})
+	}
+	err = complete("alice", map[string]any{"size": 99, "pin": "12", "host": "h9"})
+	var ie *InputError
+	var fe form.Errors
+	if !errors.As(err, &ie) || !errors.As(err, &fe) || len(fe) != 3 {
+		t.Fatalf("invalid values: %v", err)
+	}
+	if err := complete("bob", map[string]any{"size": 7}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("bob completes: %v", err)
+	}
+	if s := env.get(t, inst.ID); s.Tokens[0].State != TokenUser {
+		t.Fatalf("after invalid values: %+v", s.Tokens)
+	}
+
+	// Valid values set the variables; the secret pin is kept encrypted.
+	if err := complete("alice", map[string]any{"size": 7, "pin": "4711", "host": "h2"}); err != nil {
 		t.Fatal(err)
 	}
-	env.settle()
-	if s := env.get(t, inst.ID); s.Instance.State != StateIncident || s.Tokens[0].Error.Code != CodeNotSupported {
-		t.Errorf("after retry: %+v", s.Tokens)
+	waitFor(t, func() bool { return env.acts.called("test.item.wait") == 1 })
+	s = env.get(t, inst.ID)
+	if s.Instance.Vars["size"] != 7 || s.Instance.Vars["pin"] != "4711" || s.Instance.Vars["host"] != "h2" ||
+		!slices.Equal(s.Instance.SecretVars, []string{"pin"}) {
+		t.Fatalf("vars %+v", s.Instance)
 	}
-	if err := env.e.Cancel(context.Background(), inst.ID, audit.Entry{}); err != nil {
+	if err := complete("alice", map[string]any{"size": 7}); !errors.Is(err, ErrNoTask) {
+		t.Errorf("completed twice: %v", err)
+	}
+	if env.db != nil {
+		var vars string
+		var sealed []byte
+		if err := env.db.QueryRow(`SELECT vars, secrets FROM workflow_instances WHERE id = ?`, inst.ID).Scan(&vars, &sealed); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(vars, "4711") || !strings.Contains(vars, SecretValue) || len(sealed) == 0 || bytes.Contains(sealed, []byte("4711")) {
+			t.Fatalf("stored: %s %q", vars, sealed)
+		}
+	}
+	entries := env.audited(t, AuditTaskComplete)
+	if len(entries) != 1 || entries[0].Actor != "alice" || entries[0].Details["workflowInstance"] != inst.ID ||
+		!strings.Contains(fmt.Sprint(entries[0].Details), "[size pin host]") || strings.Contains(fmt.Sprint(entries[0].Details), "4711") {
+		t.Errorf("audit %+v", entries)
+	}
+
+	// After a restart the secret is back; at the end it is gone.
+	env.stop()
+	env.e = env.newEngine()
+	if err := env.e.Resume(ctx); err != nil {
 		t.Fatal(err)
 	}
-	wantState(t, env.get(t, inst.ID), StateCanceled)
+	if s := env.get(t, inst.ID); s.Instance.Vars["pin"] != "4711" {
+		t.Fatalf("resumed: %+v", s.Instance.Vars)
+	}
+	waitFor(t, func() bool { return env.acts.called("test.item.wait") == 2 })
+	close(env.acts.release)
+	waitFor(t, func() bool { return env.get(t, inst.ID).Instance.State == StateCompleted })
+	if s := env.get(t, inst.ID); s.Instance.Vars["pin"] != SecretValue || s.Instance.Vars["got"] != "4711" {
+		t.Errorf("ended: %+v", s.Instance.Vars)
+	}
+
+	// A timer boundary event ends the wait.
+	late := env.start(t, "user", nil)
+	env.advance(2 * time.Hour)
+	if p := env.path(t, late.ID); !strings.HasSuffix(p, "ask:entered ask:interrupted late:entered timeout:entered timeout:completed") {
+		t.Errorf("timeout path %s", p)
+	}
+	wantState(t, env.get(t, late.ID), StateCompleted)
+	if l := env.e.Tasks("alice"); len(l) != 0 {
+		t.Errorf("tasks after the timeout %+v", l)
+	}
 }

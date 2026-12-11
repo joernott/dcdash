@@ -9,11 +9,16 @@ export type ErrorBody = Schemas['ErrorBody']
 export type SessionInfo = Schemas['SessionInfo']
 
 /** An API error with the stable error code from the response (see api/openapi.yaml). */
+/** A problem with one field of a submitted form. */
+export type FieldError = components['schemas']['FormFieldError']
+
 export class ApiError extends Error {
   constructor(
     readonly code: string,
     readonly status: number,
     message: string,
+    /** The problems of single fields of a submitted form (invalid_input). */
+    readonly fields: FieldError[] = [],
   ) {
     super(message)
     this.name = 'ApiError'
@@ -76,6 +81,7 @@ export async function unwrap<T>(
       body?.error?.code ?? 'http_' + result.response.status,
       result.response.status,
       body?.error?.message ?? result.response.statusText,
+      body?.error?.fields ?? [],
     )
   }
   return result.data as T

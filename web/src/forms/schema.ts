@@ -94,12 +94,14 @@ function conditions(cs: Condition[]): unknown[] {
 
 /**
  * The Vueform schema of a form in the given language. Options from data sources are
- * loaded with load and loaded again when a field they depend on changes.
+ * loaded with load and loaded again when a field they depend on changes. values replace
+ * the defaults of the form (the evaluated defaults of a user task).
  */
 export function toVueform(
   form: FormDefinition,
   locale: string,
   load?: ItemLoader,
+  values: Record<string, unknown> = {},
 ): Record<string, VueformElement> {
   const schema: Record<string, VueformElement> = {}
   for (const [name, el] of Object.entries(form.elements)) {
@@ -108,7 +110,8 @@ export function toVueform(
       const v = text(el[key], locale)
       if (v !== undefined) out[key] = v
     }
-    if (el.default !== undefined) out.default = el.default
+    const value = name in values ? values[name] : el.default
+    if (value !== undefined) out.default = value
     if (el.rules?.length) out.rules = rules(el.rules)
     if (el['input-type']) out.inputType = el['input-type']
     // Numbers are sent as numbers, as the server stores them.

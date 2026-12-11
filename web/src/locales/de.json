@@ -1268,7 +1268,8 @@
     "invalid_input": "Die Eingaben passen nicht zum Workflow: {message}",
     "limit": "Es laufen zu viele Workflows. Warte, bis einige beendet sind.",
     "ended": "Die Workflow-Instanz ist bereits beendet.",
-    "no_incident": "Die Workflow-Instanz hat keinen Fehler, der wiederholt werden kann."
+    "no_incident": "Die Workflow-Instanz hat keinen Fehler, der wiederholt werden kann.",
+    "no_task": "Die Aufgabe ist nicht (mehr) offen."
   },
   "dns": {
     "provider": "Anbieter",
@@ -1735,6 +1736,13 @@
       "completed": "Abgeschlossen",
       "canceled": "Abgebrochen"
     },
+    "task": {
+      "title": "{task} – {workflow}",
+      "openForm": "Formular ausfüllen",
+      "submit": "Absenden",
+      "completed": "Die Aufgabe ist erledigt; der Workflow läuft weiter.",
+      "instance": "Instanz"
+    },
     "tokenStates": {
       "ready": "Bereit",
       "running": "Läuft",
@@ -1762,6 +1770,13 @@
       "mac": ":attribute muss eine MAC-Adresse sein.",
       "cidr": ":attribute muss ein Netz in CIDR-Schreibweise sein (192.0.2.0/24).",
       "hostname": ":attribute muss ein Hostname sein."
+    },
+    "errors": {
+      "required": "Bitte füllen Sie dieses Feld aus.",
+      "invalid": "Der Wert ist ungültig (Regel {rule}).",
+      "type": "Der Wert hat den falschen Typ.",
+      "option": "Diese Option ist nicht (mehr) verfügbar.",
+      "unknown": "Das Formular hat kein Feld {field}."
     }
   }
 }

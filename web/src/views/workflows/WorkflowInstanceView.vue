@@ -10,6 +10,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
 import { ended, localized, stateStatus } from '@/workflows/workflows'
 
@@ -25,6 +26,7 @@ const i18n = useI18n()
 const { t, d, locale } = i18n
 const route = useRoute()
 const toast = useToastStore()
+const session = useSessionStore()
 
 const id = computed(() => String(route.params.id))
 const detail = ref<Detail | null>(null)
@@ -38,6 +40,8 @@ const title = computed(() =>
   localized(detail.value?.title, locale.value, inst.value?.workflow ?? ''),
 )
 const isEnded = computed(() => !!inst.value && ended(inst.value))
+/** User tasks wait for the user who started the instance. */
+const isMine = computed(() => inst.value?.starter.username === session.info?.user.username)
 const history = computed(() => [...(detail.value?.history ?? [])].reverse())
 
 const tokenColumns = computed(() => [
@@ -202,6 +206,13 @@ onUnmounted(() => clearTimeout(timer))
             />
           </template>
           <template #cell-detail="{ row }">
+            <RouterLink
+              v-if="(row as Token).state === 'user' && isMine"
+              :to="{ name: 'workflow-task', params: { id, token: (row as Token).id } }"
+              class="text-primary underline"
+            >
+              {{ t('workflows.task.openForm') }}
+            </RouterLink>
             <RouterLink
               v-if="(row as Token).child"
               :to="{ name: 'workflow-instance', params: { id: (row as Token).child } }"

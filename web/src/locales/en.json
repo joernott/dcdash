@@ -1268,7 +1268,8 @@
     "invalid_input": "The input does not match the workflow: {message}",
     "limit": "Too many workflows are running. Wait until some have ended.",
     "ended": "The workflow instance has already ended.",
-    "no_incident": "The workflow instance has no incident to retry."
+    "no_incident": "The workflow instance has no incident to retry.",
+    "no_task": "The task is not open (any more)."
   },
   "dns": {
     "provider": "Provider",
@@ -1735,6 +1736,13 @@
       "completed": "Completed",
       "canceled": "Canceled"
     },
+    "task": {
+      "title": "{task} – {workflow}",
+      "openForm": "Fill in the form",
+      "submit": "Submit",
+      "completed": "The task is completed; the workflow continues.",
+      "instance": "Instance"
+    },
     "tokenStates": {
       "ready": "Ready",
       "running": "Running",
@@ -1762,6 +1770,13 @@
       "mac": "The :attribute must be a MAC address.",
       "cidr": "The :attribute must be a network in CIDR notation (192.0.2.0/24).",
       "hostname": "The :attribute must be a host name."
+    },
+    "errors": {
+      "required": "Please fill in this field.",
+      "invalid": "The value is not valid (rule {rule}).",
+      "type": "The value has the wrong type.",
+      "option": "This option is not available (any more).",
+      "unknown": "The form has no field {field}."
     }
   }
 }

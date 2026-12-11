@@ -109,8 +109,8 @@ start form has one field per property, in the order of the file:
 The label is the property's `title` (a string, as JSON Schema requires), otherwise its name;
 `description` is shown as a hint, `default` fills the field, `required` makes it a required
 field. dcdash checks the values against the whole schema when the instance starts (also
-`pattern`, `minimum`, `format`, ...). Forms with more control (layout, bilingual labels,
-data sources) come with Sprint 25.
+`pattern`, `minimum`, `format`, ...). For more control (layout, bilingual labels, rules,
+conditions, data sources), give the start event a form (see [Forms](#forms)).
 
 **Secret start variables** (`writeOnly: true` or `format: password`) are kept encrypted in the
 database (with the key of `security.encryption_key`), shown as `[secret]` everywhere, and
@@ -139,7 +139,7 @@ an error, so that typos are noticed.
 | `boundaryEvent` | `attached_to`, `event`, `error_code`, `after`, `next` | Catches an error of a task, or interrupts it after a time. |
 | `intermediateThrowEvent` | `compensate`, `task`, `next` | Undoes completed tasks ([compensation](#compensation)). |
 | `callActivity` | `workflow`, `input`, `output`, `timeout`, `next` | Runs another workflow as a child instance and waits for it. |
-| `userTask` | `form`, `next` | A step that waits for a form; forms come with Sprint 25. Until then the step stops with the incident `not_supported`. |
+| `userTask` | `form`, `next` | A step that waits until the user who started the instance fills in the form (see [Forms](#forms)); each field sets an instance variable. A timer boundary event can end the wait. |
 
 Durations are written like `30s`, `5m`, `2h` or `1h30m`.
 
@@ -237,6 +237,100 @@ completes, `result` in `output` is its instance variables. If it is canceled, th
 with `canceled`; after `timeout` with `timeout`. The child instance is listed with a link to
 its parent; canceling the parent cancels it too.
 
+## Forms
+
+A start event or a user task can name a form: `form: <name>` refers to the file
+`<name>.yaml` or `<name>.json` in `workflows.forms_dir` (default `/etc/dcdash/forms`). The
+browser shows it with [Vueform](https://vueform.com); dcdash checks the submitted values
+again with the same rules, so a form can't be bypassed. The design is in
+[ADR 0012](adr/0012-workflow-forms.md).
+
+```yaml
+title: {en: Onboard hardware, de: Hardware anbinden}
+elements:                    # field name -> element, in the order shown
+  intro:
+    type: static
+    tag: h2
+    content: {en: The device, de: Das Gerät}
+  purpose:
+    type: radiogroup
+    label: {en: Purpose, de: Zweck}
+    items: {server: Server, camera: {en: Camera, de: Kamera}}
+    rules: [required]
+  switch:
+    type: select
+    label: Switch
+    items: {source: switches}
+    rules: [required]
+  port:
+    type: select
+    label: Port
+    items: {source: switch.ports, params: {switch: switch}}
+    conditions: [[switch, not_empty]]
+  mac:
+    type: text
+    label: {en: MAC address, de: MAC-Adresse}
+    rules: [required, mac]
+  password:
+    type: text
+    input-type: password
+    secret: true
+    rules: ["min:12"]
+```
+
+**Elements** (`type`): `text` (with `input-type` text, email, password, number or url),
+`textarea`, `select`, `multiselect`, `tags`, `radiogroup`, `checkboxgroup`, `checkbox` and
+`toggle` (with `text` next to them), `date` (`YYYY-MM-DD`), `hidden` (always its `default`)
+and `static` (`content` with `tag` p, h1 to h4; no value). A form is a flat list: each field
+is one variable, named like instance variables (a lower-case letter, then letters, digits or
+`_`).
+
+**Fields of an element**: `label`, `info` (a tooltip), `description`, `placeholder`, `text`,
+`default`, `rules`, `items`, `input-type`, `conditions`, `columns` (Vueform's sizes, 1 to
+12), `disabled` (shows `default`, which the user can't change), `secret`, `content` and
+`tag`. Texts are a string or `{en: ..., de: ...}` with English required; the user sees their
+language. Unknown fields are errors.
+
+**Options** (`items`) are a mapping of values to labels, a list of `{value, label}`, or a data
+source: `{source: <name>, params: {<parameter>: <field>}}` loads the options with the
+permissions of the user, and loads them again when one of the fields in `params` changes
+(the ports of the chosen switch). dcdash loads the options again when the form is submitted
+and refuses a value that isn't one of them.
+
+**Rules** have the names and meaning of Vueform's: `required`, `nullable`, `min`, `max`,
+`between`, `size` (numbers with `numeric` or `integer` and for number inputs, the count of a
+list, otherwise the length of a text), `integer`, `numeric`, `boolean`, `accepted`,
+`email`, `url` (http, https or ftp; private addresses are allowed), `ip`, `ipv4`, `ipv6`,
+`uuid`, `alpha`, `alpha_num`, `alpha_dash`, `digits:<n>`, `in:<a>,<b>`, `not_in:...`,
+`regex:<expression>`, `not_regex:...` (without slashes; only syntax that Go and JavaScript
+share), `same:<field>`, `different:<field>`, and dcdash's own `mac`, `cidr` (a network like
+`192.0.2.0/24`) and `hostname`. A field without `required` may stay empty; its other rules
+only check a value that was entered. On a list, the rules for single values check every
+entry.
+
+**Conditions** show a field only if all of them hold: `[field, value]`,
+`[field, operator, value]` with `=`, `!=`, `in`, `not_in` (with a list), or
+`[field, empty]` and `[field, not_empty]`. A hidden field is neither checked nor
+submitted; its variable is empty (`nil`).
+
+**Values.** A start form fills the start variables (`input`); if the workflow has an
+`input` schema, every field must be one of its properties and every required property a
+field. A user task sets one instance variable per field, which the expressions after it use
+by name: `dcdash workflow validate` refuses names that no form field or output sets. In a
+user task, `default` may be a template over the instance (`"${input.name}-01"`), evaluated
+when the form is opened; a start form has no instance yet, so its defaults are plain
+values. Fields with `secret: true` are kept encrypted like secret start variables, shown as
+`[secret]` and deleted when the instance ends.
+
+**User tasks** wait for the user who started the instance: nobody else sees the form. The
+instance page links to it, and **My open tasks** on the workflows page lists the forms
+that wait, so that a task can be completed after closing the browser. Completing a task is
+audited as `workflow.task.complete` with the names of the fields, not their values. A timer
+boundary event on the task ends the wait.
+
+A running instance keeps the forms it started with; changed form files apply to new
+instances.
+
 ## Expressions
 
 Values in `input` and `output` are templates: `${...}` is an expression, everything else is
@@ -310,7 +404,6 @@ The engine itself stops a step with an incident for these codes:
 | `interrupted` | dcdash restarted while an action ran that can't be repeated safely |
 | `variables` | The instance variables got larger than 1 MiB |
 | `compensation` | What undoes a task isn't available |
-| `not_supported` | A user task (forms come with Sprint 25) |
 
 If the directory can't tell the starter's groups (it isn't reachable), the step waits and
 tries again a minute later.

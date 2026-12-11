@@ -1030,7 +1030,7 @@ changed decision amends the sprints.
   elements and validation rules, labels per language, loader, `validate`; the form fields
   become known variables, so that expressions in workflows with forms are checked for
   unknown names too (until then they accept any name, 24.4)
-- [ ] **25.3** User tasks: a form per task for the user who started the instance, variables
+- [x] **25.3** User tasks: a form per task for the user who started the instance, variables
   from the form (secret fields encrypted), default values from expressions
 - [x] **25.4** Server-side validation of the submitted data with the rules of the form
 - [ ] **25.5** Data sources for selections (W8): an API that returns the options with the

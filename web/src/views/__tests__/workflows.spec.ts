@@ -12,9 +12,12 @@ vi.mock('@/api/client', async (importOriginal) => ({
 import WorkflowsView from '../workflows/WorkflowsView.vue'
 import StartWorkflowView from '../workflows/StartWorkflowView.vue'
 import WorkflowInstanceView from '../workflows/WorkflowInstanceView.vue'
+import WorkflowTaskView from '../workflows/WorkflowTaskView.vue'
 import { useToastStore } from '@/stores/toast'
 import { FakeApi, apiError } from '@/__tests__/fakeApi'
 import { mountWith, buttonName } from '@/__tests__/helpers'
+import { sessionInfo } from '@/__tests__/fakeApi'
+import { useSessionStore } from '@/stores/session'
 
 let api: FakeApi
 beforeEach(() => {
@@ -40,6 +43,11 @@ function router() {
         path: '/workflows/instances/:id',
         name: 'workflow-instance',
         component: WorkflowInstanceView,
+      },
+      {
+        path: '/workflows/instances/:id/tasks/:token',
+        name: 'workflow-task',
+        component: WorkflowTaskView,
       },
     ],
   })
@@ -274,5 +282,93 @@ describe('Workflows', () => {
     const w = mountWith(WorkflowInstanceView, { global: { plugins: [r] } })
     await flushPromises()
     expect(w.find('[role="alert"]').text()).toBe('Not found.')
+  })
+
+  it('links an open user task of the own instance to its form', async () => {
+    const d = detail('running')
+    d.instance.ended = undefined as unknown as string
+    d.tokens = [{ id: 'tu', element: 'ask', state: 'user' } as (typeof d.tokens)[number]]
+    api.on('GET /api/v1/workflow-instances/{id}', () => [200, d])
+    const r = router()
+    await r.push('/workflows/instances/0123456789abcdef')
+    const w = mountWith(WorkflowInstanceView, { global: { plugins: [r] } })
+    useSessionStore().info = sessionInfo()
+    await flushPromises()
+    const link = w.findAll('a').find((a) => a.text() === 'Fill in the form')
+    expect(link?.attributes('href')).toBe('/workflows/instances/0123456789abcdef/tasks/tu')
+    w.unmount()
+  })
+
+  it('completes a user task with its form', async () => {
+    const task = {
+      instance: 'i1',
+      workflow: 'onboard',
+      title: { en: 'Onboard', de: 'Anbinden' },
+      token: 'tu',
+      element: 'ask',
+      name: { en: 'Details', de: 'Details' },
+      form: 'details',
+      since: '2026-12-11T10:00:00Z',
+      started: '2026-12-11T09:59:00Z',
+      definition: {
+        name: 'details',
+        elements: {
+          size: { type: 'text', label: { en: 'Size', de: 'Größe' }, rules: ['required'] },
+        },
+      },
+      values: { size: '3' },
+    }
+    api.on('GET /api/v1/workflow-instances/{id}/tasks/{token}', () => [200, task])
+    let posts = 0
+    let body: unknown
+    api.on('POST /api/v1/workflow-instances/{id}/tasks/{token}', (b) => {
+      body = b
+      posts++
+      if (posts === 1) {
+        return [
+          400,
+          {
+            error: {
+              code: 'invalid_input',
+              message: 'invalid',
+              fields: [{ field: 'size', code: 'invalid', rule: 'between' }],
+            },
+          },
+        ]
+      }
+      return [204, null]
+    })
+    api.on('GET /api/v1/workflow-instances/{id}', () => [200, detail()])
+    const r = router()
+    await r.push('/workflows/instances/i1/tasks/tu')
+    const w = mountWith(WorkflowTaskView, { global: { plugins: [r] }, attachTo: document.body })
+    await vi.waitFor(async () => {
+      await flushPromises()
+      if (!w.find('input[name="size"]').exists()) throw new Error('no form')
+    }, 10000) // Vueform is loaded on demand
+    expect(w.find('h1').text()).toBe('Details – Onboard')
+    expect((w.find('input[name="size"]').element as HTMLInputElement).value).toBe('3')
+
+    const submit = async () => {
+      await w
+        .findAll('button')
+        .find((b) => b.text() === 'Submit')!
+        .trigger('click')
+      await vi.waitFor(async () => {
+        await flushPromises()
+        if (posts === 0) throw new Error('not sent')
+      })
+      await flushPromises()
+    }
+    await submit()
+    expect(body).toEqual({ values: { size: '3' } })
+    expect(w.text()).toContain('The value is not valid (rule between).')
+
+    await submit()
+    await vi.waitFor(() => {
+      if (r.currentRoute.value.name !== 'workflow-instance') throw new Error('not moved')
+    })
+    expect(lastToast()).toBe('The task is completed; the workflow continues.')
+    w.unmount()
   })
 })

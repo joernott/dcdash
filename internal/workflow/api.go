@@ -16,6 +16,7 @@ import (
 	"github.com/joernott/dcdash/internal/httpx"
 	"github.com/joernott/dcdash/internal/rbac"
 	"github.com/joernott/dcdash/internal/session"
+	"github.com/joernott/dcdash/internal/workflow/form"
 )
 
 // Module is the permission module of workflows: workflow:<name>:<resource>:<action>.
@@ -39,14 +40,34 @@ type Loaded interface {
 	Get(name string) (*Definition, bool)
 }
 
-// API serves the workflows and their instances (task 24.9).
-type API struct {
-	defs   Loaded
-	engine *Engine
+// FormSources loads the options of the data sources of forms with the permissions of a
+// user (task 25.5).
+type FormSources interface {
+	Values(ctx context.Context, subj *rbac.Subject, source string, params map[string]string) ([]any, error)
 }
 
-// NewAPI returns the API of the loaded workflows and the engine.
-func NewAPI(defs Loaded, engine *Engine) *API { return &API{defs: defs, engine: engine} }
+// API serves the workflows and their instances (task 24.9).
+type API struct {
+	defs    Loaded
+	engine  *Engine
+	sources FormSources
+}
+
+// NewAPI returns the API of the loaded workflows and the engine; sources may be nil (forms
+// with data sources are refused then).
+func NewAPI(defs Loaded, engine *Engine, sources FormSources) *API {
+	return &API{defs: defs, engine: engine, sources: sources}
+}
+
+// sourcesFor returns the data sources of forms with the permissions of a user.
+func (a *API) sourcesFor(subj *rbac.Subject) form.Sources {
+	if a.sources == nil {
+		return nil
+	}
+	return func(ctx context.Context, source string, params map[string]string) ([]any, error) {
+		return a.sources.Values(ctx, subj, source, params)
+	}
+}
 
 // Register adds the routes.
 func (a *API) Register(mux *http.ServeMux) {
@@ -57,6 +78,9 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/workflow-instances/{id}", a.handleInstance)
 	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/retry", a.handleRetry)
 	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/cancel", a.handleCancel)
+	mux.HandleFunc("GET /api/v1/workflow-tasks", a.handleTasks)
+	mux.HandleFunc("GET /api/v1/workflow-instances/{id}/tasks/{token}", a.handleTask)
+	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/tasks/{token}", a.handleCompleteTask)
 }
 
 func perm(name, resource string, action rbac.Action) rbac.Permission {
@@ -205,10 +229,17 @@ func (a *API) handleStart(w http.ResponseWriter, r *http.Request) {
 
 // writeError maps an error of the engine to a response.
 func (a *API) writeError(w http.ResponseWriter, r *http.Request, err error) {
-	var ie *InputError
+	var (
+		ie *InputError
+		fe form.Errors
+	)
 	switch {
+	case errors.As(err, &fe):
+		httpx.WriteFieldErrors(w, http.StatusBadRequest, "invalid_input", err.Error(), fe)
 	case errors.As(err, &ie):
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_input", err.Error())
+	case errors.Is(err, ErrNoTask):
+		httpx.WriteError(w, http.StatusConflict, "no_task", err.Error())
 	case errors.Is(err, ErrUnknownWorkflow), errors.Is(err, ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "workflow instance not found")
 	case errors.Is(err, ErrLimit):
@@ -358,6 +389,73 @@ func (a *API) operate(w http.ResponseWriter, r *http.Request, op func(context.Co
 
 // withoutSecrets replaces the secret start variables of an instance by SecretValue.
 func withoutSecrets(inst Instance) Instance {
-	inst.Input = redact(inst)
+	inst.Input, inst.Vars = redact(inst), redactVars(inst)
 	return inst
+}
+
+// handleTasks lists the open user tasks of the user, of the workflows the user may still
+// start.
+func (a *API) handleTasks(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	out := []UserTask{}
+	for _, t := range a.engine.Tasks(subj.Username) {
+		if canStart(subj, t.Workflow) {
+			out = append(out, t)
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// task checks that the user may work on the task of the request: the user started the
+// instance and may still start the workflow.
+func (a *API) task(w http.ResponseWriter, r *http.Request, subj *rbac.Subject) (TaskForm, bool) {
+	tf, err := a.engine.Task(r.Context(), r.PathValue("id"), r.PathValue("token"), subj.Username)
+	if err == nil && !canStart(subj, tf.Workflow) {
+		err = ErrNotFound
+	}
+	if err != nil {
+		a.writeError(w, r, err)
+		return TaskForm{}, false
+	}
+	return tf, true
+}
+
+func (a *API) handleTask(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	if tf, ok := a.task(w, r, subj); ok {
+		httpx.WriteJSON(w, http.StatusOK, tf)
+	}
+}
+
+// TaskBody is the body of POST /api/v1/workflow-instances/{id}/tasks/{token}.
+type TaskBody struct {
+	Values map[string]any `json:"values"`
+}
+
+func (a *API) handleCompleteTask(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	if _, ok := a.task(w, r, subj); !ok {
+		return
+	}
+	var body TaskBody
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	err := a.engine.CompleteTask(r.Context(), CompleteRequest{Instance: r.PathValue("id"), Token: r.PathValue("token"),
+		User: subj.Username, Values: body.Values, Sources: a.sourcesFor(subj), Audit: audit.FromRequest(r, "", "", "")})
+	if err != nil {
+		a.writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

@@ -13,12 +13,14 @@ const props = withDefaults(
   defineProps<{
     form: FormDefinition
     load?: ItemLoader
+    /** The values the form starts with, instead of its defaults. */
+    values?: Record<string, unknown>
     submitLabel: string
     busy?: boolean
     /** Errors the server found: field name -> message; '' for the whole form. */
     errors?: Record<string, string>
   }>(),
-  { load: undefined, busy: false, errors: () => ({}) },
+  { load: undefined, values: () => ({}), busy: false, errors: () => ({}) },
 )
 const emit = defineEmits<{ submit: [data: Record<string, unknown>] }>()
 
@@ -39,7 +41,7 @@ interface Form$ {
 }
 const form$ = shallowRef<Form$ | null>(null)
 
-const schema = computed(() => toVueform(props.form, locale.value, props.load))
+const schema = computed(() => toVueform(props.form, locale.value, props.load, props.values))
 const deps = computed(() => sourceDependencies(props.form))
 
 function ruleMessages(): RuleMessages {
