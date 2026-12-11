@@ -411,8 +411,8 @@ func (d *Definition) validateGraph(p *problems) {
 	for i := range d.Elements {
 		e := &d.Elements[i]
 		if e.Type == TypeThrowEvent && e.Task != "" {
-			if t, ok := d.byID[e.Task]; !ok || t.Compensation == "" {
-				p.add(e, "task: %q is not a task with compensation", e.Task)
+			if t, ok := d.byID[e.Task]; !ok || t.Type != TypeServiceTask {
+				p.add(e, "task: %q is not a serviceTask", e.Task)
 			}
 		}
 		if handlers[e.ID] {

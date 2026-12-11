@@ -125,7 +125,7 @@ func TestParseErrors(t *testing.T) {
 		{"compensation not a task", "", elements(start + "  - {id: a, type: serviceTask, action: dns.record.create, compensation: end, next: end}\n" + end), "must be a serviceTask"},
 		{"compensation in the flow", "", elements(start + "  - {id: a, type: serviceTask, action: dns.record.create, compensation: b, next: b}\n  - {id: b, type: serviceTask, action: dns.record.delete, next: end}\n" + end), "a compensation task has no incoming"},
 		{"self compensation", "", elements(start + "  - {id: a, type: serviceTask, action: dns.record.create, compensation: a, next: end}\n" + end), "can't compensate itself"},
-		{"throw for task without compensation", "", elements(start + "  - {id: a, type: intermediateThrowEvent, compensate: true, task: end, next: end}\n" + end), "not a task with compensation"},
+		{"throw for task without compensation", "", elements(start + "  - {id: a, type: intermediateThrowEvent, compensate: true, task: end, next: end}\n" + end), "is not a serviceTask"},
 		{"input not an object", "", strings.Replace(minimal, "title: T", "title: T\ninput: {type: string}", 1), "type: object"},
 		{"bad input schema", "", strings.Replace(minimal, "title: T", "title: T\ninput: {type: object, properties: {a: {type: nothing}}}", 1), "input:"},
 		{"input schema reference", "", strings.Replace(minimal, "title: T", "title: T\ninput: {type: object, properties: {a: {$ref: 'file:///etc/passwd'}}}", 1), "references to other files or URLs are not allowed"},

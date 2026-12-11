@@ -52,7 +52,8 @@ func Load(dir string, cat action.Catalog) ([]*Definition, []error) {
 }
 
 // CheckActions checks the actions of the service tasks against a catalog: they must exist,
-// and polled actions must be idempotent. Definitions with errors are left out.
+// polled actions must be idempotent, and a task a throw event compensates must have a
+// compensation task or an action with an undo action. Definitions with errors are left out.
 func CheckActions(defs []*Definition, cat action.Catalog) ([]*Definition, []error) {
 	var (
 		kept []*Definition
@@ -62,6 +63,12 @@ func CheckActions(defs []*Definition, cat action.Catalog) ([]*Definition, []erro
 		var p problems
 		for i := range d.Elements {
 			e := &d.Elements[i]
+			if e.Type == TypeThrowEvent && e.Task != "" {
+				t := d.byID[e.Task]
+				if spec, ok := cat.Spec(t.Action); ok && spec.Undo == "" && t.Compensation == "" {
+					p.add(e, "task: %s has no compensation task and %s no undo action", t.ID, t.Action)
+				}
+			}
 			if e.Type != TypeServiceTask {
 				continue
 			}

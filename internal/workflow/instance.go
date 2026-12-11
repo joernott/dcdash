@@ -39,6 +39,7 @@ const (
 	EventInterrupted = "interrupted" // a timer boundary event interrupted the task
 	EventRetried     = "retried"
 	EventCanceled    = "canceled"
+	EventCompensated = "compensated" // the element is the compensated task
 )
 
 // Incident and error codes of the engine; actions add their own (action.ErrBackend, ...).
@@ -53,6 +54,7 @@ const (
 	CodeVariables     = "variables"   // the variables got too large
 	CodeCanceled      = "canceled"    // a called instance was canceled
 	CodeNotSupported  = "not_supported"
+	CodeCompensation  = "compensation" // what undoes a task isn't available
 )
 
 // Starter is the user who started an instance.

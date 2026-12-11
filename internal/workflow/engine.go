@@ -126,8 +126,10 @@ type launch struct {
 	token string
 	gen   int
 	act   action.Action
-	input map[string]any
+	input any
 	el    *Element
+	// comp is the completion a compensation undoes; 0 for the action of a task.
+	comp int
 }
 
 // NewEngine creates the engine; Run resumes the stored instances and runs the timers.
@@ -621,6 +623,11 @@ func (e *Engine) finishAction(id string, l launch, res actionResult) {
 	delete(r.cancels, t.ID)
 	el, now := l.el, e.now().UTC()
 	switch {
+	case l.comp > 0 && res.err != nil && !res.identity:
+		c := r.completion(l.comp)
+		e.incident(r, t, action.Code(res.err), fmt.Sprintf("compensating %s: %v", c.Element, res.err))
+	case l.comp > 0 && res.err == nil:
+		e.compensated(r, t, l, res.out)
 	case res.identity:
 		r.record(e, t, EventFailed, action.ErrUnavailable, res.err.Error())
 		t.State, t.Due, t.Rerun = TokenWaiting, now.Add(e.identityDelay), true
@@ -679,7 +686,8 @@ func (e *Engine) completeTask(r *live, t *Token, l launch, out any) {
 		return
 	}
 	if l.act.Undo != "" || el.Compensation != "" {
-		in := maps.Clone(l.input)
+		in, _ := l.input.(map[string]any)
+		in = maps.Clone(in)
 		for _, f := range l.act.Secrets {
 			delete(in, f)
 		}
@@ -712,9 +720,90 @@ func (e *Engine) incident(r *live, t *Token, code, msg string) {
 		map[string]any{"element": t.Element, "code": code, "message": msg})
 }
 
-// throw runs compensation (task 24.8).
-func (e *Engine) throw(r *live, t *Token, _ *Element) {
-	e.incident(r, t, CodeNotSupported, "compensation isn't implemented yet")
+// throw compensates the completed tasks of the instance, or those of el.Task, in reverse
+// order (ADR 0011, "Compensation"), one after the other; then the token moves on.
+func (e *Engine) throw(r *live, t *Token, el *Element) {
+	if !t.Rerun {
+		t.Compensating = nil
+		for i := len(r.completions) - 1; i >= 0; i-- {
+			if c := r.completions[i]; !c.Compensated && (el.Task == "" || c.Element == el.Task) {
+				t.Compensating = append(t.Compensating, c.Seq)
+			}
+		}
+	}
+	t.Rerun = false
+	if len(t.Compensating) == 0 {
+		r.record(e, t, EventCompleted, "", "")
+		e.move(r, t, el.Next)
+		return
+	}
+	c := r.completion(t.Compensating[0])
+	a, in, runEl, err := e.compensation(r, c, el)
+	if err != nil {
+		e.incident(r, t, CodeCompensation, fmt.Sprintf("compensating %s: %v", c.Element, err))
+		return
+	}
+	t.State, t.Progress = TokenRunning, ""
+	t.gen++
+	r.launch = append(r.launch, launch{token: t.ID, gen: t.gen, act: a, input: in, el: runEl, comp: c.Seq})
+}
+
+// compensation returns what undoes a completion: the task's compensation task with its
+// input mapping, or the undo action of its action with the input made from the original
+// input and output. el is the throw event, used for the undo action.
+func (e *Engine) compensation(r *live, c *Completion, el *Element) (action.Action, any, *Element, error) {
+	task := r.def.byID[c.Element]
+	if task.Compensation != "" {
+		h := r.def.byID[task.Compensation]
+		a, ok := e.actions.Get(h.Action)
+		if !ok {
+			return a, nil, nil, fmt.Errorf("the action %s isn't available", h.Action)
+		}
+		in, err := h.EvalInput(r.env())
+		return a, in, h, err
+	}
+	orig, ok := e.actions.Get(c.Action)
+	if !ok {
+		return orig, nil, nil, fmt.Errorf("the action %s isn't available", c.Action)
+	}
+	undo, ok := e.actions.Get(orig.Undo)
+	if !ok {
+		return undo, nil, nil, fmt.Errorf("the undo action %q of %s isn't available", orig.Undo, c.Action)
+	}
+	in, err := orig.UndoInput(c.Input, c.Output)
+	return undo, in, el, err
+}
+
+// compensated notes a finished compensation and continues with the next one.
+func (e *Engine) compensated(r *live, t *Token, l launch, out any) {
+	c := r.completion(l.comp)
+	if h := r.def.byID[c.Element].Compensation; h != "" {
+		hel := r.def.byID[h]
+		result, err := normalize(out)
+		if err == nil {
+			var vars map[string]any
+			if vars, err = hel.EvalOutput(r.env(), result); err == nil {
+				err = r.setVars(vars)
+			}
+		}
+		if err != nil {
+			e.incident(r, t, CodeExpression, fmt.Sprintf("compensating %s: %v", c.Element, err))
+			return
+		}
+	}
+	c.Compensated = true
+	r.history = append(r.history, HistoryEntry{Time: e.now().UTC(), Token: t.ID, Element: c.Element, Event: EventCompensated})
+	t.Compensating = t.Compensating[1:]
+	t.State, t.Rerun = TokenReady, true
+}
+
+func (r *live) completion(seq int) *Completion {
+	for i := range r.completions {
+		if r.completions[i].Seq == seq {
+			return &r.completions[i]
+		}
+	}
+	return &Completion{}
 }
 
 // call starts the child instance of a call activity with the current version of the called
@@ -993,7 +1082,14 @@ func (e *Engine) Resume(ctx context.Context) error {
 				continue
 			}
 			el := r.def.byID[t.Element]
-			if a, ok := e.actions.Get(el.Action); ok && a.Idempotent {
+			if el.Type == TypeThrowEvent && len(t.Compensating) > 0 {
+				// Undo actions are idempotent; a compensation task's action may not be.
+				a, _, _, err := e.compensation(r, r.completion(t.Compensating[0]), el)
+				if err == nil && a.Idempotent {
+					t.State, t.Rerun = TokenReady, true
+					continue
+				}
+			} else if a, ok := e.actions.Get(el.Action); ok && a.Idempotent {
 				t.State, t.Rerun = TokenReady, true
 				continue
 			}

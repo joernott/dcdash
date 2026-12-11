@@ -991,8 +991,11 @@ changed decision amends the sprints.
   (at most every 5 minutes; the break-glass account keeps root). Secret values only come
   with forms: secret form fields are encrypted in 25.3; until then the completions for
   compensation leave out the secret input fields of actions
-- [ ] **24.8** Compensation: undo actions in the registry, compensation of tasks, error
-  boundary events and compensation throw events (W7)
+- [x] **24.8** Compensation: undo actions in the registry, compensation of tasks, error
+  boundary events and compensation throw events (W7). A throw event undoes the completed
+  tasks (or one, `task:`) in reverse order with the task's compensation task or else the
+  undo action of its action; a failed compensation is an incident, the retry continues
+  with the tasks left. `validate` refuses a `task:` without either
 - [ ] **24.9** API: list definitions, start, list and show instances (history, variables
   without secrets), cancel, retry; permissions and audit; OpenAPI
 - [ ] **24.10** Web interface: "Workflows" page in the navigation with every workflow the user

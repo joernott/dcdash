@@ -141,11 +141,17 @@ func TestCheckActions(t *testing.T) {
 	cat := action.Specs{
 		{ID: "switch.port.get", Idempotent: true},
 		{ID: "switch.port.configure"},
+		{ID: "dns.record.create", Undo: "dns.record.delete"},
 	}
 	task := func(name, act, poll string) *Definition {
 		t.Helper()
+		next, throw := "end", ""
+		if poll == "throw" {
+			poll, next = "", "undo"
+			throw = "  - {id: undo, type: intermediateThrowEvent, compensate: true, task: t, next: end}\n"
+		}
 		src := "title: T\nelements:\n  - {id: start, type: startEvent, next: t}\n" +
-			"  - {id: t, type: serviceTask, action: " + act + poll + ", next: end}\n  - {id: end, type: endEvent}\n"
+			"  - {id: t, type: serviceTask, action: " + act + poll + ", next: " + next + "}\n" + throw + "  - {id: end, type: endEvent}\n"
 		d, err := Parse(name, []byte(src))
 		if err != nil {
 			t.Fatal(err)
@@ -159,14 +165,17 @@ func TestCheckActions(t *testing.T) {
 		task("polled", "switch.port.get", poll),
 		task("unknown", "switch.port.reboot", ""),
 		task("not-idempotent", "switch.port.configure", poll),
+		task("undoable", "dns.record.create", "throw"),
+		task("no-undo", "switch.port.configure", "throw"),
 	}, cat)
-	if len(defs) != 2 || defs[0].Name != "ok" || defs[1].Name != "polled" {
+	if len(defs) != 3 || defs[0].Name != "ok" || defs[1].Name != "polled" || defs[2].Name != "undoable" {
 		t.Errorf("kept %v", defs)
 	}
 	msgs := errors.Join(errs...).Error()
 	for _, want := range []string{
 		`unknown.yaml: element "t" (line 4): action: switch.port.reboot doesn't exist`,
 		`not-idempotent.yaml: element "t" (line 4): poll: switch.port.configure can't be repeated safely`,
+		`no-undo.yaml: element "undo" (line 5): task: t has no compensation task and switch.port.configure no undo action`,
 	} {
 		if !strings.Contains(msgs, want) {
 			t.Errorf("errors %q lack %q", msgs, want)

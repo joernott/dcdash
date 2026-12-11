@@ -48,6 +48,8 @@ type testActions struct {
 	release chan struct{}
 	calls   map[string]int
 	reg     *action.Registry
+	// deleted are the names test.item.delete got, in order.
+	deleted []string
 }
 
 type itemIn struct {
@@ -111,7 +113,16 @@ func newTestActions() *testActions {
 		bind("test.item.block", false, "", block),
 		bind("test.item.wait", true, "", block),
 		create,
-		bind("test.item.delete", true, "", echo),
+		bind("test.item.delete", true, "", func(_ context.Context, _ action.RunContext, in itemIn) (itemOut, error) {
+			ta.mu.Lock()
+			defer ta.mu.Unlock()
+			if len(ta.fails) > 0 {
+				ta.fails = ta.fails[1:]
+				return itemOut{}, action.Errorf(action.ErrUnavailable, "delete failed")
+			}
+			ta.deleted = append(ta.deleted, in.Name)
+			return itemOut{}, nil
+		}),
 	)
 	return ta
 }
@@ -821,8 +832,80 @@ func TestEngineWithSQLStore(t *testing.T) {
 	for name, test := range map[string]func(*testing.T){
 		"sequence": TestSequence, "parallel": TestParallel, "errors": TestErrorsRetriesAndIncidents, "poll": TestEnginePoll,
 		"timers": TestTimers, "call": TestCallActivity, "limits": TestLimits, "resume": TestResume, "identity": TestIdentity,
-		"prune": TestPrune,
+		"prune": TestPrune, "compensation": TestCompensation,
 	} {
 		t.Run(name, test)
+	}
+}
+
+const wfCompensate = `
+title: Compensate
+elements:
+  - {id: start, type: startEvent, next: create-a}
+  - {id: create-a, type: serviceTask, action: test.item.create, input: {name: a}, next: create-b}
+  - {id: create-b, type: serviceTask, action: test.item.create, input: {name: b}, next: create-c}
+  - {id: create-c, type: serviceTask, action: test.item.echo, input: {value: c}, compensation: undo-c, next: fail}
+  - {id: undo-c, type: serviceTask, action: test.item.echo, input: {value: "undo-c"}, output: {undone: "${result.value}"}}
+  - {id: fail, type: serviceTask, action: test.item.fail, next: end}
+  - {id: failed, type: boundaryEvent, attached_to: fail, event: error, next: undo}
+  - {id: undo, type: intermediateThrowEvent, compensate: true, next: rolled-back}
+  - {id: rolled-back, type: endEvent}
+  - {id: end, type: endEvent}
+`
+
+const wfCompensateOne = `
+title: Compensate one
+elements:
+  - {id: start, type: startEvent, next: create-a}
+  - {id: create-a, type: serviceTask, action: test.item.create, input: {name: a}, next: create-b}
+  - {id: create-b, type: serviceTask, action: test.item.create, input: {name: b}, next: undo-b}
+  - {id: undo-b, type: intermediateThrowEvent, compensate: true, task: create-b, next: again}
+  - {id: again, type: intermediateThrowEvent, compensate: true, next: end}
+  - {id: end, type: endEvent}
+`
+
+func TestCompensation(t *testing.T) {
+	env := newTestEnv(t, "comp", wfCompensate, "one", wfCompensateOne)
+	env.acts.failNext(action.ErrConflict)
+	inst := env.start(t, "comp", nil)
+	s := env.get(t, inst.ID)
+	wantState(t, s, StateCompleted)
+	// Reverse order: the compensation task of create-c, then the undo actions of b and a.
+	if strings.Join(env.acts.deleted, ",") != "b,a" || s.Instance.Vars["undone"] != "undo-c" {
+		t.Errorf("deleted %v, vars %+v", env.acts.deleted, s.Instance.Vars)
+	}
+	if p := env.path(t, inst.ID); !strings.Contains(p, "undo:entered create-c:compensated create-b:compensated create-a:compensated undo:completed") {
+		t.Errorf("path %s", p)
+	}
+	for _, c := range s.Completions {
+		if !c.Compensated {
+			t.Errorf("not compensated: %+v", c)
+		}
+	}
+
+	// One task, and a second throw compensates only what is left.
+	env.acts.deleted = nil
+	inst = env.start(t, "one", nil)
+	wantState(t, env.get(t, inst.ID), StateCompleted)
+	if strings.Join(env.acts.deleted, ",") != "b,a" {
+		t.Errorf("deleted %v", env.acts.deleted)
+	}
+
+	// A failed compensation is an incident; the retry continues with what is left.
+	env.acts.deleted = nil
+	env.acts.failNext(action.ErrConflict, "x") // the fail task, then the first delete
+	inst = env.start(t, "comp", nil)
+	s = env.get(t, inst.ID)
+	if s.Instance.State != StateIncident || s.Tokens[0].Error.Code != action.ErrUnavailable ||
+		!strings.Contains(s.Tokens[0].Error.Message, "compensating create-b") {
+		t.Fatalf("%+v", s.Tokens)
+	}
+	if err := env.e.Retry(context.Background(), inst.ID, audit.Entry{}); err != nil {
+		t.Fatal(err)
+	}
+	env.settle()
+	wantState(t, env.get(t, inst.ID), StateCompleted)
+	if strings.Join(env.acts.deleted, ",") != "b,a" {
+		t.Errorf("after retry: %v", env.acts.deleted)
 	}
 }
