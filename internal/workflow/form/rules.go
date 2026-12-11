@@ -179,5 +179,10 @@ func IsHostname(s string) bool {
 	return true
 }
 
-// CustomRules are dcdash's own rules, which the browser has too.
-var CustomRules = map[string]func(string) bool{"mac": IsMac, "cidr": IsCidr, "hostname": IsHostname}
+// SharedRules are the rules dcdash implements itself in Go and in the browser (with the
+// same cases in testdata/rules.json): its own mac, cidr and hostname, and url, ip, ipv4 and
+// ipv6, which replace Vueform's (its url refuses private addresses).
+var SharedRules = map[string]func(string) bool{
+	"mac": IsMac, "cidr": IsCidr, "hostname": IsHostname,
+	"url": IsURL, "ip": func(s string) bool { return IsIPv4(s) || IsIPv6(s) }, "ipv4": IsIPv4, "ipv6": IsIPv6,
+}

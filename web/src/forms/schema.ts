@@ -111,6 +111,8 @@ export function toVueform(
     if (el.default !== undefined) out.default = el.default
     if (el.rules?.length) out.rules = rules(el.rules)
     if (el['input-type']) out.inputType = el['input-type']
+    // Numbers are sent as numbers, as the server stores them.
+    if (el['input-type'] === 'number') out.forceNumbers = true
     if (el.conditions?.length) out.conditions = conditions(el.conditions)
     if (el.columns !== undefined) out.columns = el.columns
     if (el.disabled) out.disabled = true

@@ -4,7 +4,7 @@
 
 import type { App } from 'vue'
 
-import { customRules, type CustomRule } from './rules'
+import { sharedRules, type CustomRule } from './rules'
 
 /** The messages of dcdash's own rules per language (with Vueform's :attribute). */
 export type RuleMessages = Record<'en' | 'de', Record<CustomRule, string>>
@@ -34,7 +34,7 @@ async function install(app: App, messages: RuleMessages) {
     ])
 
   const rules: Record<string, unknown> = {}
-  for (const [name, check] of Object.entries(customRules)) {
+  for (const [name, check] of Object.entries(sharedRules)) {
     rules[name] = class extends Validator {
       check(value: unknown) {
         return typeof value === 'string' && check(value)

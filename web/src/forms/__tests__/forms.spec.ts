@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { customRules, type CustomRule } from '../rules'
+import { sharedRules } from '../rules'
 import {
   rules,
   sourceDependencies,
@@ -18,11 +18,11 @@ import {
 // The same cases run through the server's rules (internal/workflow/form).
 const cases = JSON.parse(
   readFileSync(join(process.cwd(), '../internal/workflow/form/testdata/rules.json'), 'utf8'),
-) as { rule: CustomRule; value: string; valid: boolean }[]
+) as { rule: string; value: string; valid: boolean }[]
 
 describe('form rules', () => {
   it.each(cases)('$rule($value) is $valid', ({ rule, value, valid }) => {
-    expect(customRules[rule](value)).toBe(valid)
+    expect(sharedRules[rule]!(value)).toBe(valid)
   })
 })
 

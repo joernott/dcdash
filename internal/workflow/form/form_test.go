@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The cases of dcdash's own rules, shared with the browser (web/src/forms).
+// The cases of the rules dcdash implements itself, shared with the browser (web/src/forms).
 func TestCustomRules(t *testing.T) {
 	data, err := os.ReadFile("testdata/rules.json")
 	if err != nil {
@@ -25,7 +25,7 @@ func TestCustomRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range cases {
-		if got := CustomRules[c.Rule](c.Value); got != c.Valid {
+		if got := SharedRules[c.Rule](c.Value); got != c.Valid {
 			t.Errorf("%s(%q) = %v, want %v", c.Rule, c.Value, got, c.Valid)
 		}
 	}
