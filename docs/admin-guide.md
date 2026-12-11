@@ -17,6 +17,7 @@ documents.
 | Firewalls: OPNsense | [firewalls.md](firewalls.md) |
 | Directories: Active Directory and Samba | [directories.md](directories.md) |
 | Projects: grouping objects with tags | [projects.md](projects.md) |
+| Workflows: processes that combine the actions of dcdash | [workflows.md](workflows.md) |
 | Health endpoints and Prometheus metrics | [monitoring.md](monitoring.md) |
 | Using the web interface | [user-guide.md](user-guide.md) |
 

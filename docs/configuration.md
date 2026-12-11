@@ -559,8 +559,10 @@ Projects group objects with a tag, the project name. See [projects.md](projects.
 
 ## workflows
 
-Workflows are processes that combine the actions of dcdash, defined in files. See
-[ADR 0011](adr/0011-workflow-engine.md).
+Workflows are processes that combine the actions of dcdash, defined in files. The file
+format, the elements and the actions are described in [workflows.md](workflows.md), the design
+in [ADR 0011](adr/0011-workflow-engine.md). Secret start variables are encrypted with
+`security.encryption_key`.
 
 | Key | Type | Default | Description |
 |---|---|---|---|

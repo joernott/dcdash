@@ -279,6 +279,19 @@ description. Refresh at the top right reloads the open tab.
 What you can do depends on your permissions. Built-in and privileged accounts and groups
 need a special permission. See [directories.md](directories.md).
 
+## Workflows
+
+A workflow is a process of several steps that dcdash runs for you, for example "register a
+server": a DHCP reservation, then a DNS record. The Workflows page lists the workflows you
+may start; **Start** opens a form for its input. The instance page then shows how far it is,
+what each step did and the variables; it updates itself until the workflow ends.
+
+A workflow runs with your permissions: a step you aren't allowed to do stops it. A step that
+failed shows an **incident** with the error; **Retry** runs it again (for example after the
+cause was fixed), **Cancel instance** ends the workflow. Canceling doesn't undo what the
+completed steps did. Below the workflows, you see your instances (administrators of a
+workflow see everyone's). See [workflows.md](workflows.md).
+
 ## Administration
 
 Users with the corresponding permissions see two more pages:

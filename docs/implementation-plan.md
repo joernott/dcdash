@@ -1014,8 +1014,10 @@ changed decision amends the sprints.
     bind9 (`TestBindRecordActions`, integration); `zz-workflows.spec.ts` starts the
     workflow `e2e-dns` of `server.sh`, follows it to its end, and cancels one with an
     incident.
-- [ ] **24.12** Documentation: `docs/workflows.md` (notation, elements, expressions, every
+- [x] **24.12** Documentation: `docs/workflows.md` (notation, elements, expressions, every
   action with its inputs and outputs, examples), configuration, permission reference
+  - `docs/workflows_test.go` checks that every action is described with all input fields and
+    that the example is a valid workflow; the page is in the documentation menu.
 
 ## Sprint 25 — Workflow forms (Vueform)
 

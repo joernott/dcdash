@@ -38,7 +38,7 @@ import (
 var Pages = []string{
 	"user-guide", "admin-guide", "installation", "configuration", "security", "permissions",
 	"certificates", "proxmox", "dns", "dhcp", "netbox", "projects", "switches", "firewalls",
-	"backups", "directories",
+	"backups", "directories", "workflows",
 	"monitoring",
 }
 
