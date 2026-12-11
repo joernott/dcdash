@@ -38,20 +38,25 @@ elements:
     action: switch.port.configure
     input: {switch: "${port.switch}", port: "${port.name}", accessVlan: 40}
     compensation: reset-port
-    next: wait-link
+    next: settle
 
   - id: server-vlan
     type: serviceTask
     action: switch.port.configure
     input: {switch: "${port.switch}", port: "${port.name}", accessVlan: 10}
     compensation: reset-port
+    next: settle
+
+  - id: settle
+    type: intermediateTimerEvent
+    wait: 5s
     next: wait-link
 
   - id: wait-link
-    type: intermediateTimerEvent
-    until: port.up
-    every: 10s
-    timeout: 5m
+    type: serviceTask
+    action: switch.port.get
+    input: {switch: "${port.switch}", port: "${port.name}"}
+    poll: {until: result.up, every: 10s, timeout: 5m}
     next: alias
 
   - id: alias

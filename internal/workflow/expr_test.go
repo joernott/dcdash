@@ -149,25 +149,31 @@ func TestMemoryBudget(t *testing.T) {
 	}
 }
 
-func TestUntil(t *testing.T) {
-	src := "title: T\nelements:\n  - {id: start, type: startEvent, next: set}\n" +
-		"  - {id: set, type: serviceTask, action: test.thing.do, output: {up: \"${result}\"}, next: w}\n" +
-		"  - {id: w, type: intermediateTimerEvent, until: up == true, every: 1s, timeout: 1m, next: end}\n" +
+func TestPoll(t *testing.T) {
+	src := "title: T\nelements:\n  - {id: start, type: startEvent, next: w}\n" +
+		"  - {id: w, type: serviceTask, action: test.port.get, poll: {until: 'result.up && input.ok', every: 1s, timeout: 1m}, next: end}\n" +
 		"  - {id: end, type: endEvent}\n"
 	d, err := Parse("wf", []byte(src))
 	if err != nil {
 		t.Fatal(err)
 	}
 	w, _ := d.Element("w")
-	if ok, err := w.EvalUntil(Scope{Vars: map[string]any{"up": true}}.Env()); !ok || err != nil {
+	env := Scope{Input: map[string]any{"ok": true}}.Env()
+	if ok, err := w.EvalPoll(env, map[string]any{"up": true}); !ok || err != nil {
 		t.Errorf("up: %v, %v", ok, err)
 	}
-	if ok, err := w.EvalUntil(Scope{Vars: map[string]any{"up": false}}.Env()); ok || err != nil {
+	if ok, err := w.EvalPoll(env, map[string]any{"up": false}); ok || err != nil {
 		t.Errorf("down: %v, %v", ok, err)
 	}
+	if _, err := w.EvalPoll(env, nil); err == nil || !strings.Contains(err.Error(), "w: poll.until") {
+		t.Errorf("no result: %v", err)
+	}
+	if _, ok := env[VarResult]; ok {
+		t.Error("the result leaked into the environment")
+	}
 	start, _ := d.Element("start")
-	if ok, err := start.EvalUntil(Scope{}.Env()); !ok || err != nil {
-		t.Errorf("no condition: %v, %v", ok, err)
+	if ok, err := start.EvalPoll(env, nil); !ok || err != nil {
+		t.Errorf("no poll: %v, %v", ok, err)
 	}
 }
 

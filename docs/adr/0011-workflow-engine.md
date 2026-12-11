@@ -3,7 +3,8 @@
 - Status: accepted
 - Date: 2026-12-11
 - Task: 24.2 (design draft and decisions W1–W9 in the
-  [implementation plan](../implementation-plan.md#workflows--design-draft-sprints-2427))
+  [implementation plan](../implementation-plan.md#workflows--design-draft-sprints-2427));
+  amended by task 24.5 (polling, see the end)
 
 ## Context
 
@@ -104,11 +105,11 @@ The final list of actions with their inputs and outputs is in `docs/workflows.md
 |---|---|
 | `startEvent` | Exactly one; optional start form |
 | `endEvent` | Ends its token; the instance ends when no token is left. `terminate: true` ends all tokens |
-| `serviceTask` | Runs an action of the registry; `input` and `output` mappings; `retries`, `timeout` |
+| `serviceTask` | Runs an action of the registry; `input` and `output` mappings; `retries`, `timeout`; `poll` repeats the action until a condition on its result holds |
 | `userTask` | Shows a form to the user who started the instance and waits (Sprint 25) |
 | `exclusiveGateway` | First flow whose `when` is true, otherwise the `default` flow; no match is an incident |
 | `parallelGateway` | Several `next` forks the token; as a join (several incoming flows) it waits for all |
-| `intermediateTimerEvent` | Waits a duration (`wait: 5m`), or polls an expression (`until`, `every`, `timeout`) |
+| `intermediateTimerEvent` | Waits a duration (`wait: 5m`) |
 | `boundaryEvent` | On a task: `error` (with an optional error code) or `timer` (interrupting) |
 | `intermediateThrowEvent` | `compensate: true` throws compensation (see below) |
 | `callActivity` | Runs another workflow as a child instance with its own `input` and `output` |
@@ -121,7 +122,7 @@ the step limit.
 
 [expr-lang/expr](https://github.com/expr-lang/expr) (MIT) evaluates conditions and mappings.
 A string that is exactly one `${...}` keeps the type of its value; other strings with
-`${...}` are interpolated. Conditions (`when`, `until`) are plain expressions.
+`${...}` are interpolated. Conditions (`when`, `poll.until`) are plain expressions.
 
 - Variables: `input` (start variables), `vars` (instance variables, also as top-level names),
   `result` (the output of the current action, in `output` mappings), `context` (the page
@@ -236,3 +237,25 @@ The actions write their own entries as before, with the instance ID in the detai
 - New Go dependencies: `expr-lang/expr` (MIT) and a JSON Schema validator
   (`santhosh-tekuri/jsonschema`, Apache 2.0), both compatible with the GPLv3.
 - BPMN tools can't open the files; the diagram is drawn by dcdash (W6, 26.4).
+
+## Amendment: polling (task 24.5, 2026-12-11)
+
+The first version let a timer event poll a condition (`until`, `every`, `timeout`). Such a
+condition can never change: it only sees the instance variables, which nothing updates while
+the timer waits, and expressions can't query a backend. Polling needs an action that runs
+again, so it belongs to the service task:
+
+```yaml
+- id: wait-link
+  type: serviceTask
+  action: switch.port.get
+  input: {switch: "${port.switch}", port: "${port.name}"}
+  poll: {until: result.up, every: 10s, timeout: 5m}
+```
+
+- The action runs, then `poll.until` is evaluated with its `result`. If it is false, the action
+  runs again after `every` (at least 1 s); the `output` mapping uses the last result.
+- After `poll.timeout` the task fails with the error code `timeout`, which an error boundary
+  event can catch. `timeout` and `retries` of the task still apply to each run of the action.
+- Only actions marked idempotent can be polled; the loader checks it (24.5).
+- A timer event only waits (`wait`).

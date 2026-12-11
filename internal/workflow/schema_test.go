@@ -68,7 +68,8 @@ func TestPublishedSchema(t *testing.T) {
 	for name, src := range map[string]string{
 		"field of another type": "title: T\nelements:\n  - {id: a, type: endEvent, action: dns.record.create}\n",
 		"unknown type":          "title: T\nelements:\n  - {id: a, type: task}\n",
-		"timer with both":       "title: T\nelements:\n  - {id: a, type: intermediateTimerEvent, wait: 1m, until: x, every: 1m, timeout: 1m, next: b}\n",
+		"poll on a timer":       "title: T\nelements:\n  - {id: a, type: intermediateTimerEvent, wait: 1m, poll: {until: x, every: 1m, timeout: 1m}, next: b}\n",
+		"poll without timeout":  "title: T\nelements:\n  - {id: a, type: serviceTask, action: a.b.c, poll: {until: x, every: 1m}, next: b}\n",
 		"bad duration":          "title: T\nelements:\n  - {id: a, type: intermediateTimerEvent, wait: soon, next: b}\n",
 		"title without en":      "title: {de: T}\nelements:\n  - {id: a, type: endEvent}\n",
 	} {

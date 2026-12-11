@@ -124,8 +124,9 @@ type condition struct {
 	prog *vm.Program
 }
 
-func (c compiler) condition(src string) (*condition, error) {
-	prog, err := expr.Compile(src, append(c.options(false), expr.AsBool())...)
+// condition compiles a condition; result allows the result of an action.
+func (c compiler) condition(src string, result bool) (*condition, error) {
+	prog, err := expr.Compile(src, append(c.options(result), expr.AsBool())...)
 	if err != nil {
 		return nil, exprError(src, err)
 	}

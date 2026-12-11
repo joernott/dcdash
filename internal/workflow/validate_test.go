@@ -28,7 +28,7 @@ func TestParseTestdata(t *testing.T) {
 	if !ok || e.Line != 30 || len(e.Flows) != 2 || !e.Flows[1].Default {
 		t.Errorf("by-purpose: %+v", e)
 	}
-	if e, _ := d.Element("wait-link"); e.Every.D() != 10*time.Second || e.Timeout.D() != 5*time.Minute {
+	if e, _ := d.Element("wait-link"); e.Poll == nil || e.Poll.Every.D() != 10*time.Second || e.Poll.Timeout.D() != 5*time.Minute {
 		t.Errorf("wait-link: %+v", e)
 	}
 	if e, _ := d.Element("camera-vlan"); e.Input["accessVlan"] != 40 || e.Compensation != "reset-port" {
@@ -97,11 +97,15 @@ func TestParseErrors(t *testing.T) {
 		{"flow without condition", "", elements(start + "  - {id: a, type: exclusiveGateway, flows: [{to: end}]}\n" + end), "flows[0].when: required"},
 		{"default with condition", "", elements(start + "  - {id: a, type: exclusiveGateway, flows: [{to: end, when: x, default: true}]}\n" + end), "default flow has no condition"},
 		{"two defaults", "", elements(start + "  - {id: a, type: exclusiveGateway, flows: [{to: end, default: true}, {to: end, default: true}]}\n" + end), "at most one default"},
-		{"timer without wait", "", elements(start + "  - {id: a, type: intermediateTimerEvent, next: end}\n" + end), "either wait or until"},
-		{"timer with both", "", elements(start + "  - {id: a, type: intermediateTimerEvent, wait: 1m, until: x, next: end}\n" + end), "either wait or until"},
-		{"until without timeout", "", elements(start + "  - {id: a, type: intermediateTimerEvent, until: x, every: 1m, next: end}\n" + end), "until needs every and timeout"},
-		{"every without until", "", elements(start + "  - {id: a, type: intermediateTimerEvent, wait: 1m, every: 1m, next: end}\n" + end), "belong to until"},
-		{"wait too long", "", elements(start + "  - {id: a, type: intermediateTimerEvent, wait: 31d, next: end}\n" + end), "wait: at most"},
+		{"timer without wait", "", elements(start + "  - {id: a, type: intermediateTimerEvent, next: end}\n" + end), "wait: required"},
+		{"timer with until", "", elements(start + "  - {id: a, type: intermediateTimerEvent, wait: 1m, until: x, next: end}\n" + end), "field until not found"},
+		{"poll on a timer", "", elements(start + "  - {id: a, type: intermediateTimerEvent, wait: 1m, poll: {until: x, every: 1s, timeout: 1m}, next: end}\n" + end), "poll: not allowed on a intermediateTimerEvent"},
+		{"poll without until", "", elements(start + "  - {id: a, type: serviceTask, action: test.port.get, poll: {every: 1s, timeout: 1m}, next: end}\n" + end), "poll.until: required"},
+		{"poll too often", "", elements(start + "  - {id: a, type: serviceTask, action: test.port.get, poll: {until: result, every: 100ms, timeout: 1m}, next: end}\n" + end), "poll.every: required, at least 1s"},
+		{"poll without timeout", "", elements(start + "  - {id: a, type: serviceTask, action: test.port.get, poll: {until: result, every: 1s}, next: end}\n" + end), "poll.timeout: required"},
+		{"poll every > timeout", "", elements(start + "  - {id: a, type: serviceTask, action: test.port.get, poll: {until: result, every: 2m, timeout: 1m}, next: end}\n" + end), "longer than poll.timeout"},
+		{"poll unknown name", "", elements(start + "  - {id: a, type: serviceTask, action: test.port.get, poll: {until: up, every: 1s, timeout: 1m}, next: end}\n" + end), "poll.until: expression \"up\": unknown name up"},
+		{"wait too long", "", elements(start + "  - {id: a, type: intermediateTimerEvent, wait: 31d, next: end}\n" + end), "wait: required, at most 720h"},
 		{"bad duration", "", elements(start + "  - {id: a, type: intermediateTimerEvent, wait: soon, next: end}\n" + end), `invalid duration "soon"`},
 		{"boundary event kind", "", elements(start + "  - {id: a, type: userTask, form: f, next: end}\n  - {id: b, type: boundaryEvent, attached_to: a, event: signal, next: end}\n" + end), "event: error or timer"},
 		{"boundary timer without after", "", elements(start + "  - {id: a, type: userTask, form: f, next: end}\n  - {id: b, type: boundaryEvent, attached_to: a, event: timer, next: end}\n" + end), "after: required"},

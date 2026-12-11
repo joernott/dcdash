@@ -90,16 +90,16 @@ type Element struct {
 	Output  map[string]string `yaml:"output"`
 	Retries int               `yaml:"retries"`
 	Timeout config.Duration   `yaml:"timeout"`
+	// Poll repeats the action of a service task until a condition on its result holds.
+	Poll *Poll `yaml:"poll"`
 	// Compensation is the ID of the service task that undoes this task.
 	Compensation string `yaml:"compensation"`
 
 	// Terminate ends all tokens of the instance (end event).
 	Terminate bool `yaml:"terminate"`
 
-	// Timer event: wait a duration, or poll Until every Every, at most Timeout.
-	Wait  config.Duration `yaml:"wait"`
-	Until string          `yaml:"until"`
-	Every config.Duration `yaml:"every"`
+	// Wait is the duration of a timer event.
+	Wait config.Duration `yaml:"wait"`
 
 	// Boundary event: attached to a task; an error (optionally with a code) or a timer
 	// that fires After a duration.
@@ -118,7 +118,6 @@ type Element struct {
 	// The compiled expressions (expr.go).
 	input  evaluator
 	output map[string]evaluator
-	until  *condition
 }
 
 // EvalInput evaluates the input mapping of a service task or call activity.
@@ -140,13 +139,9 @@ func (e *Element) EvalOutput(env Env, result any) (map[string]any, error) {
 	if len(e.output) == 0 {
 		return out, nil
 	}
-	withResult := make(Env, len(env)+1)
-	for k, v := range env {
-		withResult[k] = v
-	}
-	withResult[VarResult] = result
+	env = withResult(env, result)
 	for name, ev := range e.output {
-		v, err := ev(withResult)
+		v, err := ev(env)
 		if err != nil {
 			return nil, fmt.Errorf("%s: output %s: %w", e.ID, name, err)
 		}
@@ -155,16 +150,41 @@ func (e *Element) EvalOutput(env Env, result any) (map[string]any, error) {
 	return out, nil
 }
 
-// EvalUntil evaluates the condition that ends a polling timer.
-func (e *Element) EvalUntil(env Env) (bool, error) {
-	if e.until == nil {
+// Poll repeats the action of a service task every Every until Until, a condition on its
+// result, holds; after Timeout the task fails with the error code "timeout". Only actions
+// that are safe to repeat can be polled (ADR 0011, amended by task 24.5).
+type Poll struct {
+	Until   string          `yaml:"until"`
+	Every   config.Duration `yaml:"every"`
+	Timeout config.Duration `yaml:"timeout"`
+
+	until *condition
+}
+
+// ErrorTimeout is the error code of a poll that timed out.
+const ErrorTimeout = "timeout"
+
+// EvalPoll evaluates the condition of a poll with the result of the action. A task
+// without poll is done after one run.
+func (e *Element) EvalPoll(env Env, result any) (bool, error) {
+	if e.Poll == nil || e.Poll.until == nil {
 		return true, nil
 	}
-	ok, err := e.until.Eval(env)
+	ok, err := e.Poll.until.Eval(withResult(env, result))
 	if err != nil {
-		return false, fmt.Errorf("%s: until: %w", e.ID, err)
+		return false, fmt.Errorf("%s: poll.until: %w", e.ID, err)
 	}
 	return ok, nil
+}
+
+// withResult returns a copy of env with the result of an action.
+func withResult(env Env, result any) Env {
+	out := make(Env, len(env)+1)
+	for k, v := range env {
+		out[k] = v
+	}
+	out[VarResult] = result
+	return out
 }
 
 // Flow is an outgoing flow of an exclusive gateway: taken if When is true; the Default

@@ -851,7 +851,8 @@ changed decision amends the sprints.
   external engines (Camunda/Zeebe, Temporal) break the single-binary deployment.
 - **Elements in the first version (proposed):** start and end event; service task (calls an
   action); user task (shows a form); exclusive gateway (conditions) and parallel gateway
-  (fork and join); timer intermediate event (wait, or poll until a condition holds); error
+  (fork and join); timer intermediate event (wait); polling service tasks (repeat the action
+  until a condition on its result holds, ADR 0011 amended in 24.5); error
   boundary event on tasks; compensation; call activity (one workflow uses another).
 - **Compensation (decided, W7):** the designer decides. An action may offer an undo action
   (delete the DNS record it created, ...), and a task may name its compensation. It runs only
@@ -950,7 +951,7 @@ changed decision amends the sprints.
 - [x] **24.3** Definition format: YAML/JSON model of the BPMN subset, JSON Schema, loader for
   `/etc/dcdash/workflows` with reload and versions, configuration (`workflows` section),
   `dcdash workflow validate`
-- [ ] **24.4** Expressions with `expr-lang/expr`: variables, input and output mappings,
+- [x] **24.4** Expressions with `expr-lang/expr`: variables, input and output mappings,
   conditions, a fixed set of functions, limits; the loader and `dcdash workflow validate`
   compile every expression
 - [ ] **24.5** Action registry: interface (ID, schemas, permission, audit, compensation,
@@ -959,6 +960,21 @@ changed decision amends the sprints.
   guest; switch port configuration (VLANs, description, enable) and MAC search; firewall
   alias entries add and remove. The existing handlers call the same code; the loader and
   `dcdash workflow validate` check that the actions exist
+  - [x] **24.5.1** Polling moves from the timer event to the service task (`poll` with
+    `until`, `every`, `timeout`): a condition on instance variables can't change while a
+    timer waits (ADR 0011 amended)
+  - [ ] **24.5.2** Package `action`: specs (ID, input and output types, idempotent, undo),
+    binding to the modules, strict input decoding, error codes, registry; the loader and
+    `validate` reject unknown actions and polls of actions that aren't idempotent
+  - [ ] **24.5.3** DNS: `dns.record.create` (undo `dns.record.delete`), `dns.record.delete`
+  - [ ] **24.5.4** DHCP: `dhcp.reservation.create` (undo `dhcp.reservation.delete`),
+    `dhcp.reservation.delete`
+  - [ ] **24.5.5** Switches: `switch.mac.find`, `switch.port.get`, `switch.port.configure`
+  - [ ] **24.5.6** Firewalls: `firewall.alias.add` (undo `firewall.alias.remove`),
+    `firewall.alias.remove`
+  - [ ] **24.5.7** NetBox: `netbox.guest.sync` (write-back of a guest)
+  - [ ] **24.5.8** Proxmox: `proxmox.guest.start`, `proxmox.guest.stop`, `proxmox.guest.delete`,
+    `proxmox.guest.create` (returns when the creation job has ended)
 - [ ] **24.6** Engine: tokens, service tasks, exclusive and parallel gateways, end events,
   error boundary events, timer events, call activities; limits (instances per user, run
   time, loops)

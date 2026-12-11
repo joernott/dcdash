@@ -32,11 +32,11 @@ var (
 var allowedFields = map[string][]string{
 	TypeStartEvent:       {"name", "next", "form"},
 	TypeEndEvent:         {"name", "terminate"},
-	TypeServiceTask:      {"name", "next", "action", "input", "output", "retries", "timeout", "compensation"},
+	TypeServiceTask:      {"name", "next", "action", "input", "output", "retries", "timeout", "poll", "compensation"},
 	TypeUserTask:         {"name", "next", "form"},
 	TypeExclusiveGateway: {"name", "flows"},
 	TypeParallelGateway:  {"name", "next"},
-	TypeTimerEvent:       {"name", "next", "wait", "until", "every", "timeout"},
+	TypeTimerEvent:       {"name", "next", "wait"},
 	TypeBoundaryEvent:    {"name", "next", "attached_to", "event", "error_code", "after"},
 	TypeThrowEvent:       {"name", "next", "compensate", "task"},
 	TypeCallActivity:     {"name", "next", "workflow", "input", "output", "timeout"},
@@ -63,8 +63,7 @@ func (e *Element) setFields() []string {
 	add(e.Compensation != "", "compensation")
 	add(e.Terminate, "terminate")
 	add(e.Wait != 0, "wait")
-	add(e.Until != "", "until")
-	add(e.Every != 0, "every")
+	add(e.Poll != nil, "poll")
 	add(e.AttachedTo != "", "attached_to")
 	add(e.Event != "", "event")
 	add(e.ErrorCode != "", "error_code")
@@ -162,7 +161,7 @@ func (d *Definition) compileExpressions(p *problems) {
 	for i := range d.Elements {
 		e := &d.Elements[i]
 		if e.Input != nil {
-			ev, err := c.value(map[string]any(e.Input), false)
+			ev, err := c.value(e.Input, false)
 			if err != nil {
 				p.add(e, "input: %v", err)
 			}
@@ -179,19 +178,19 @@ func (d *Definition) compileExpressions(p *problems) {
 			}
 			e.output[name] = ev
 		}
-		if e.Until != "" {
-			cond, err := c.condition(e.Until)
+		if e.Poll != nil {
+			cond, err := c.condition(e.Poll.Until, true)
 			if err != nil {
-				p.add(e, "until: %v", err)
+				p.add(e, "poll.until: %v", err)
 			}
-			e.until = cond
+			e.Poll.until = cond
 		}
 		for j := range e.Flows {
 			f := &e.Flows[j]
 			if f.When == "" {
 				continue
 			}
-			cond, err := c.condition(f.When)
+			cond, err := c.condition(f.When, false)
 			if err != nil {
 				p.add(e, "flows[%d].when: %v", j, err)
 			}
@@ -245,6 +244,9 @@ func (e *Element) validate(p *problems) {
 		if e.Compensation == e.ID && e.ID != "" {
 			p.add(e, "compensation: a task can't compensate itself")
 		}
+		if e.Poll != nil {
+			e.Poll.validate(e, p)
+		}
 	case TypeExclusiveGateway:
 		e.validateFlows(p)
 	case TypeParallelGateway:
@@ -252,17 +254,8 @@ func (e *Element) validate(p *problems) {
 			p.add(e, "next: required")
 		}
 	case TypeTimerEvent:
-		switch {
-		case (e.Wait != 0) == (e.Until != ""):
-			p.add(e, "either wait or until is required")
-		case e.Wait < 0 || e.Wait.D() > maxWait:
-			p.add(e, "wait: at most %s", maxWait)
-		case e.Until != "" && (e.Every <= 0 || e.Timeout <= 0):
-			p.add(e, "until needs every and timeout")
-		case e.Until == "" && (e.Every != 0 || e.Timeout != 0):
-			p.add(e, "every and timeout belong to until")
-		case e.Timeout.D() > maxWait:
-			p.add(e, "timeout: at most %s", maxWait)
+		if e.Wait <= 0 || e.Wait.D() > maxWait {
+			p.add(e, "wait: required, at most %s", maxWait)
 		}
 	case TypeBoundaryEvent:
 		switch e.Event {
@@ -297,6 +290,23 @@ func (e *Element) validate(p *problems) {
 		if e.Timeout < 0 {
 			p.add(e, "timeout: must not be negative")
 		}
+	}
+}
+
+// minPollInterval keeps polls from hammering a backend.
+const minPollInterval = time.Second
+
+func (pl *Poll) validate(e *Element, p *problems) {
+	if strings.TrimSpace(pl.Until) == "" {
+		p.add(e, "poll.until: required")
+	}
+	if pl.Every.D() < minPollInterval {
+		p.add(e, "poll.every: required, at least %s", minPollInterval)
+	}
+	if pl.Timeout <= 0 || pl.Timeout.D() > maxWait {
+		p.add(e, "poll.timeout: required, at most %s", maxWait)
+	} else if pl.Every > pl.Timeout {
+		p.add(e, "poll.every: longer than poll.timeout")
 	}
 }
 
