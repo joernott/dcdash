@@ -32,7 +32,8 @@
     "projects": "Projects",
     "switches": "Switches",
     "firewalls": "Firewalls",
-    "directories": "Directories"
+    "directories": "Directories",
+    "workflows": "Workflows"
   },
   "home": {
     "welcome": "Welcome, {name}",
@@ -1263,7 +1264,11 @@
     "invalid_user": "Invalid user: {message}",
     "invalid_group": "Invalid group: {message}",
     "invalid_members": "Invalid members: {message}",
-    "invalid_password": "Invalid password: {message}"
+    "invalid_password": "Invalid password: {message}",
+    "invalid_input": "The input does not match the workflow: {message}",
+    "limit": "Too many workflows are running. Wait until some have ended.",
+    "ended": "The workflow instance has already ended.",
+    "no_incident": "The workflow instance has no incident to retry."
   },
   "dns": {
     "provider": "Provider",
@@ -1661,6 +1666,93 @@
       "addMember": "Add a member",
       "addMemberHint": "Account name of a user, group or computer",
       "addMemberButton": "Add"
+    }
+  },
+  "workflows": {
+    "definitions": "Workflows",
+    "none": "No workflows you may start or see.",
+    "instances": "Instances",
+    "noInstances": "No instances",
+    "activeOnly": "Only running",
+    "mineOnly": "Only mine",
+    "refresh": "Refresh",
+    "start": "Start",
+    "startTitle": "Start {workflow}",
+    "cannotStart": "You may see this workflow, but not start it.",
+    "noInput": "This workflow needs no input.",
+    "breadcrumb": "Breadcrumb",
+    "retry": "Retry",
+    "cancel": "Cancel instance",
+    "cancelTitle": "Cancel the instance?",
+    "cancelText": "Running actions are stopped and the instance ends. What its tasks have already done stays.",
+    "retried": "The instance continues.",
+    "canceled": "The instance was canceled.",
+    "tokens": "Current steps",
+    "variables": "Variables",
+    "input": "Start variables",
+    "vars": "Instance variables",
+    "completions": "Completed tasks that can be undone",
+    "history": "History",
+    "child": "Called instance",
+    "due": "Continues at {time}",
+    "yes": "Yes",
+    "columns": {
+      "workflow": "Workflow",
+      "description": "Description",
+      "actions": "Actions",
+      "state": "State",
+      "starter": "Started by",
+      "started": "Started",
+      "ended": "Ended",
+      "element": "Element",
+      "detail": "Details",
+      "action": "Action",
+      "compensated": "Undone",
+      "time": "Time",
+      "event": "Event",
+      "message": "Message"
+    },
+    "fields": {
+      "id": "ID",
+      "starter": "Started by",
+      "started": "Started",
+      "ended": "Ended",
+      "deadline": "Ends at the latest",
+      "version": "Version",
+      "parent": "Called by"
+    },
+    "field": {
+      "required": "Required",
+      "integer": "Enter a whole number.",
+      "number": "Enter a number.",
+      "json": "Enter valid JSON.",
+      "jsonHint": "A JSON value",
+      "none": "(none)"
+    },
+    "states": {
+      "running": "Running",
+      "incident": "Incident",
+      "completed": "Completed",
+      "canceled": "Canceled"
+    },
+    "tokenStates": {
+      "ready": "Ready",
+      "running": "Running",
+      "waiting": "Waiting",
+      "user": "Waiting for input",
+      "calling": "Waiting for the called workflow",
+      "joining": "Waiting for the other branches",
+      "incident": "Incident"
+    },
+    "events": {
+      "entered": "Entered",
+      "completed": "Completed",
+      "failed": "Failed",
+      "incident": "Incident",
+      "interrupted": "Interrupted",
+      "retried": "Retried",
+      "canceled": "Canceled",
+      "compensated": "Undone"
     }
   }
 }

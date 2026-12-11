@@ -6403,3 +6403,12 @@ components:
         completions: { type: array, items: { $ref: "#/components/schemas/WorkflowCompletion" } }
         history: { type: array, items: { $ref: "#/components/schemas/WorkflowHistoryEntry" } }
         title: { $ref: "#/components/schemas/WorkflowText" }
+        elements:
+          type: object
+          description: The elements of the workflow version, by ID.
+          additionalProperties:
+            type: object
+            required: [type]
+            properties:
+              type: { type: string }
+              name: { $ref: "#/components/schemas/WorkflowText" }

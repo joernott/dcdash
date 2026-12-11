@@ -1002,9 +1002,12 @@ changed decision amends the sprints.
     schema): encrypted with the vault keyring in the database (instance ID as additional
     data), shown as `[secret]` by the API, deleted when the instance ends. Secret form fields
     and action outputs follow with the forms (Sprint 25).
-- [ ] **24.10** Web interface: "Workflows" page in the navigation with every workflow the user
+- [x] **24.10** Web interface: "Workflows" page in the navigation with every workflow the user
   may start, start (without forms: start variables as a simple form generated from the
   input schema), instance list and detail with the steps; en/de, light and dark mode
+  - Field labels and hints are the `title` and `description` of the schema properties
+    (strings, as JSON Schema requires); bilingual labels come with the forms (Sprint 25).
+    The instance page reloads every 3 s until the instance ends.
 - [ ] **24.11** Tests: engine unit tests (every element, restart, compensation), actions
   against the existing fakes (pvefake, Kea, bind9, nbfake), e2e test of a workflow
 - [ ] **24.12** Documentation: `docs/workflows.md` (notation, elements, expressions, every

@@ -37,7 +37,7 @@ input:
     password: {type: string, writeOnly: true}
 elements:
   - {id: start, type: startEvent, next: task}
-  - {id: task, type: serviceTask, action: test.item.fail, next: end}
+  - {id: task, type: serviceTask, name: {en: Create, de: Anlegen}, action: test.item.fail, next: end}
   - {id: end, type: endEvent}
 `
 
@@ -185,10 +185,20 @@ func TestAPIInstances(t *testing.T) {
 	var detail InstanceDetail
 	a.do(t, "alice", "GET", path, nil, &detail)
 	if detail.Instance.State != StateIncident || detail.Instance.Input["password"] != SecretValue || len(detail.History) == 0 ||
-		detail.Title.In("en") != "Create user" || detail.Tokens[0].Error.Code != action.ErrForbidden {
+		detail.Title.In("en") != "Create user" || detail.Tokens[0].Error.Code != action.ErrForbidden ||
+		detail.Elements["task"].Name.In("de") != "Anlegen" || detail.Elements["start"].Type != TypeStartEvent {
 		t.Fatalf("detail: %+v", detail)
 	}
+	var raw map[string]any
+	a.do(t, "alice", "GET", path, nil, &raw)
+	if _, ok := raw["completions"].([]any); !ok {
+		t.Errorf("completions are not a list: %v", raw["completions"])
+	}
 	bobs, _, _ := start("bob", map[string]any{"name": "y"})
+	a.do(t, "bob", "GET", "/api/v1/workflow-instances/"+bobs.ID, nil, &raw)
+	if _, ok := raw["tokens"].([]any); !ok {
+		t.Errorf("tokens of an ended instance are not a list: %v", raw["tokens"])
+	}
 
 	// Own instances with operate, all with admin; others don't exist.
 	list := func(user, query string) []string {

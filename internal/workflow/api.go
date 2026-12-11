@@ -269,8 +269,16 @@ func summary(inst Instance) Instance {
 type InstanceDetail struct {
 	Snapshot
 	History []HistoryEntry `json:"history"`
-	// Title is the title of the workflow version the instance runs with.
-	Title Text `json:"title,omitempty"`
+	// Title is the title of the workflow version the instance runs with, Elements its
+	// elements by ID.
+	Title    Text                   `json:"title,omitempty"`
+	Elements map[string]ElementInfo `json:"elements,omitempty"`
+}
+
+// ElementInfo describes an element of the workflow for the instance page.
+type ElementInfo struct {
+	Type string `json:"type"`
+	Name Text   `json:"name,omitempty"`
 }
 
 // visible returns the snapshot of the instance of the request, or writes 404 if it doesn't
@@ -304,8 +312,21 @@ func (a *API) handleInstance(w http.ResponseWriter, r *http.Request) {
 	}
 	d, _ := a.engine.Version(r.Context(), s.Instance.Version)
 	out := InstanceDetail{Snapshot: s, History: history}
+	if out.Tokens == nil {
+		out.Tokens = []Token{}
+	}
+	if out.Completions == nil {
+		out.Completions = []Completion{}
+	}
+	if out.History == nil {
+		out.History = []HistoryEntry{}
+	}
 	if d != nil {
 		out.Title = d.Title
+		out.Elements = make(map[string]ElementInfo, len(d.Elements))
+		for _, el := range d.Elements {
+			out.Elements[el.ID] = ElementInfo{Type: el.Type, Name: el.Name}
+		}
 	}
 	out.Instance = withoutSecrets(s.Instance)
 	httpx.WriteJSON(w, http.StatusOK, out)

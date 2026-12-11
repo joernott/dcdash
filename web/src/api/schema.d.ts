@@ -4809,6 +4809,13 @@ export interface components {
       completions: components['schemas']['WorkflowCompletion'][]
       history: components['schemas']['WorkflowHistoryEntry'][]
       title?: components['schemas']['WorkflowText']
+      /** @description The elements of the workflow version, by ID. */
+      elements?: {
+        [key: string]: {
+          type: string
+          name?: components['schemas']['WorkflowText']
+        }
+      }
     }
   }
   responses: {
