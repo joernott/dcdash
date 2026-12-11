@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/joernott/dcdash/internal/audit"
+	"github.com/joernott/dcdash/internal/netbox"
 	"github.com/joernott/dcdash/internal/rbac"
 )
 
@@ -53,22 +54,19 @@ func (r *PlannedRecord) Describe() string {
 // Create adds the record and records it in the audit log as
 // dns.record.create, with the actor of entry.
 func (r *PlannedRecord) Create(ctx context.Context, entry audit.Entry) error {
-	set, err := r.p.Records(ctx, r.zone)
-	rec := r.rec
-	if err == nil {
-		rec, err = r.p.CreateRecord(ctx, r.zone, r.rec, set.Version)
-	}
-	entry.Action, entry.Target, entry.Result = "dns.record.create", r.Target, audit.ResultSuccess
-	entry.Details = recordDetails(rec, rec.ID)
-	if err != nil {
-		entry.Details["error"] = err.Error()
-		entry.Result = audit.ResultFailure
-	}
-	_ = r.s.audit.Record(ctx, entry)
-	if err == nil {
-		base := entry
-		base.Time, base.Action, base.Details = time.Time{}, "", nil
-		r.s.recordChanged(ctx, base, r.Target, rec, nil, nil)
-	}
+	_, _, err := r.create(ctx, entry)
 	return err
+}
+
+// create adds the record with the current version of its record set.
+func (r *PlannedRecord) create(ctx context.Context, base audit.Entry) (Record, *netbox.Result, error) {
+	base.Time = time.Time{}
+	set, err := r.p.Records(ctx, r.zone)
+	if err != nil {
+		d := recordDetails(r.rec, "")
+		d["error"] = err.Error()
+		r.s.audit.RecordFor(ctx, base, AuditRecordCreate, r.Target, audit.ResultFailure, d)
+		return Record{}, nil, err
+	}
+	return r.s.createRecord(ctx, base, r.p, r.zone, r.rec, set.Version, nil)
 }

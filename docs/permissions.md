@@ -143,6 +143,19 @@ need `admin`. The self-service password page needs no permission.
 | `directory:<directory>:group/<name>:write` | Creating, changing (also renaming, which needs `write` on the new name) and deleting the group, adding and removing members |
 | `directory:<directory>:group/<name>:admin` | The above on a protected group |
 
+## Workflows
+
+Instance: the workflow name (the file name without its extension, see
+[workflows.md](workflows.md)). An instance runs as the user who started it: every action
+of the workflow checks that user's own permissions, so a workflow can't do more than its
+starter may.
+
+| Permission | Allows |
+|---|---|
+| `workflow:<workflow>:definition:read` | Seeing the workflow and the content of its file |
+| `workflow:<workflow>:instance:operate` | Starting the workflow; seeing, retrying and canceling one's own instances |
+| `workflow:<workflow>:instance:admin` | Seeing, retrying and canceling the instances of all users |
+
 ## System
 
 Instance: always `core`.

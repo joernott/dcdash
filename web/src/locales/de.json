@@ -32,7 +32,8 @@
     "projects": "Projekte",
     "switches": "Switches",
     "firewalls": "Firewalls",
-    "directories": "Verzeichnisse"
+    "directories": "Verzeichnisse",
+    "workflows": "Workflows"
   },
   "home": {
     "welcome": "Willkommen, {name}",
@@ -58,7 +59,8 @@
       "database": "Datenbank",
       "directory": "Benutzerverzeichnis",
       "certificate": "Zertifikat",
-      "projects": "Projekte"
+      "projects": "Projekte",
+      "workflows": "Workflows"
     },
     "details": {
       "certificate": {
@@ -104,6 +106,10 @@
       "projects": {
         "loaded": "Keine Projekte | Ein Projekt | {count} Projekte",
         "invalid": "Eine ungültige Projektdatei: {first} | {count} ungültige Projektdateien, die erste: {first}"
+      },
+      "workflows": {
+        "loaded": "Keine Workflows | Ein Workflow | {count} Workflows",
+        "invalid": "Eine ungültige Workflow-Datei: {first} | {count} ungültige Workflow-Dateien, die erste: {first}"
       },
       "directory": {
         "connected": "Verbunden mit {server} | Verbunden mit {server}, alle {count} Server erreichbar",
@@ -1258,7 +1264,11 @@
     "invalid_user": "Ungültiger Benutzer: {message}",
     "invalid_group": "Ungültige Gruppe: {message}",
     "invalid_members": "Ungültige Mitglieder: {message}",
-    "invalid_password": "Ungültiges Passwort: {message}"
+    "invalid_password": "Ungültiges Passwort: {message}",
+    "invalid_input": "Die Eingaben passen nicht zum Workflow: {message}",
+    "limit": "Es laufen zu viele Workflows. Warte, bis einige beendet sind.",
+    "ended": "Die Workflow-Instanz ist bereits beendet.",
+    "no_incident": "Die Workflow-Instanz hat keinen Fehler, der wiederholt werden kann."
   },
   "dns": {
     "provider": "Anbieter",
@@ -1656,6 +1666,93 @@
       "addMember": "Mitglied hinzufügen",
       "addMemberHint": "Kontoname eines Benutzers, einer Gruppe oder eines Computers",
       "addMemberButton": "Hinzufügen"
+    }
+  },
+  "workflows": {
+    "definitions": "Workflows",
+    "none": "Keine Workflows, die du starten oder sehen darfst.",
+    "instances": "Instanzen",
+    "noInstances": "Keine Instanzen",
+    "activeOnly": "Nur laufende",
+    "mineOnly": "Nur meine",
+    "refresh": "Aktualisieren",
+    "start": "Starten",
+    "startTitle": "{workflow} starten",
+    "cannotStart": "Du darfst diesen Workflow sehen, aber nicht starten.",
+    "noInput": "Dieser Workflow braucht keine Eingaben.",
+    "breadcrumb": "Brotkrümelnavigation",
+    "retry": "Wiederholen",
+    "cancel": "Instanz abbrechen",
+    "cancelTitle": "Instanz abbrechen?",
+    "cancelText": "Laufende Aktionen werden gestoppt und die Instanz endet. Was ihre Aufgaben schon getan haben, bleibt bestehen.",
+    "retried": "Die Instanz läuft weiter.",
+    "canceled": "Die Instanz wurde abgebrochen.",
+    "tokens": "Aktuelle Schritte",
+    "variables": "Variablen",
+    "input": "Startvariablen",
+    "vars": "Instanzvariablen",
+    "completions": "Abgeschlossene Aufgaben, die rückgängig gemacht werden können",
+    "history": "Verlauf",
+    "child": "Aufgerufene Instanz",
+    "due": "Geht weiter um {time}",
+    "yes": "Ja",
+    "columns": {
+      "workflow": "Workflow",
+      "description": "Beschreibung",
+      "actions": "Aktionen",
+      "state": "Status",
+      "starter": "Gestartet von",
+      "started": "Gestartet",
+      "ended": "Beendet",
+      "element": "Element",
+      "detail": "Details",
+      "action": "Aktion",
+      "compensated": "Rückgängig gemacht",
+      "time": "Zeit",
+      "event": "Ereignis",
+      "message": "Meldung"
+    },
+    "fields": {
+      "id": "ID",
+      "starter": "Gestartet von",
+      "started": "Gestartet",
+      "ended": "Beendet",
+      "deadline": "Endet spätestens",
+      "version": "Version",
+      "parent": "Aufgerufen von"
+    },
+    "field": {
+      "required": "Pflichtfeld",
+      "integer": "Gib eine ganze Zahl ein.",
+      "number": "Gib eine Zahl ein.",
+      "json": "Gib gültiges JSON ein.",
+      "jsonHint": "Ein JSON-Wert",
+      "none": "(keine Angabe)"
+    },
+    "states": {
+      "running": "Läuft",
+      "incident": "Fehler",
+      "completed": "Abgeschlossen",
+      "canceled": "Abgebrochen"
+    },
+    "tokenStates": {
+      "ready": "Bereit",
+      "running": "Läuft",
+      "waiting": "Wartet",
+      "user": "Wartet auf Eingaben",
+      "calling": "Wartet auf den aufgerufenen Workflow",
+      "joining": "Wartet auf die anderen Zweige",
+      "incident": "Fehler"
+    },
+    "events": {
+      "entered": "Betreten",
+      "completed": "Abgeschlossen",
+      "failed": "Fehlgeschlagen",
+      "incident": "Fehler",
+      "interrupted": "Unterbrochen",
+      "retried": "Wiederholt",
+      "canceled": "Abgebrochen",
+      "compensated": "Rückgängig gemacht"
     }
   }
 }

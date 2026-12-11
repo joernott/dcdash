@@ -55,6 +55,7 @@ For administrators:
 - Modules: [Proxmox VE](docs/proxmox.md), [DNS](docs/dns.md), [DHCP (Kea)](docs/dhcp.md),
   [NetBox](docs/netbox.md), [Projects](docs/projects.md), [Switches (Aruba CX)](docs/switches.md),
   [Firewalls (OPNsense)](docs/firewalls.md), [Directories (Active Directory, Samba)](docs/directories.md)
+- [Workflows](docs/workflows.md): processes that combine the actions of dcdash, in BPMN files
 - [Monitoring](docs/monitoring.md): health endpoints and Prometheus metrics
 
 For users: the [user guide](docs/user-guide.md).

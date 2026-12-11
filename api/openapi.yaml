@@ -36,6 +36,8 @@ tags:
     description: "Active Directory domains (Windows and Samba): users, groups and passwords"
   - name: switches
     description: "Aruba CX switches: inventory, health, ports, VLANs, MAC addresses and backups"
+  - name: workflows
+    description: "Workflows: definitions, starting them, instances with their history, retry and cancel"
 
 paths:
   /healthz:
@@ -3796,6 +3798,168 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/workflows:
+    get:
+      tags: [workflows]
+      operationId: listWorkflows
+      summary: List workflows
+      description: |
+        The loaded workflows the user may start (`workflow:<name>:instance:operate`) or see
+        (`workflow:<name>:definition:read`), by name.
+      responses:
+        "200":
+          description: The workflows.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/WorkflowInfo" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/workflows/{name}:
+    get:
+      tags: [workflows]
+      operationId: getWorkflow
+      summary: Show a workflow
+      description: |
+        The workflow, with the content of its file if the user has
+        `workflow:<name>:definition:read`. 404 if the user may neither see nor start it.
+      parameters:
+        - $ref: "#/components/parameters/WorkflowName"
+      responses:
+        "200":
+          description: The workflow.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/workflows/{name}/instances:
+    post:
+      tags: [workflows]
+      operationId: startWorkflow
+      summary: Start a workflow
+      description: |
+        Starts an instance with the current version of the workflow file. It runs as the user:
+        every action checks the user's permissions. Needs `workflow:<name>:instance:operate`.
+        Audited as `workflow.start`.
+      parameters:
+        - $ref: "#/components/parameters/WorkflowName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkflowStart" }
+      responses:
+        "201":
+          description: The instance.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowInstance" }
+        "400":
+          description: "Invalid request (invalid_request) or start variables that don't match the input schema (invalid_input)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429":
+          description: "Too many running instances, of the user or in all (limit)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/workflow-instances:
+    get:
+      tags: [workflows]
+      operationId: listWorkflowInstances
+      summary: List workflow instances
+      description: |
+        The newest instances the user may see: their own with `workflow:<name>:instance:operate`,
+        all with `workflow:<name>:instance:admin`. Without variables.
+      parameters:
+        - { name: workflow, in: query, schema: { type: string }, description: Only instances of this workflow. }
+        - { name: active, in: query, schema: { type: boolean }, description: Only instances that haven't ended. }
+        - { name: mine, in: query, schema: { type: boolean }, description: Only instances the user started. }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 100 } }
+      responses:
+        "200":
+          description: The instances, the newest first.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/WorkflowInstance" } }
+        "400":
+          description: Invalid limit (invalid_request).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/workflow-instances/{id}:
+    get:
+      tags: [workflows]
+      operationId: getWorkflowInstance
+      summary: Show a workflow instance
+      description: |
+        The instance with its variables, tokens, completed tasks and history. Secret start
+        variables are shown as `[secret]`. 404 if the user may not see it.
+      parameters:
+        - $ref: "#/components/parameters/WorkflowInstanceID"
+      responses:
+        "200":
+          description: The instance.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowInstanceDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/workflow-instances/{id}/retry:
+    post:
+      tags: [workflows]
+      operationId: retryWorkflowInstance
+      summary: Retry the incidents of an instance
+      description: |
+        Continues the tokens that have an incident: a task runs its action again. Allowed to
+        whoever may see the instance. Audited as `workflow.retry`.
+      parameters:
+        - $ref: "#/components/parameters/WorkflowInstanceID"
+      responses:
+        "204": { description: The tokens continue. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/WorkflowConflict" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/workflow-instances/{id}/cancel:
+    post:
+      tags: [workflows]
+      operationId: cancelWorkflowInstance
+      summary: Cancel an instance
+      description: |
+        Ends the instance and its child instances; running actions are canceled, what they
+        did stays. Allowed to whoever may see the instance. Audited as `workflow.cancel`.
+      parameters:
+        - $ref: "#/components/parameters/WorkflowInstanceID"
+      responses:
+        "204": { description: The instance is canceled. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/WorkflowConflict" }
+        default:
+          $ref: "#/components/responses/Error"
+
 components:
   securitySchemes:
     session:
@@ -3832,6 +3996,8 @@ components:
     SwitchName: { name: switch, in: path, required: true, schema: { type: string }, description: Switch name from the configuration. }
     DHCPServer: { name: server, in: path, required: true, schema: { type: string }, description: Server name from the configuration. }
     DHCPReservationID: { name: id, in: path, required: true, schema: { type: string }, description: The id of the reservation as listed. }
+    WorkflowName: { name: name, in: path, required: true, schema: { type: string }, description: Workflow name (file name without extension). }
+    WorkflowInstanceID: { name: id, in: path, required: true, schema: { type: string } }
   responses:
     ProxmoxTaskStarted:
       description: Task started.
@@ -3855,6 +4021,11 @@ components:
           schema: { $ref: "#/components/schemas/ErrorBody" }
     DirectoryRejected:
       description: "The domain controller rejected the change: password_policy (with the reason, e.g. too short, in the history, too young) or rejected (with its message)."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
+    WorkflowConflict:
+      description: "The instance has ended (ended) or has no incident to retry (no_incident)."
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorBody" }
@@ -6112,3 +6283,132 @@ components:
         username: { type: string, description: Account name or user principal name. }
         currentPassword: { type: string, format: password, maxLength: 256 }
         newPassword: { type: string, format: password, maxLength: 256 }
+
+    WorkflowText:
+      type: object
+      description: A text in English and German; a missing language falls back to the other.
+      properties:
+        en: { type: string }
+        de: { type: string }
+
+    WorkflowInfo:
+      type: object
+      required: [name, title, version, modified, canStart, canRead]
+      properties:
+        name: { type: string }
+        title: { $ref: "#/components/schemas/WorkflowText" }
+        description: { $ref: "#/components/schemas/WorkflowText" }
+        version: { type: string, description: SHA-256 of the current file. }
+        modified: { type: string, format: date-time, description: Modification time of the file. }
+        input: { type: object, additionalProperties: true, description: JSON Schema of the start variables. }
+        canStart: { type: boolean }
+        canRead: { type: boolean }
+
+    WorkflowDetail:
+      allOf:
+        - $ref: "#/components/schemas/WorkflowInfo"
+        - type: object
+          properties:
+            content: { type: string, description: "The file (YAML or JSON); only with definition:read." }
+
+    WorkflowStart:
+      type: object
+      additionalProperties: false
+      properties:
+        input: { type: object, additionalProperties: true, description: Start variables, checked with the input schema. }
+        context: { type: object, additionalProperties: true, description: Page context of a UI slot. }
+
+    WorkflowStarter:
+      type: object
+      required: [username, source]
+      properties:
+        username: { type: string }
+        displayName: { type: string }
+        source: { type: string }
+
+    WorkflowInstance:
+      type: object
+      required: [id, workflow, version, state, starter, steps, started, deadline]
+      properties:
+        id: { type: string }
+        workflow: { type: string }
+        version: { type: string, description: SHA-256 of the workflow file the instance runs with. }
+        parent: { type: string, description: The calling instance of a child instance. }
+        parentToken: { type: string }
+        state: { type: string, enum: [running, incident, completed, canceled] }
+        starter: { $ref: "#/components/schemas/WorkflowStarter" }
+        input: { type: object, additionalProperties: true, description: "Not in lists. Secret start variables are shown as [secret]." }
+        secret: { type: array, items: { type: string }, description: "The secret start variables: writeOnly or format password in the input schema." }
+        vars: { type: object, additionalProperties: true, description: Not in lists. }
+        context: { type: object, additionalProperties: true, description: Not in lists. }
+        steps: { type: integer }
+        started: { type: string, format: date-time }
+        deadline: { type: string, format: date-time, description: End of the lifetime. }
+        ended: { type: string, format: date-time }
+
+    WorkflowFailure:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, description: "Error code of the action (invalid, forbidden, not_found, conflict, unavailable, backend, timeout) or of the engine (expression, no_flow, unknown_action, unknown_workflow, step_limit, lifetime, interrupted, variables, canceled, not_supported, compensation)." }
+        message: { type: string }
+
+    WorkflowToken:
+      type: object
+      required: [id, element, state]
+      properties:
+        id: { type: string }
+        element: { type: string }
+        state: { type: string, enum: [ready, running, waiting, user, calling, joining, incident] }
+        rerun: { type: boolean }
+        attempt: { type: integer }
+        due: { type: string, format: date-time }
+        pollSince: { type: string, format: date-time }
+        deadline: { type: string, format: date-time }
+        deadlineEvent: { type: string }
+        child: { type: string, description: The instance a call activity waits for. }
+        error: { $ref: "#/components/schemas/WorkflowFailure" }
+        suspended: { type: string }
+        progress: { type: string, description: The last message of the running action. }
+        compensating: { type: array, items: { type: integer } }
+
+    WorkflowCompletion:
+      type: object
+      required: [seq, element, action]
+      properties:
+        seq: { type: integer }
+        element: { type: string }
+        action: { type: string }
+        input: { type: object, additionalProperties: true, description: Without secret fields. }
+        output: {}
+        compensated: { type: boolean }
+
+    WorkflowHistoryEntry:
+      type: object
+      required: [time, token, element, event]
+      properties:
+        time: { type: string, format: date-time }
+        token: { type: string }
+        element: { type: string }
+        event: { type: string, enum: [entered, completed, failed, incident, interrupted, retried, canceled, compensated] }
+        code: { type: string }
+        message: { type: string }
+
+    WorkflowInstanceDetail:
+      type: object
+      required: [instance, tokens, completions, history]
+      properties:
+        instance: { $ref: "#/components/schemas/WorkflowInstance" }
+        tokens: { type: array, items: { $ref: "#/components/schemas/WorkflowToken" } }
+        completions: { type: array, items: { $ref: "#/components/schemas/WorkflowCompletion" } }
+        history: { type: array, items: { $ref: "#/components/schemas/WorkflowHistoryEntry" } }
+        title: { $ref: "#/components/schemas/WorkflowText" }
+        elements:
+          type: object
+          description: The elements of the workflow version, by ID.
+          additionalProperties:
+            type: object
+            required: [type]
+            properties:
+              type: { type: string }
+              name: { $ref: "#/components/schemas/WorkflowText" }

@@ -5,16 +5,10 @@ package proxmox
 import (
 	"context"
 	"errors"
-	"fmt"
-	"net/http"
-	"strconv"
-	"time"
 
 	"github.com/joernott/dcdash/internal/audit"
-	"github.com/joernott/dcdash/internal/auth"
 	"github.com/joernott/dcdash/internal/dhcp"
 	"github.com/joernott/dcdash/internal/dns"
-	"github.com/joernott/dcdash/internal/httpx"
 	"github.com/joernott/dcdash/internal/rbac"
 )
 
@@ -57,22 +51,17 @@ func (s *Service) SetIntegrations(d *dhcp.Service, n *dns.Service) {
 }
 
 // planIntegrations checks the reservations and records of a create request
-// and returns the job steps that add them. It writes the error response.
-func (s *Service) planIntegrations(w http.ResponseWriter, r *http.Request, subj *rbac.Subject, req *CreateRequest) ([]step, bool) {
+// and returns the job steps that add them.
+func (s *Service) planIntegrations(ctx context.Context, base audit.Entry, subj *rbac.Subject, req *CreateRequest) ([]step, error) {
 	if len(req.Reservations)+len(req.Records) > maxCreateEntries {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "reservations and records: at most "+strconv.Itoa(maxCreateEntries))
-		return nil, false
+		return nil, badRequest("reservations and records: at most %d", maxCreateEntries)
 	}
-	base := audit.FromRequest(r, "", "", "")
-	base.Time = time.Time{}
-	fail := func(what string, i int, err error) ([]step, bool) {
+	fail := func(what string, i int, err error) ([]step, error) {
 		var de *rbac.DeniedError
 		if errors.As(err, &de) {
-			auth.Check(w, r, de.Permission) // writes 403 and the audit entry
-			return nil, false
+			return nil, err
 		}
-		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", fmt.Sprintf("%s[%d]: %v", what, i, err))
-		return nil, false
+		return nil, badRequest("%s[%d]: %v", what, i, err)
 	}
 	var steps []step
 	for i, rv := range req.Reservations {
@@ -86,7 +75,7 @@ func (s *Service) planIntegrations(w http.ResponseWriter, r *http.Request, subj 
 		if rv.IPAddress != "" {
 			ips = []string{rv.IPAddress}
 		}
-		pl, err := s.dhcp.PlanReservation(r.Context(), subj, rv.Server, dhcp.ReservationRequest{
+		pl, err := s.dhcp.PlanReservation(ctx, subj, rv.Server, dhcp.ReservationRequest{
 			SubnetID: rv.SubnetID, IdentifierType: "hw-address", Identifier: req.Networks[rv.Network].MAC,
 			IPAddresses: ips, Hostname: rv.Hostname,
 		})
@@ -116,5 +105,5 @@ func (s *Service) planIntegrations(w http.ResponseWriter, r *http.Request, subj 
 			return pl.Create(ctx, base)
 		}})
 	}
-	return steps, true
+	return steps, nil
 }

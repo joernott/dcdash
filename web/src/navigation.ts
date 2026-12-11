@@ -30,6 +30,7 @@ export const navigation: NavItem[] = [
   { name: 'dhcp', label: 'nav.dhcp', module: { name: 'dhcp', action: 'read' } },
   { name: 'firewalls', label: 'nav.firewalls', module: { name: 'firewall', action: 'read' } },
   { name: 'switches', label: 'nav.switches', module: { name: 'switch', action: 'read' } },
+  { name: 'workflows', label: 'nav.workflows', module: { name: 'workflow', action: 'read' } },
 ]
 
 /** The administration pages, on the right next to the documentation. */

@@ -734,7 +734,16 @@ const maxIDProbes = 20
 // allocateID reserves the requested or the next free guest ID the user may
 // create. It writes the error response itself.
 func (s *Service) allocateID(w http.ResponseWriter, r *http.Request, c *Cluster, subj *rbac.Subject, p config.ProxmoxProvisioning, rs []Resource, typ string, want int) (int, bool) {
-	ctx := r.Context()
+	id, err := s.allocateVMID(r.Context(), c, subj, p, rs, typ, want)
+	if err != nil {
+		writeRequestError(w, r, err)
+		return 0, false
+	}
+	return id, true
+}
+
+// allocateVMID reserves the requested or the next free guest ID the subject may use.
+func (s *Service) allocateVMID(ctx context.Context, c *Cluster, subj *rbac.Subject, p config.ProxmoxProvisioning, rs []Resource, typ string, want int) (int, error) {
 	used := map[int]bool{}
 	for _, x := range rs {
 		if x.VMID > 0 {
@@ -747,35 +756,31 @@ func (s *Service) allocateID(w http.ResponseWriter, r *http.Request, c *Cluster,
 		}
 		return c.IDFree(ctx, id)
 	}
-	conflict := func(code, msg string) (int, bool) {
-		httpx.WriteError(w, http.StatusConflict, code, msg)
-		return 0, false
+	conflict := func(code, msg string) (int, error) {
+		return 0, &requestError{http.StatusConflict, code, msg}
 	}
 	if want != 0 {
 		if want < 100 || want > 999999999 || (len(p.VMIDs) > 0 && !p.VMIDs.Contains(want)) {
-			httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "vmid: outside the allowed range")
-			return 0, false
+			return 0, badRequest("vmid: outside the allowed range")
 		}
-		if !auth.Check(w, r, rbac.P(Module, c.Name(), guestResource(typ, want), rbac.ActionAdmin)) {
-			return 0, false
+		if perm := rbac.P(Module, c.Name(), guestResource(typ, want), rbac.ActionAdmin); !subj.Can(perm) {
+			return 0, &rbac.DeniedError{Permission: perm}
 		}
 		ok, err := free(want)
 		if err != nil {
-			upstreamError(w, r, err)
-			return 0, false
+			return 0, err
 		}
 		if !ok || !s.jobs.reserve(c.Name(), want) {
 			return conflict("vmid_taken", "the ID is already in use")
 		}
-		return want, true
+		return want, nil
 	}
 	allowed := func(id int) bool { return subj.Can(rbac.P(Module, c.Name(), guestResource(typ, id), rbac.ActionAdmin)) }
 	var candidates func(yield func(int) bool)
 	if len(p.VMIDs) == 0 {
 		next, err := c.NextID(ctx)
 		if err != nil {
-			upstreamError(w, r, err)
-			return 0, false
+			return 0, err
 		}
 		candidates = func(yield func(int) bool) {
 			for id := next; id <= 999999999; id++ {
@@ -806,11 +811,10 @@ func (s *Service) allocateID(w http.ResponseWriter, r *http.Request, c *Cluster,
 		probes++
 		ok, err := free(id)
 		if err != nil {
-			upstreamError(w, r, err)
-			return 0, false
+			return 0, err
 		}
 		if ok && s.jobs.reserve(c.Name(), id) {
-			return id, true
+			return id, nil
 		}
 	}
 	return conflict("no_free_vmid", "no free ID that you may use")
@@ -826,16 +830,26 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", err.Error())
 		return
 	}
+	job, err := s.createGuest(r.Context(), netbox.Base(r), subj, c, p, req)
+	if err != nil {
+		writeRequestError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusAccepted, job)
+}
+
+// createGuest checks a create request, plans the steps and starts the job; the caller
+// checked that provisioning is enabled and that the subject has admin on the cluster.
+// base is the audit base of the job's entry and of the write-backs.
+func (s *Service) createGuest(ctx context.Context, base audit.Entry, subj *rbac.Subject, c *Cluster, p config.ProxmoxProvisioning, req CreateRequest) (Job, error) {
 	switch {
 	case req.Type == TypeQEMU && (req.Source == SourceTemplate || req.Source == SourceISO):
 	case req.Type == TypeLXC:
 	default:
-		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "type: qemu (source template or iso) or lxc")
-		return
+		return Job{}, badRequest("type: qemu (source template or iso) or lxc")
 	}
 	if err := validateCommon(&req, p); err != nil {
-		writeRequestError(w, r, err)
-		return
+		return Job{}, err
 	}
 	// Projects are tags with the project name (tasks 12.8.3, 19.2); also project tags
 	// given as tags need the project permission.
@@ -846,25 +860,22 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	slices.Sort(projects)
-	if !s.checkProjects(w, r, slices.Compact(projects)) {
-		return
+	if err := s.projectsAllowed(subj, slices.Compact(projects)); err != nil {
+		return Job{}, err
 	}
-	ctx := r.Context()
 	rs, err := c.Resources(ctx)
 	if err != nil {
-		upstreamError(w, r, err)
-		return
+		return Job{}, err
 	}
 	if req.Source != SourceTemplate {
 		i := slices.IndexFunc(rs, func(x Resource) bool { return x.Type == "node" && x.Node == req.Node })
 		if i < 0 || rs[i].Status != "online" || !subj.Can(rbac.P(Module, c.Name(), nodeResource(req.Node), rbac.ActionRead)) {
-			httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "node: unknown or offline")
-			return
+			return Job{}, badRequest("node: unknown or offline")
 		}
 	}
-	vmid, ok := s.allocateID(w, r, c, subj, p, rs, req.Type, req.VMID)
-	if !ok {
-		return
+	vmid, err := s.allocateVMID(ctx, c, subj, p, rs, req.Type, req.VMID)
+	if err != nil {
+		return Job{}, err
 	}
 	req.VMID = vmid
 	var pl *plan
@@ -878,18 +889,17 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		s.jobs.release(c.Name(), vmid)
-		writeRequestError(w, r, err)
-		return
+		return Job{}, err
 	}
-	extra, ok := s.planIntegrations(w, r, subj, &req)
-	if !ok {
+	extra, err := s.planIntegrations(ctx, base, subj, &req)
+	if err != nil {
 		s.jobs.release(c.Name(), vmid)
-		return
+		return Job{}, err
 	}
 	// The guest is written to NetBox before the reservations and records, so
 	// that they find its interfaces by MAC address.
 	if s.netbox.Applies(c.Name()) {
-		pl.steps = append(pl.steps, s.netboxStep(netbox.Base(r), c, pl.node, req.Type, vmid))
+		pl.steps = append(pl.steps, s.netboxStep(base, c, pl.node, req.Type, vmid))
 	}
 	pl.steps = append(pl.steps, extra...)
 	if req.Start {
@@ -898,8 +908,12 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 			return c.Action(ctx, node, typ, vmid, "start")
 		}))
 	}
-	entry := audit.FromRequest(r, "proxmox.guest.create", c.Name()+"/"+guestResource(req.Type, vmid), "")
+	entry := base
+	entry.Action, entry.Target, entry.Result = "proxmox.guest.create", c.Name()+"/"+guestResource(req.Type, vmid), ""
 	maps := pl.details
+	for k, v := range base.Details {
+		maps[k] = v
+	}
 	maps["node"], maps["name"], maps["cores"], maps["memory"], maps["disk"] = pl.node, req.Name, req.Cores, req.Memory, req.Disk
 	maps["storage"], maps["bridge"], maps["vlan"], maps["start"] = req.Storage, req.Network.Bridge, req.Network.VLAN, req.Start
 	nets := make([]map[string]any, 0, len(req.Networks))
@@ -918,19 +932,26 @@ func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
 		pl.steps, s.audit, entry)
 	if err != nil {
 		s.jobs.release(c.Name(), vmid)
-		httpx.WriteError(w, http.StatusTooManyRequests, "too_many_jobs", err.Error())
-		return
+		return Job{}, &requestError{http.StatusTooManyRequests, "too_many_jobs", err.Error()}
 	}
-	httpx.WriteJSON(w, http.StatusAccepted, job)
+	return job, nil
 }
 
+// writeRequestError writes the response of a requestError, a denied permission (403 and
+// the audit entry) or an error of Proxmox.
 func writeRequestError(w http.ResponseWriter, r *http.Request, err error) {
-	var re *requestError
-	if errors.As(err, &re) {
+	var (
+		re *requestError
+		de *rbac.DeniedError
+	)
+	switch {
+	case errors.As(err, &re):
 		httpx.WriteError(w, re.status, re.code, re.message)
-		return
+	case errors.As(err, &de):
+		auth.Check(w, r, de.Permission)
+	default:
+		upstreamError(w, r, err)
 	}
-	upstreamError(w, r, err)
 }
 
 func (s *Service) handleJob(w http.ResponseWriter, r *http.Request) {
@@ -968,12 +989,11 @@ func (s *Service) handleDelete(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	cfg, err := c.GuestConfig(r.Context(), res.Node, res.Type, res.VMID)
+	res, err := withConfigName(r.Context(), c, res)
 	if err != nil {
 		upstreamError(w, r, err)
 		return
 	}
-	res.Name = configName(cfg, res.Name)
 	want := res.Name
 	if want == "" {
 		want = strconv.Itoa(res.VMID)
@@ -982,31 +1002,53 @@ func (s *Service) handleDelete(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "confirmation_mismatch", "the confirmation doesn't match the guest's name")
 		return
 	}
-	st, err := c.GuestStatus(r.Context(), res.Node, res.Type, res.VMID)
+	upid, err := s.deleteGuest(r.Context(), audit.FromRequest(r, "", "", ""), c, res, req.Purge)
 	if err != nil {
-		upstreamError(w, r, err)
+		writeRequestError(w, r, err)
 		return
 	}
-	if live := liveStatus(st); live != "stopped" {
-		httpx.WriteError(w, http.StatusConflict, "guest_running", "stop the guest before deleting it")
-		return
-	}
-	target := c.Name() + "/" + guestResource(res.Type, res.VMID)
-	details := map[string]any{"node": res.Node, "name": res.Name, "purge": req.Purge}
-	upid, err := c.DeleteGuest(r.Context(), res.Node, res.Type, res.VMID, req.Purge)
-	if err != nil {
-		details["error"] = err.Error()
-		s.audit.RecordRequest(r, "proxmox.guest.delete", target, audit.ResultFailure, details)
-		upstreamError(w, r, err)
-		return
-	}
-	details["upid"] = upid
-	s.audit.RecordRequest(r, "proxmox.guest.delete", target, audit.ResultSuccess, details)
 	out := DeleteResult{TaskRef: TaskRef{UPID: upid, Node: res.Node}}
 	if s.netbox.Applies(c.Name()) {
 		out.NetBox = s.deleteFromNetBox(r, c, res, upid)
 	}
 	httpx.WriteJSON(w, http.StatusAccepted, out)
+}
+
+// withConfigName sets the name of a guest from its configuration: /cluster/resources lags
+// behind renames.
+func withConfigName(ctx context.Context, c *Cluster, res Resource) (Resource, error) {
+	cfg, err := c.GuestConfig(ctx, res.Node, res.Type, res.VMID)
+	if err != nil {
+		return res, err
+	}
+	res.Name = configName(cfg, res.Name)
+	return res, nil
+}
+
+// errGuestRunning refuses to delete a guest that isn't stopped.
+var errGuestRunning = &requestError{http.StatusConflict, "guest_running", "stop the guest before deleting it"}
+
+// deleteGuest starts the deletion of a stopped guest and audits it; it returns the ID of
+// the task. The caller checked the permission and that provisioning is enabled.
+func (s *Service) deleteGuest(ctx context.Context, base audit.Entry, c *Cluster, res Resource, purge bool) (string, error) {
+	st, err := c.GuestStatus(ctx, res.Node, res.Type, res.VMID)
+	if err != nil {
+		return "", err
+	}
+	if live := liveStatus(st); live != "stopped" {
+		return "", errGuestRunning
+	}
+	target := c.Name() + "/" + guestResource(res.Type, res.VMID)
+	details := map[string]any{"node": res.Node, "name": res.Name, "purge": purge}
+	upid, err := c.DeleteGuest(ctx, res.Node, res.Type, res.VMID, purge)
+	if err != nil {
+		details["error"] = err.Error()
+		s.audit.RecordFor(ctx, base, "proxmox.guest.delete", target, audit.ResultFailure, details)
+		return "", err
+	}
+	details["upid"] = upid
+	s.audit.RecordFor(ctx, base, "proxmox.guest.delete", target, audit.ResultSuccess, details)
+	return upid, nil
 }
 
 // DeleteResult is the response of DELETE .../guests/{type}/{vmid}.

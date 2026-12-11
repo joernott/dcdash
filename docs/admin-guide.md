@@ -17,6 +17,7 @@ documents.
 | Firewalls: OPNsense | [firewalls.md](firewalls.md) |
 | Directories: Active Directory and Samba | [directories.md](directories.md) |
 | Projects: grouping objects with tags | [projects.md](projects.md) |
+| Workflows: processes that combine the actions of dcdash | [workflows.md](workflows.md) |
 | Health endpoints and Prometheus metrics | [monitoring.md](monitoring.md) |
 | Using the web interface | [user-guide.md](user-guide.md) |
 
@@ -84,6 +85,7 @@ given with `--config` or `DCDASH_CONFIG`.
 |---|---|
 | `dcdash serve` | Run the server (used by the systemd unit) |
 | `dcdash config validate` | Check the configuration and the files it references |
+| `dcdash workflow validate [path...]` | Check workflow files or directories (default: `workflows.dir`) |
 | `dcdash version` | Show version, commit and build date (`--json` for JSON) |
 | `dcdash gen-key` | Create a new encryption key for `security.encryption_key` |
 | `dcdash hash-password` | Create the password hash of the break-glass account |

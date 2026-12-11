@@ -20,6 +20,7 @@ import (
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
 	"github.com/joernott/dcdash/internal/httpx"
+	"github.com/joernott/dcdash/internal/netbox"
 	"github.com/joernott/dcdash/internal/rbac"
 	"github.com/joernott/dcdash/internal/switches/aoscx"
 )
@@ -179,6 +180,8 @@ type ChangeResult struct {
 type PortResult struct {
 	ChangeResult
 	Port PortView `json:"port"`
+	// Before is the port before the change, for the undo of switch.port.configure.
+	Before aoscx.Port `json:"-"`
 }
 
 // onlyEnabled reports whether the update changes only the admin state.
@@ -205,53 +208,69 @@ func (s *Service) handleUpdatePort(w http.ResponseWriter, r *http.Request) {
 	if !auth.Check(w, r, rbac.P(Module, name, PortResource(portName), action)) {
 		return
 	}
-	x.writeMu.Lock()
-	defer x.writeMu.Unlock()
-	ctx := r.Context()
-	before, err := x.backend.Port(ctx, portName)
-	if errors.Is(err, aoscx.ErrNotFound) {
+	res, err := s.updatePort(r.Context(), netbox.Base(r), x, portName, u)
+	var invalid invalidPortError
+	switch {
+	case errors.Is(err, aoscx.ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "port not found")
 		return
-	}
-	if err != nil {
+	case errors.As(err, &invalid):
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_port", invalid.Error())
+		return
+	case err != nil:
 		s.writeError(w, r, err)
 		return
+	}
+	res.Port.CanWrite = action == rbac.ActionWrite || subj.Can(rbac.P(Module, name, PortResource(portName), rbac.ActionWrite))
+	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+// invalidPortError is a port change the switch doesn't allow.
+type invalidPortError string
+
+func (e invalidPortError) Error() string { return string(e) }
+
+// updatePort changes a port, saves the configuration and writes the port to NetBox;
+// the caller checks the permission. The result's Before is the port before the change.
+// A missing port is aoscx.ErrNotFound, a change that isn't allowed an invalidPortError.
+func (s *Service) updatePort(ctx context.Context, base audit.Entry, x *sw, portName string, u PortUpdate) (PortResult, error) {
+	x.writeMu.Lock()
+	defer x.writeMu.Unlock()
+	before, err := x.backend.Port(ctx, portName)
+	if err != nil {
+		return PortResult{}, err
 	}
 	vlans, err := x.backend.VLANs(ctx)
 	if err != nil {
-		s.writeError(w, r, err)
-		return
+		return PortResult{}, err
 	}
 	if msg := validatePortUpdate(u, before, vlans); msg != "" {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid_port", msg)
-		return
+		return PortResult{}, invalidPortError(msg)
 	}
 	ch := aoscx.PortChange{Enabled: u.Enabled, Description: u.Description, Mode: u.Mode, VLAN: u.VLAN, TrunkVLANs: u.TrunkVLANs}
 	if u.Description != nil {
 		d := strings.TrimSpace(*u.Description)
 		ch.Description = &d
 	}
-	tgt := name + "/" + portName
+	tgt := x.backend.Name() + "/" + portName
 	details := map[string]any{"before": portSummary(before), "change": u}
 	if err := x.backend.UpdatePort(ctx, portName, ch); err != nil {
 		details["error"] = err.Error()
-		s.audit.RecordRequest(r, AuditPortUpdate, tgt, audit.ResultFailure, details)
-		s.writeError(w, r, err)
-		return
+		s.audit.RecordFor(ctx, base, AuditPortUpdate, tgt, audit.ResultFailure, details)
+		return PortResult{}, err
 	}
-	res := PortResult{ChangeResult: s.save(ctx, x, details)}
+	res := PortResult{ChangeResult: s.save(ctx, x, details), Before: before}
 	after, err := x.backend.Port(ctx, portName)
 	if err == nil {
 		details["after"] = portSummary(after)
-		res.NetBox = s.netboxPort(ctx, r, x, after)
-		res.Port = PortView{Port: after, Uplink: after.Uplink(), CanOperate: true, CanWrite: action == rbac.ActionWrite ||
-			subj.Can(rbac.P(Module, name, PortResource(portName), rbac.ActionWrite))}
+		res.NetBox = s.netboxPort(ctx, base, x, after)
+		res.Port = PortView{Port: after, Uplink: after.Uplink(), CanOperate: true}
 	}
 	if res.NetBox != nil {
 		details["netbox"] = res.NetBox.Status
 	}
-	s.audit.RecordRequest(r, AuditPortUpdate, tgt, audit.ResultSuccess, details)
-	httpx.WriteJSON(w, http.StatusOK, res)
+	s.audit.RecordFor(ctx, base, AuditPortUpdate, tgt, audit.ResultSuccess, details)
+	return res, nil
 }
 
 // save writes the running configuration to the startup configuration and
@@ -441,7 +460,7 @@ func (s *Service) handleCreateVLAN(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := VLANResult{ChangeResult: s.save(ctx, x, details), VLAN: &aoscx.VLAN{ID: req.ID, Name: req.Name, Type: "static"}}
-	res.NetBox = s.netboxVLAN(ctx, r, x, req.ID, req.Name, false)
+	res.NetBox = s.netboxVLAN(ctx, netbox.Base(r), x, req.ID, req.Name, false)
 	s.audit.RecordRequest(r, AuditVLANCreate, tgt, audit.ResultSuccess, withNetBox(details, res.NetBox))
 	httpx.WriteJSON(w, http.StatusCreated, res)
 }
@@ -509,7 +528,7 @@ func (s *Service) handleRenameVLAN(w http.ResponseWriter, r *http.Request) {
 	}
 	v.Name = req.Name
 	res := VLANResult{ChangeResult: s.save(ctx, x, details), VLAN: &v}
-	res.NetBox = s.netboxVLAN(ctx, r, x, id, req.Name, false)
+	res.NetBox = s.netboxVLAN(ctx, netbox.Base(r), x, id, req.Name, false)
 	s.audit.RecordRequest(r, AuditVLANUpdate, tgt, audit.ResultSuccess, withNetBox(details, res.NetBox))
 	httpx.WriteJSON(w, http.StatusOK, res)
 }
@@ -554,7 +573,7 @@ func (s *Service) handleDeleteVLAN(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res := VLANResult{ChangeResult: s.save(ctx, x, details)}
-	res.NetBox = s.netboxVLAN(ctx, r, x, id, v.Name, true)
+	res.NetBox = s.netboxVLAN(ctx, netbox.Base(r), x, id, v.Name, true)
 	s.audit.RecordRequest(r, AuditVLANDelete, tgt, audit.ResultSuccess, withNetBox(details, res.NetBox))
 	httpx.WriteJSON(w, http.StatusOK, res)
 }
@@ -622,17 +641,23 @@ func (s *Service) handleMACs(w http.ResponseWriter, r *http.Request) {
 			fmt.Sprintf("enter at least %d hex digits of the MAC address", minMACQuery))
 		return
 	}
+	httpx.WriteJSON(w, http.StatusOK, s.findMACs(r.Context(), subj, q, ""))
+}
+
+// findMACs searches the normalized (partial) MAC address q on all switches the subject
+// may see, or only on the switch only.
+func (s *Service) findMACs(ctx context.Context, subj *rbac.Subject, q, only string) MACSearch {
 	out := MACSearch{Query: q, Results: []MACResult{}, Errors: []SwitchError{}}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for _, n := range s.order {
-		if !subj.Permissions.AllowsAny(Module, n, rbac.ActionRead) {
+		if (only != "" && n != only) || !subj.Permissions.AllowsAny(Module, n, rbac.ActionRead) {
 			continue
 		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			res, err := s.searchMAC(r.Context(), subj, s.switches[n], q)
+			res, err := s.searchMAC(ctx, subj, s.switches[n], q)
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {
@@ -658,7 +683,7 @@ func (s *Service) handleMACs(w http.ResponseWriter, r *http.Request) {
 		return a.Port < b.Port
 	})
 	sort.Slice(out.Errors, func(i, j int) bool { return out.Errors[i].Switch < out.Errors[j].Switch })
-	httpx.WriteJSON(w, http.StatusOK, out)
+	return out
 }
 
 func (s *Service) searchMAC(ctx context.Context, subj *rbac.Subject, x *sw, q string) ([]MACResult, error) {

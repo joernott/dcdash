@@ -42,6 +42,7 @@ type Config struct {
 	Directories Directories `yaml:"directories"`
 	Backups     Backups     `yaml:"backups"`
 	Projects    Projects    `yaml:"projects"`
+	Workflows   Workflows   `yaml:"workflows"`
 	Status      Status      `yaml:"status"`
 	Metrics     Metrics     `yaml:"metrics"`
 	Security    Security    `yaml:"security"`
@@ -105,13 +106,14 @@ func Default() Config {
 			ReadHeaderTimeout: Duration(10 * time.Second),
 			ShutdownTimeout:   Duration(15 * time.Second),
 		},
-		Auth:     Auth{LDAP: defaultLDAP(), Session: defaultSession(), Lockout: defaultLockout(), TOTP: TOTP{Issuer: "dcdash"}},
-		Audit:    defaultAudit(),
-		NetBox:   defaultNetBox(),
-		Projects: defaultProjects(),
-		Status:   defaultStatus(),
-		Log:      Log{Level: "info", Format: "json"},
-		DataDir:  "/var/lib/dcdash",
+		Auth:      Auth{LDAP: defaultLDAP(), Session: defaultSession(), Lockout: defaultLockout(), TOTP: TOTP{Issuer: "dcdash"}},
+		Audit:     defaultAudit(),
+		NetBox:    defaultNetBox(),
+		Projects:  defaultProjects(),
+		Workflows: defaultWorkflows(),
+		Status:    defaultStatus(),
+		Log:       Log{Level: "info", Format: "json"},
+		DataDir:   "/var/lib/dcdash",
 	}
 }
 
@@ -226,6 +228,7 @@ func (c *Config) Validate() error {
 	}
 	c.NetBox.validate(c.Proxmox, add)
 	c.Projects.validate(add)
+	c.Workflows.validate(add)
 	c.Backups.validate(add)
 	c.Status.validate(add)
 	c.Metrics.validate(add)

@@ -6,6 +6,20 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Workflows: processes in a subset of BPMN, as YAML or JSON files in `workflows.dir`, that
+  combine the actions of dcdash (DNS records, DHCP reservations, switch ports, firewall
+  aliases, NetBox sync, Proxmox guests) with gateways, timers, polling, retries, error
+  handling, called workflows and compensation. Instances run as the user who started them,
+  survive restarts and are audited. See `docs/workflows.md`.
+- Workflows page: start a workflow with a form generated from its input schema, follow its
+  instances, retry incidents and cancel instances. New permissions
+  `workflow:<name>:definition:read`, `workflow:<name>:instance:operate` and
+  `workflow:<name>:instance:admin`.
+- `dcdash workflow validate` checks workflow files without a running dcdash.
+- Configuration: `workflows` (directory, reload interval and the limits of the engine).
+
 ## [0.10.0] - 2026-12-10
 
 ### Added

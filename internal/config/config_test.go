@@ -290,7 +290,7 @@ func TestExampleConfigIsValid(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"00_server.yaml", "01_auth.yaml", "02_audit.yaml", "03_security.yaml", "04_roles.yaml",
-		"05_log.yaml", "06_metrics.yaml", "07_global.yaml", "10_projects.yaml", "20_directories.yaml",
+		"05_log.yaml", "06_metrics.yaml", "07_global.yaml", "10_projects.yaml", "11_workflows.yaml", "20_directories.yaml",
 		"30_netbox.yaml", "40_proxmox.yaml", "50_dns.yaml", "60_dhcp.yaml", "70_firewalls.yaml", "80_switches.yaml",
 		"90_backups.yaml"}
 	var got []string

@@ -2555,6 +2555,154 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/workflows': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List workflows
+     * @description The loaded workflows the user may start (`workflow:<name>:instance:operate`) or see
+     *     (`workflow:<name>:definition:read`), by name.
+     */
+    get: operations['listWorkflows']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/workflows/{name}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Show a workflow
+     * @description The workflow, with the content of its file if the user has
+     *     `workflow:<name>:definition:read`. 404 if the user may neither see nor start it.
+     */
+    get: operations['getWorkflow']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/workflows/{name}/instances': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Start a workflow
+     * @description Starts an instance with the current version of the workflow file. It runs as the user:
+     *     every action checks the user's permissions. Needs `workflow:<name>:instance:operate`.
+     *     Audited as `workflow.start`.
+     */
+    post: operations['startWorkflow']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/workflow-instances': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List workflow instances
+     * @description The newest instances the user may see: their own with `workflow:<name>:instance:operate`,
+     *     all with `workflow:<name>:instance:admin`. Without variables.
+     */
+    get: operations['listWorkflowInstances']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/workflow-instances/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Show a workflow instance
+     * @description The instance with its variables, tokens, completed tasks and history. Secret start
+     *     variables are shown as `[secret]`. 404 if the user may not see it.
+     */
+    get: operations['getWorkflowInstance']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/workflow-instances/{id}/retry': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Retry the incidents of an instance
+     * @description Continues the tokens that have an incident: a task runs its action again. Allowed to
+     *     whoever may see the instance. Audited as `workflow.retry`.
+     */
+    post: operations['retryWorkflowInstance']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/workflow-instances/{id}/cancel': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Cancel an instance
+     * @description Ends the instance and its child instances; running actions are canceled, what they
+     *     did stays. Allowed to whoever may see the instance. Audited as `workflow.cancel`.
+     */
+    post: operations['cancelWorkflowInstance']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -4521,6 +4669,154 @@ export interface components {
       /** Format: password */
       newPassword: string
     }
+    /** @description A text in English and German; a missing language falls back to the other. */
+    WorkflowText: {
+      en?: string
+      de?: string
+    }
+    WorkflowInfo: {
+      name: string
+      title: components['schemas']['WorkflowText']
+      description?: components['schemas']['WorkflowText']
+      /** @description SHA-256 of the current file. */
+      version: string
+      /**
+       * Format: date-time
+       * @description Modification time of the file.
+       */
+      modified: string
+      /** @description JSON Schema of the start variables. */
+      input?: {
+        [key: string]: unknown
+      }
+      canStart: boolean
+      canRead: boolean
+    }
+    WorkflowDetail: components['schemas']['WorkflowInfo'] & {
+      /** @description The file (YAML or JSON); only with definition:read. */
+      content?: string
+    }
+    WorkflowStart: {
+      /** @description Start variables */
+      input?: {
+        [key: string]: unknown
+      }
+      /** @description Page context of a UI slot. */
+      context?: {
+        [key: string]: unknown
+      }
+    }
+    WorkflowStarter: {
+      username: string
+      displayName?: string
+      source: string
+    }
+    WorkflowInstance: {
+      id: string
+      workflow: string
+      /** @description SHA-256 of the workflow file the instance runs with. */
+      version: string
+      /** @description The calling instance of a child instance. */
+      parent?: string
+      parentToken?: string
+      /** @enum {string} */
+      state: 'running' | 'incident' | 'completed' | 'canceled'
+      starter: components['schemas']['WorkflowStarter']
+      /** @description Not in lists. Secret start variables are shown as [secret]. */
+      input?: {
+        [key: string]: unknown
+      }
+      /** @description The secret start variables: writeOnly or format password in the input schema. */
+      secret?: string[]
+      /** @description Not in lists. */
+      vars?: {
+        [key: string]: unknown
+      }
+      /** @description Not in lists. */
+      context?: {
+        [key: string]: unknown
+      }
+      steps: number
+      /** Format: date-time */
+      started: string
+      /**
+       * Format: date-time
+       * @description End of the lifetime.
+       */
+      deadline: string
+      /** Format: date-time */
+      ended?: string
+    }
+    WorkflowFailure: {
+      /** @description Error code of the action (invalid, forbidden, not_found, conflict, unavailable, backend, timeout) or of the engine (expression, no_flow, unknown_action, unknown_workflow, step_limit, lifetime, interrupted, variables, canceled, not_supported, compensation). */
+      code: string
+      message: string
+    }
+    WorkflowToken: {
+      id: string
+      element: string
+      /** @enum {string} */
+      state: 'ready' | 'running' | 'waiting' | 'user' | 'calling' | 'joining' | 'incident'
+      rerun?: boolean
+      attempt?: number
+      /** Format: date-time */
+      due?: string
+      /** Format: date-time */
+      pollSince?: string
+      /** Format: date-time */
+      deadline?: string
+      deadlineEvent?: string
+      /** @description The instance a call activity waits for. */
+      child?: string
+      error?: components['schemas']['WorkflowFailure']
+      suspended?: string
+      /** @description The last message of the running action. */
+      progress?: string
+      compensating?: number[]
+    }
+    WorkflowCompletion: {
+      seq: number
+      element: string
+      action: string
+      /** @description Without secret fields. */
+      input?: {
+        [key: string]: unknown
+      }
+      output?: unknown
+      compensated?: boolean
+    }
+    WorkflowHistoryEntry: {
+      /** Format: date-time */
+      time: string
+      token: string
+      element: string
+      /** @enum {string} */
+      event:
+        | 'entered'
+        | 'completed'
+        | 'failed'
+        | 'incident'
+        | 'interrupted'
+        | 'retried'
+        | 'canceled'
+        | 'compensated'
+      code?: string
+      message?: string
+    }
+    WorkflowInstanceDetail: {
+      instance: components['schemas']['WorkflowInstance']
+      tokens: components['schemas']['WorkflowToken'][]
+      completions: components['schemas']['WorkflowCompletion'][]
+      history: components['schemas']['WorkflowHistoryEntry'][]
+      title?: components['schemas']['WorkflowText']
+      /** @description The elements of the workflow version, by ID. */
+      elements?: {
+        [key: string]: {
+          type: string
+          name?: components['schemas']['WorkflowText']
+        }
+      }
+    }
   }
   responses: {
     /** @description Task started. */
@@ -4561,6 +4857,15 @@ export interface components {
     }
     /** @description The domain controller rejected the change: password_policy (with the reason, e.g. too short, in the history, too young) or rejected (with its message). */
     DirectoryRejected: {
+      headers: {
+        [name: string]: unknown
+      }
+      content: {
+        'application/json': components['schemas']['ErrorBody']
+      }
+    }
+    /** @description The instance has ended (ended) or has no incident to retry (no_incident). */
+    WorkflowConflict: {
       headers: {
         [name: string]: unknown
       }
@@ -4833,6 +5138,9 @@ export interface components {
     DHCPServer: string
     /** @description The id of the reservation as listed. */
     DHCPReservationID: string
+    /** @description Workflow name (file name without extension). */
+    WorkflowName: string
+    WorkflowInstanceID: string
   }
   requestBodies: never
   headers: never
@@ -9342,6 +9650,215 @@ export interface operations {
           'application/json': components['schemas']['ErrorBody']
         }
       }
+      default: components['responses']['Error']
+    }
+  }
+  listWorkflows: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The workflows. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowInfo'][]
+        }
+      }
+      401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  getWorkflow: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Workflow name (file name without extension). */
+        name: components['parameters']['WorkflowName']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The workflow. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowDetail']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['NotFound']
+      default: components['responses']['Error']
+    }
+  }
+  startWorkflow: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Workflow name (file name without extension). */
+        name: components['parameters']['WorkflowName']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkflowStart']
+      }
+    }
+    responses: {
+      /** @description The instance. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowInstance']
+        }
+      }
+      /** @description Invalid request (invalid_request) or start variables that don't match the input schema (invalid_input). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
+      /** @description Too many running instances, of the user or in all (limit). */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  listWorkflowInstances: {
+    parameters: {
+      query?: {
+        /** @description Only instances of this workflow. */
+        workflow?: string
+        /** @description Only instances that haven't ended. */
+        active?: boolean
+        /** @description Only instances the user started. */
+        mine?: boolean
+        limit?: number
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The instances, the newest first. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowInstance'][]
+        }
+      }
+      /** @description Invalid limit (invalid_request). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  getWorkflowInstance: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: components['parameters']['WorkflowInstanceID']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The instance. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowInstanceDetail']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['NotFound']
+      default: components['responses']['Error']
+    }
+  }
+  retryWorkflowInstance: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: components['parameters']['WorkflowInstanceID']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The tokens continue. */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['NotFound']
+      409: components['responses']['WorkflowConflict']
+      default: components['responses']['Error']
+    }
+  }
+  cancelWorkflowInstance: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: components['parameters']['WorkflowInstanceID']
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The instance is canceled. */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['NotFound']
+      409: components['responses']['WorkflowConflict']
       default: components['responses']['Error']
     }
   }

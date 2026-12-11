@@ -28,6 +28,30 @@ color: 2196f3
 description: The new web shop
 PROJECT
 
+# A workflow (task 24.11): adds an A record in the Cloudflare fake.
+mkdir -p "$DIR/workflows"
+cat > "$DIR/workflows/e2e-dns.yaml" <<'WORKFLOW'
+title: {en: Add a DNS record, de: DNS-Eintrag anlegen}
+description: {en: Adds an A record to example.net}
+input:
+  type: object
+  required: [name, address]
+  properties:
+    name: {type: string, title: Host name}
+    address: {type: string, title: IPv4 address}
+    note: {type: string, title: Note, writeOnly: true}
+elements:
+  - {id: start, type: startEvent, next: create}
+  - id: create
+    type: serviceTask
+    name: {en: Create the record}
+    action: dns.record.create
+    input: {provider: cf, zone: example.net, name: "${input.name}", type: A, content: "${input.address}"}
+    output: {record: "${result.id}"}
+    next: end
+  - {id: end, type: endEvent}
+WORKFLOW
+
 # Fake Proxmox API (internal/proxmox/pvefake) with the same certificate, pinned
 # by its fingerprint. Playwright stops the whole process group at the end.
 PVE_LISTEN="${DCDASH_E2E_PVE_LISTEN:-127.0.0.1:18006}"
@@ -169,6 +193,10 @@ roles:
     groups: [dcdash-vm]
     require_totp: false
     permissions: ["system:core:backupkeys:write"]
+  - name: workflow-user
+    groups: [dcdash-vm]
+    require_totp: false
+    permissions: ["workflow:e2e-dns:instance:operate"]
 $FULL_ROLES
 proxmox:
   clusters:
@@ -230,6 +258,8 @@ backups:
     encrypt_to: ["6FAC EDAB 7A78 1E62 8450  B235 A346 51BA FBBE BB44"]
 projects:
   dir: "$DIR/projects"
+workflows:
+  dir: "$DIR/workflows"
 security:
   encryption_key: "file:$DIR/encryption.key"
 log: {level: warn, format: console}

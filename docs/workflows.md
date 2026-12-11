@@ -1,0 +1,553 @@
+# Workflows
+
+A workflow is a process that dcdash runs step by step: it calls the same actions as the web
+interface (create a DNS record, configure a switch port, create a VM, ...), decides between
+paths, waits, retries, and undoes completed steps when something fails. Workflows are files
+in a subset of BPMN, written in YAML or JSON. The design is described in
+[ADR 0011](adr/0011-workflow-engine.md).
+
+- [Running workflows](#running-workflows)
+- [Workflow files](#workflow-files)
+- [Elements](#elements)
+- [Expressions](#expressions)
+- [Errors, retries and incidents](#errors-retries-and-incidents)
+- [Compensation](#compensation)
+- [Actions](#actions)
+- [Limits](#limits)
+- [Example](#example)
+
+## Running workflows
+
+The **Workflows** page lists the workflows the user may start or see. **Start** opens a form
+with the start variables of the workflow (see [Start variables](#start-variables)). After the
+start, the instance page shows:
+
+- the state: *Running*, *Incident* (a step failed and waits), *Completed* or *Canceled*;
+- the current steps, with the message of a running action, when a waiting step continues,
+  and the error of a step with an incident;
+- the start variables and the instance variables;
+- the completed tasks that a compensation could undo;
+- the history of every step.
+
+The page reloads every few seconds until the instance ends. **Retry** continues the steps with
+an incident: a task runs its action again. **Cancel instance** ends it: running actions are
+stopped, and what the completed tasks did stays (cancel doesn't undo anything).
+
+An instance runs **as the user who started it**. Before every action dcdash checks that
+user's permissions as they are now, with the groups the user has in the directory now: a
+workflow can't do more than its starter may, and a user who loses a permission can't
+finish a running workflow with it. Every action writes its usual audit entry, with the
+instance ID in the details (`workflowInstance`).
+
+Who may do what (see [permissions.md](permissions.md#workflows)):
+
+| Permission | Allows |
+|---|---|
+| `workflow:<name>:definition:read` | Seeing the workflow and its file |
+| `workflow:<name>:instance:operate` | Starting it; seeing, retrying and canceling one's own instances |
+| `workflow:<name>:instance:admin` | Seeing, retrying and canceling the instances of all users |
+
+dcdash keeps ended instances for `workflows.retention` (default 90 days). Instances that
+haven't ended continue after a restart of dcdash; see [Restarts](#restarts).
+
+## Workflow files
+
+Each workflow is a file `<name>.yaml` or `<name>.json` in the workflow directory
+(`workflows.dir`, default `/etc/dcdash/workflows`, see
+[configuration.md](configuration.md#workflows)). The name is the file name: lower-case
+letters, digits and `-`, at most 64 characters. dcdash reads the directory at startup and
+every `workflows.reload_interval` (default one minute). An invalid file is skipped; the
+overview page shows the error.
+
+Check files before deploying them:
+
+```sh
+dcdash workflow validate                       # the files in workflows.dir
+dcdash workflow validate new-vm.yaml lib/      # single files or directories
+```
+
+The command checks the structure, the paths between the elements, the expressions, the input
+schema and the actions, without a running dcdash. `docs/workflow.schema.json` is a JSON
+Schema of the file format for editors (it can't check everything the validator does).
+
+**Versions.** An instance runs with the version of the file it started with, to its end, even
+if the file changes or is removed. dcdash stores each version by the SHA-256 of the file;
+the instance page shows it.
+
+A file has these fields:
+
+```yaml
+title: {en: Add a DNS record, de: DNS-Eintrag anlegen}   # required
+description: {en: Adds an A record}                       # optional
+input:                                                    # optional: the start variables
+  type: object
+  required: [name]
+  properties:
+    name: {type: string, title: Host name}
+elements:                                                 # required: the process
+  - {id: start, type: startEvent, next: create}
+  - ...
+```
+
+**Texts** (`title`, `description` and the `name` of an element) are a string or a text per
+language, `{en: ..., de: ...}`; `en` is required, a missing `de` falls back to it.
+
+### Start variables
+
+`input` is a [JSON Schema](https://json-schema.org/) (draft 2020-12) of type `object`. The
+start form has one field per property, in the order of the file:
+
+| Schema | Field |
+|---|---|
+| `type: string` | Text |
+| `type: string` with `writeOnly: true` or `format: password` | Password; the value is secret (see below) |
+| `type: integer`, `type: number` | Number |
+| `type: boolean` | Checkbox |
+| `enum` of strings | Selection |
+| anything else (arrays, objects) | JSON text |
+
+The label is the property's `title` (a string, as JSON Schema requires), otherwise its name;
+`description` is shown as a hint, `default` fills the field, `required` makes it a required
+field. dcdash checks the values against the whole schema when the instance starts (also
+`pattern`, `minimum`, `format`, ...). Forms with more control (layout, bilingual labels,
+data sources) come with Sprint 25.
+
+**Secret start variables** (`writeOnly: true` or `format: password`) are kept encrypted in the
+database (with the key of `security.encryption_key`), shown as `[secret]` everywhere, and
+deleted when the instance ends. Pass them only to action inputs; a value copied into an
+instance variable is not protected. Secret action inputs (the `password` of
+`proxmox.guest.create`) are not kept with the completed task either.
+
+## Elements
+
+`elements` is a list of elements. Every element has an `id` (a letter, then letters, digits,
+`_` or `-`; at most 64 characters; unique in the file), a `type`, and optionally a `name`.
+The flow between them is written on the source element: `next` names the following element.
+
+Every element must be reachable from the start event and have a path to an end event (except
+compensation tasks, which are run by compensation only). A field that a type doesn't have is
+an error, so that typos are noticed.
+
+| Type | Fields | What it does |
+|---|---|---|
+| `startEvent` | `next`, `form` | Where the instance starts; exactly one. |
+| `endEvent` | `terminate` | Ends the token. The instance completes when no token is left; with `terminate: true` it completes at once and the other tokens are stopped. At least one. |
+| `serviceTask` | `action`, `input`, `output`, `retries`, `timeout`, `poll`, `compensation`, `next` | Runs an [action](#actions). |
+| `exclusiveGateway` | `flows` | Takes the first flow whose condition holds, in the order of the file, or the default flow. |
+| `parallelGateway` | `next` | With several `next`: starts the paths in parallel. With several incoming flows: waits until a token arrived on each, then continues with one. |
+| `intermediateTimerEvent` | `wait`, `next` | Waits for a duration (at most 30 days). |
+| `boundaryEvent` | `attached_to`, `event`, `error_code`, `after`, `next` | Catches an error of a task, or interrupts it after a time. |
+| `intermediateThrowEvent` | `compensate`, `task`, `next` | Undoes completed tasks ([compensation](#compensation)). |
+| `callActivity` | `workflow`, `input`, `output`, `timeout`, `next` | Runs another workflow as a child instance and waits for it. |
+| `userTask` | `form`, `next` | A step that waits for a form; forms come with Sprint 25. Until then the step stops with the incident `not_supported`. |
+
+Durations are written like `30s`, `5m`, `2h` or `1h30m`.
+
+### serviceTask
+
+```yaml
+- id: create
+  type: serviceTask
+  name: {en: Create the record, de: Eintrag anlegen}
+  action: dns.record.create
+  input: {provider: cf, zone: example.net, name: "${input.name}", type: A, content: "${address}"}
+  output: {record: "${result.id}"}
+  retries: 3          # 0 to 10: repeat on unavailable, backend or timeout errors
+  timeout: 2m         # the action fails with timeout after this time
+  next: notify
+```
+
+- `action`: the ID of the action, see [Actions](#actions). An action of a module that isn't
+  configured makes the step stop with the incident `unknown_action`.
+- `input`: the input of the action, with [expressions](#expressions). The fields must match
+  the action's input; an unknown field fails the task with `invalid`.
+- `output`: instance variables to set from the result, e.g. `{record: "${result.id}"}`.
+- `retries`, `timeout`: see [Errors, retries and incidents](#errors-retries-and-incidents).
+- `poll`: run the action again until a condition on its result holds. Only actions that can
+  be repeated safely (idempotent, see the action list) can be polled:
+
+  ```yaml
+  poll: {until: "result.linkUp", every: 10s, timeout: 10m}
+  ```
+
+  `every` is at least 1s; after `timeout` the task fails with the error code `timeout`.
+- `compensation`: the ID of a service task that undoes this one (see
+  [Compensation](#compensation)).
+
+### exclusiveGateway
+
+```yaml
+- id: by-purpose
+  type: exclusiveGateway
+  flows:
+    - {when: 'input.purpose == "camera"', to: camera-vlan}
+    - {when: 'input.purpose in ["printer", "scanner"]', to: office-vlan}
+    - {to: server-vlan, default: true}
+```
+
+`when` is a condition ([expression](#expressions) without `${ }`). At most one flow is the
+default; it has no condition. If no flow is taken, the step stops with the incident
+`no_flow`.
+
+### parallelGateway
+
+```yaml
+- {id: fork, type: parallelGateway, next: [dns, dhcp]}
+- {id: dns, type: serviceTask, action: dns.record.create, input: {...}, next: join}
+- {id: dhcp, type: serviceTask, action: dhcp.reservation.create, input: {...}, next: join}
+- {id: join, type: parallelGateway, next: done}
+```
+
+Only a parallel gateway may have more than one `next`. A parallel gateway with more than one
+incoming flow is a join.
+
+### boundaryEvent
+
+A boundary event is attached to a service task, user task or call activity. It has no
+incoming flow; `next` is where the token continues instead of the task's `next`.
+
+```yaml
+- {id: create-failed, type: boundaryEvent, attached_to: create, event: error, error_code: conflict, next: exists}
+- {id: any-error, type: boundaryEvent, attached_to: create, event: error, next: undo}
+- {id: too-slow, type: boundaryEvent, attached_to: wait-link, event: timer, after: 15m, next: notify}
+```
+
+- `event: error` catches a failure of the task: with `error_code` only that
+  [error code](#errors-retries-and-incidents), without it every failure. The first matching
+  boundary event in the order of the file is taken. Retries come first: an error is caught
+  only when the task has no retries left.
+- `event: timer` interrupts the task after `after` (a running action is canceled) and
+  continues at the boundary event.
+
+### callActivity
+
+```yaml
+- id: network
+  type: callActivity
+  workflow: guest-network          # the name of another workflow
+  input: {mac: "${guest.networks[0].mac}", address: "${input.address}"}
+  output: {record: "${result.record}"}
+  timeout: 1h
+  next: done
+```
+
+The called workflow runs as a child instance of the same user, with `input` as its start
+variables (checked against its schema; invalid input fails the step with `invalid`). When it
+completes, `result` in `output` is its instance variables. If it is canceled, the step fails
+with `canceled`; after `timeout` with `timeout`. The child instance is listed with a link to
+its parent; canceling the parent cancels it too.
+
+## Expressions
+
+Values in `input` and `output` are templates: `${...}` is an expression, everything else is
+text. A value that is exactly one expression keeps the type of its result (number, list,
+object, ...); otherwise the results are written into the text (objects and lists as JSON).
+`$${` is a literal `${`. Conditions (`when`, `poll.until`) are expressions without `${ }`.
+
+The language is [expr](https://expr-lang.org/docs/language-definition): operators
+(`==`, `!=`, `<`, `and`, `or`, `not`, `in`, `matches`, `??`, `? :`), member access
+(`port.name`, `result.networks[0].mac`, `vars["my-var"]`), and the built-in functions of expr
+such as `lower`, `upper`, `trim`, `split`, `join`, `len`, `filter`, `map`, `first`, `int`,
+`string`, `now`, `date`. Expressions can't read files, use the network or call Go methods,
+and are compiled when the file is loaded: an error names the file, the element and the line.
+
+Names an expression can use:
+
+| Name | Value |
+|---|---|
+| `input` | The start variables |
+| *variable name* | An instance variable, set by an `output` mapping |
+| `vars` | All instance variables |
+| `result` | The result of the action or the called workflow; only in `output` and `poll.until` |
+| `starter` | `username`, `displayName` of the user who started the instance |
+| `instance` | `id`, `workflow`, `started` (RFC 3339) |
+| `context` | The page context when a workflow is started from a page (Sprint 26) |
+
+Instance variable names start with a lower-case letter, followed by letters, digits or `_`
+(at most 64), and can't be one of the names above or a function name. An expression may only
+use variables that some `output` mapping of the file sets.
+
+Functions of dcdash:
+
+| Function | Result |
+|---|---|
+| `cidrHost(prefix, n)` | The n-th address of a prefix: `cidrHost("10.1.2.0/24", 5)` is `"10.1.2.5"`; negative n counts from the end (-1 is the last address). |
+| `inPrefix(address, prefix)` | Whether the address is in the prefix: `inPrefix("10.1.2.5", "10.1.2.0/24")` is `true`. |
+| `ipFamily(address)` | `4` or `6`. |
+| `reverseName(address)` | The name of the PTR record: `reverseName("10.1.2.5")` is `"5.2.1.10.in-addr.arpa."`. |
+
+## Errors, retries and incidents
+
+When an action fails, it fails with an error code:
+
+| Code | Meaning | Retried |
+|---|---|---|
+| `invalid` | The input is wrong | no |
+| `forbidden` | The starter lacks a permission | no |
+| `not_found` | The object doesn't exist | no |
+| `conflict` | It exists already, or changed meanwhile | no |
+| `unavailable` | The backend can't be reached | yes |
+| `backend` | The backend failed or refused | yes |
+| `timeout` | The task's `timeout` or `poll.timeout` passed | yes |
+| `canceled` | A called instance was canceled | no |
+
+A failed task is retried up to `retries` times for the codes marked *yes*, with a delay that
+doubles from 10 seconds up to 5 minutes. Then an error boundary event that matches the code
+takes over; without one, the step stops with an **incident**. An incident is visible on the
+instance page and in the audit log (`workflow.incident`); the instance waits until a user
+retries or cancels it.
+
+The engine itself stops a step with an incident for these codes:
+
+| Code | Cause |
+|---|---|
+| `expression` | An expression failed (e.g. a missing field) |
+| `no_flow` | No flow of an exclusive gateway was taken |
+| `unknown_action` | The action isn't available: its module isn't configured |
+| `unknown_workflow` | The called workflow isn't loaded |
+| `step_limit` | The instance entered more than `workflows.max_steps` elements (an endless loop?) |
+| `lifetime` | The instance ran longer than `workflows.max_lifetime`; a retry allows the same time again |
+| `interrupted` | dcdash restarted while an action ran that can't be repeated safely |
+| `variables` | The instance variables got larger than 1 MiB |
+| `compensation` | What undoes a task isn't available |
+| `not_supported` | A user task (forms come with Sprint 25) |
+
+If the directory can't tell the starter's groups (it isn't reachable), the step waits and
+tries again a minute later.
+
+### Restarts
+
+dcdash writes the state of every instance to its database before an action starts and after
+it ends. After a restart it continues the instances: timers and polls go on, an idempotent
+action that was running runs again, and another action that was running stops with the
+incident `interrupted`, because dcdash can't know whether it happened. Check the object, then
+retry (the action runs again) or cancel.
+
+## Compensation
+
+Compensation undoes the tasks an instance completed, for example when a later step fails. A
+throw event starts it:
+
+```yaml
+- {id: failed, type: boundaryEvent, attached_to: firewall, event: error, next: undo}
+- {id: undo, type: intermediateThrowEvent, compensate: true, next: rolled-back}
+- {id: rolled-back, type: endEvent}
+```
+
+It undoes all completed tasks that can be undone, the last one first, one after the other;
+with `task: <id>` only the completions of that task. A task can be undone if
+
+- it names a compensation task: `compensation: <id>` of a service task that has no incoming
+  or outgoing flow; its input mapping sees the variables of the instance, or
+- its action has an undo action (see the list below): its input is made from the input and
+  the result of the task, e.g. `dns.record.create` is undone by `dns.record.delete` with the
+  ID of the created record.
+
+Nothing is undone implicitly: canceling an instance or an incident doesn't compensate. A
+failed compensation is an incident; a retry continues with the task that failed.
+
+## Actions
+
+Every action checks the starter's permissions like the web interface does, and writes the
+same audit entries. *Idempotent* actions can be repeated with the same input without harm:
+they can be polled and are run again after a restart. *Undo* is the action that undoes it.
+
+### DNS
+
+**`dns.record.create`** — Creates a DNS record in a zone. An A or AAAA record also sets the
+DNS name of its address in NetBox. Needs `dns:<provider>:<zone>:write`. Undo:
+`dns.record.delete`.
+
+| Input | Type | |
+|---|---|---|
+| `provider` | string | DNS provider (`dns.providers[].name`) |
+| `zone` | string | Zone name |
+| `name` | string | Fully qualified name, or relative to the zone (`www`, `@`) |
+| `type` | string | `A`, `AAAA`, `CNAME`, `TXT`, `MX`, ... |
+| `content` | string | Record data |
+| `ttl` | integer | Optional; seconds |
+| `proxied` | boolean | Optional; Cloudflare's proxy flag (A, AAAA, CNAME) |
+| `comment` | string | Optional; Cloudflare only |
+
+Output: `provider`, `zone`, `id`, `name`, `type`, `ttl`, `content`, `proxied`, `comment`,
+`version`, and `netbox` (`status`, `error`) for the NetBox write-back.
+
+**`dns.record.delete`** — Deletes a record by its ID; a record that doesn't exist is no error.
+Idempotent. Needs `dns:<provider>:<zone>:write`. Input: `provider`, `zone`, `id`. Output:
+`deleted` (false if it didn't exist), `netbox`.
+
+### DHCP
+
+**`dhcp.reservation.create`** — Creates a host reservation in the host database of a Kea
+server and writes its addresses to NetBox. Needs `dhcp:<server>:<subnet>:write`. Undo:
+`dhcp.reservation.delete`.
+
+| Input | Type | |
+|---|---|---|
+| `server` | string | DHCP server (`dhcp.servers[].name`) |
+| `subnetId` | integer | Kea subnet ID; or `subnet` |
+| `subnet` | string | Subnet prefix, e.g. `192.0.2.0/24`; or `subnetId`. Neither: a global reservation (`dhcp:<server>:global:write`) |
+| `identifierType` | string | `hw-address`, `client-id` (DHCPv4) or `duid` (DHCPv6) |
+| `identifier` | string | The MAC address, client ID or DUID |
+| `ipAddresses` | list of strings | Optional; reserved addresses |
+| `prefixes` | list of strings | Optional; delegated prefixes (DHCPv6) |
+| `hostname` | string | Optional |
+
+Output: `server`, `subnetId`, `subnet`, `identifierType`, `identifier`, `ipAddresses`,
+`prefixes`, `hostname`, `storedOn` (the server that stores it: an HA partner with the host database if the server has none), `netbox`.
+
+**`dhcp.reservation.delete`** — Deletes a reservation; one that doesn't exist is no error.
+Idempotent. Needs `dhcp:<server>:<subnet>:write`. Input: `server`, `subnetId` or `subnet`,
+`identifierType`, `identifier`. Output: `deleted`, `netbox`.
+
+### Switches
+
+**`switch.mac.find`** — Finds the port a MAC address was seen on, on all switches the user may
+read or on one. Idempotent. Needs read on the ports. Input: `mac`, optionally `switch`.
+Output: `query`, `found` (seen on an access port), and that port's `switch`, `port`, `vlan` (the first one if there are several);
+`results` (every sighting: `switch`, `mac`, `vlan`, `port`, `portDescription`, `uplink`,
+`from`) and `errors` (`switch`, `error`) of switches that couldn't be asked.
+
+**`switch.port.get`** — Reads a port. Idempotent. Needs `switch:<switch>:port/<port>:read`.
+Input: `switch`, `port`. Output: `switch`, `name`, `type`, `description`, `enabled`,
+`adminUp`, `linkUp`, `speedMbps`, `mode` (`access` or `trunk`), `vlan`, `trunkVlans`,
+`allVlans`, `nativeTagged`, `lag`, `members`, `neighbors` (LLDP), `poe`, `uplink`.
+
+**`switch.port.configure`** — Changes a port, saves the configuration and writes the port to
+NetBox. Idempotent. Needs `switch:<switch>:port/<port>:write`, or `operate` if only `enabled`
+changes. Undo: itself, restoring the settings it changed.
+
+| Input | Type | |
+|---|---|---|
+| `switch` | string | Switch (`switches[].name`) |
+| `port` | string | Interface, e.g. `1/1/5` |
+| `enabled` | boolean | Optional |
+| `description` | string | Optional |
+| `mode` | string | Optional; `access` or `trunk` |
+| `vlan` | integer | Optional; access VLAN, or native VLAN of a trunk |
+| `trunkVlans` | list of integers | Optional; allowed VLANs of a trunk; an empty list allows all |
+
+Fields that are left out stay as they are. Output: `port` (as `switch.port.get`), `before`
+(the port before the change), `saved`, `saveError`, `netbox`.
+
+### Firewalls
+
+**`firewall.alias.add`** — Adds entries (addresses, networks, ...) to an existing alias and
+applies the aliases. Idempotent. Needs `firewall:<firewall>:alias/<alias>:write`. Undo:
+`firewall.alias.remove` with the entries the alias didn't have. Input: `firewall`, `alias`,
+`entries` (list). Output: `firewall`, `alias`, `changed` (the entries added), `content` (all
+entries).
+
+**`firewall.alias.remove`** — Removes entries from an alias and applies the aliases; entries it
+doesn't have are no error. Idempotent. Same permission. Input: `firewall`, `alias`, `entries`.
+Output as above; `changed` are the entries removed.
+
+### NetBox
+
+**`netbox.guest.sync`** — Writes the current state of a Proxmox guest (name, resources, disks,
+interfaces, addresses) to NetBox, like the comparison page. Idempotent. Needs
+`proxmox:<cluster>:<type>/<vmid>:read` and write on the guest or `netbox:<netbox>:sync:write`.
+Input: `cluster`, `type` (`qemu` or `lxc`), `vmid`. Output: `status`, `error`.
+
+### Proxmox
+
+**`proxmox.guest.start`** — Starts a guest and waits for the task; a running guest is left
+alone. Idempotent. Needs `proxmox:<cluster>:<type>/<vmid>:operate`. Input: `cluster`, `type`,
+`vmid`. Output: `node`, `changed`, `upid`.
+
+**`proxmox.guest.stop`** — Stops a guest, or with `shutdown: true` shuts it down cleanly, and
+waits for the task; a stopped guest is left alone. Idempotent. Same permission. Input:
+`cluster`, `type`, `vmid`, `shutdown`. Output: `node`, `changed`, `upid`.
+
+**`proxmox.guest.create`** — Creates a guest like the creation dialog (without the DHCP
+reservations and DNS records, which a workflow adds with their own actions) and returns when
+the creation has ended. Needs provisioning on the cluster and `admin` on the new guest. Undo:
+`proxmox.guest.delete` (stopping and purging it). `password` is a secret input.
+
+| Input | Type | |
+|---|---|---|
+| `cluster`, `type` | string | `type`: `qemu` or `lxc` |
+| `node` | string | The node; ignored for clones, which are created on the template's node |
+| `vmid` | integer | Optional; default: the next free ID of the cluster's range |
+| `name` | string | |
+| `source` | string | VMs: `template` (clone `template`, `full` for a full clone) or `iso` (`iso`, `osType`) |
+| `osTemplate` | string | Containers: the template volume |
+| `cores`, `memory` | integer | `memory` in MiB |
+| `disk`, `storage` | integer, string | Disk size in GiB (0 keeps the size of a template) and its storage |
+| `networks` | list | `bridge`, `vlan`, `ipv4` (`dhcp` or an address with prefix length), `gateway4`, `ipv6` (`auto`, `dhcp` or an address), `gateway6`, `nameservers`, `searchDomain`, `mac` (empty: generated) |
+| `user`, `password`, `sshKeys` | string | Cloud-init or container login |
+| `start` | boolean | Start it after the creation |
+| `description`, `tags`, `projects` | | Optional |
+
+Output: `cluster`, `type`, `vmid`, `node`, `name`, `jobId`, `networks` (`name`, `mac`, `vlan`,
+`addresses`), `netbox`.
+
+**`proxmox.guest.delete`** — Deletes a stopped guest (with `stop: true` also a running one)
+and removes it from NetBox; a missing guest is no error. Idempotent. Needs provisioning on the
+cluster and `proxmox:<cluster>:<type>/<vmid>:admin`. Input: `cluster`, `type`, `vmid`, `stop`,
+`purge` (also remove it from backup jobs, replication and HA). Output: `deleted`, `upid`,
+`netbox`.
+
+## Limits
+
+| Limit | Value |
+|---|---|
+| Elements per file | 500 |
+| Retries of a task | 10 |
+| Timers, `after`, `poll.timeout` | 30 days |
+| Instance variables | 1 MiB per instance |
+| Expressions | 1000 nodes, a memory budget per evaluation |
+| Running instances | `workflows.max_instances` (200), per user `workflows.max_instances_per_user` (10) |
+| Steps per instance | `workflows.max_steps` (1000) |
+| Lifetime of an instance | `workflows.max_lifetime` (30 days) |
+
+## Example
+
+A new server gets a DHCP reservation and a DNS record; if the DNS record fails, the
+reservation is undone.
+
+```yaml
+# /etc/dcdash/workflows/new-server.yaml
+title: {en: Register a server, de: Server eintragen}
+description: {en: DHCP reservation and DNS record for a new server}
+input:
+  type: object
+  required: [name, mac, subnet, host]
+  properties:
+    name: {type: string, title: Host name, pattern: "^[a-z][a-z0-9-]*$"}
+    mac: {type: string, title: MAC address}
+    subnet: {type: string, title: Subnet, enum: ["192.0.2.0/24", "198.51.100.0/24"]}
+    host: {type: integer, title: Host number, minimum: 10, maximum: 250}
+
+elements:
+  - {id: start, type: startEvent, next: reserve}
+
+  - id: reserve
+    type: serviceTask
+    name: {en: Reserve the address, de: Adresse reservieren}
+    action: dhcp.reservation.create
+    input:
+      server: kea4
+      subnet: "${input.subnet}"
+      identifierType: hw-address
+      identifier: "${input.mac}"
+      ipAddresses: ["${cidrHost(input.subnet, input.host)}"]
+      hostname: "${input.name}"
+    output: {address: "${result.ipAddresses[0]}"}
+    retries: 3
+    next: record
+
+  - id: record
+    type: serviceTask
+    name: {en: Create the DNS record, de: DNS-Eintrag anlegen}
+    action: dns.record.create
+    input: {provider: cf, zone: example.net, name: "${input.name}", type: A, content: "${address}"}
+    output: {record: "${result.id}"}
+    next: done
+
+  - {id: record-failed, type: boundaryEvent, attached_to: record, event: error, next: undo}
+  - {id: undo, type: intermediateThrowEvent, compensate: true, next: rolled-back}
+
+  - {id: done, type: endEvent}
+  - {id: rolled-back, type: endEvent, name: {en: Undone, de: Rückgängig gemacht}}
+```

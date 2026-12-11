@@ -68,7 +68,17 @@ describe('route guards', () => {
     const w = await mountAt('/admin/audit')
     const lists = w.get('nav').findAll('ul')
     expect(lists.map((l) => l.findAll('a').map((a) => a.text()))).toEqual([
-      ['Projects', 'Directories', 'NetBox', 'Proxmox', 'DNS', 'DHCP', 'Firewalls', 'Switches'],
+      [
+        'Projects',
+        'Directories',
+        'NetBox',
+        'Proxmox',
+        'DNS',
+        'DHCP',
+        'Firewalls',
+        'Switches',
+        'Workflows',
+      ],
       ['Audit log', 'Sessions', 'Backup keys', 'Documentation'],
     ])
     // No "Overview" entry: the name leads there.

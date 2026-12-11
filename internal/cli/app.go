@@ -12,6 +12,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/joernott/dcdash/docs"
+	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
 	"github.com/joernott/dcdash/internal/backup"
@@ -40,6 +41,7 @@ import (
 	"github.com/joernott/dcdash/internal/totp"
 	"github.com/joernott/dcdash/internal/vault"
 	"github.com/joernott/dcdash/internal/version"
+	"github.com/joernott/dcdash/internal/workflow"
 )
 
 // app holds the services of a running server and what they add to it.
@@ -82,7 +84,8 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	a.audit = auditLog
 	a.runners = append(a.runners, func(ctx context.Context) error { return auditLog.Run(ctx, cfg.Audit.Retention.D()) })
 
-	authz := auth.NewAuthorizer(rbac.NewResolver(cfg.Auth.RootGroup, cfg.RBACRoles()), auditLog)
+	roles := rbac.NewResolver(cfg.Auth.RootGroup, cfg.RBACRoles())
+	authz := auth.NewAuthorizer(roles, auditLog)
 	sessions := session.NewManager(st.DB(), cfg.Auth.Session.Lifetime.D(), cfg.Auth.Session.IdleTimeout.D(), log)
 	a.runners = append(a.runners, sessions.Run)
 
@@ -143,6 +146,7 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		return nil, err
 	}
 	backupRepos := map[string]*backup.Repo{}
+	var firewallSvc *firewalls.Service
 	if len(cfg.Firewalls) > 0 {
 		fwSvc, err := firewalls.NewService(cfg.Firewalls, auditLog, log)
 		if err != nil {
@@ -158,6 +162,7 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		backupJobs = append(backupJobs, fwSvc.BackupJob())
 		a.statusChecks = append(a.statusChecks, fwSvc.StatusChecks()...)
 		a.routes = append(a.routes, fwSvc.Register)
+		firewallSvc = fwSvc
 	}
 	var dirSvc *directories.Service
 	if len(cfg.Directories) > 0 {
@@ -269,6 +274,36 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		// Active Directory groups of projects (task 16.9).
 		projects.SetGroupSource(dirSvc)
 	}
+	// Workflow definitions (task 24.3, ADR 0011) and the actions they can use (24.5).
+	// The modules register their actions before the workflows are loaded.
+	actions := action.NewRegistry()
+	if dnsSvc != nil {
+		actions.Register(dnsSvc.Actions()...)
+	}
+	if dhcpSvc != nil {
+		actions.Register(dhcpSvc.Actions()...)
+	}
+	if switchSvc != nil {
+		actions.Register(switchSvc.Actions()...)
+	}
+	if firewallSvc != nil {
+		actions.Register(firewallSvc.Actions()...)
+	}
+	if nb != nil {
+		actions.Register(nb.Actions()...)
+	}
+	if pve != nil {
+		actions.Register(pve.Actions()...)
+	}
+	workflows := workflow.New(cfg.Workflows, actions, log)
+	a.runners = append(a.runners, workflows.Run)
+	// The engine (tasks 24.6, 24.7) runs the instances as their starters, with the groups
+	// they have in the directory now.
+	engine := workflow.NewEngine(cfg.Workflows, workflows, actions, workflow.NewDirectoryIdentity(directory, roles),
+		workflow.NewSQLStore(st.DB(), kr), auditLog, log)
+	a.runners = append(a.runners, engine.Run)
+	a.routes = append(a.routes, workflow.NewAPI(workflows, engine).Register)
+	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
 	a.middleware = append(a.middleware,
 		httpx.ClientIPMiddleware(proxies), sessions.Middleware, authz.Middleware, session.CSRFExcept(auth.LoginPath, directories.ChangePasswordPath))
 	return a, nil

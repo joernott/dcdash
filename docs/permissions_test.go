@@ -24,6 +24,7 @@ var modulePackages = map[string]string{
 	"switch":    "switches",
 	"firewall":  "firewalls",
 	"directory": "directories",
+	"workflow":  "workflow",
 }
 
 var (

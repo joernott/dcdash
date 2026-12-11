@@ -1,0 +1,17 @@
+{
+  "title": "Parallel DNS and DHCP",
+  "elements": [
+    {"id": "start", "type": "startEvent", "next": "fork"},
+    {"id": "fork", "type": "parallelGateway", "next": ["dns", "dhcp"]},
+    {"id": "dns", "type": "serviceTask", "action": "dns.record.create", "next": "join"},
+    {"id": "dhcp", "type": "serviceTask", "action": "dhcp.reservation.create", "next": "join",
+     "timeout": "2m"},
+    {"id": "join", "type": "parallelGateway", "next": "sub"},
+    {"id": "sub", "type": "callActivity", "workflow": "onboard-hardware", "next": "wait"},
+    {"id": "wait", "type": "intermediateTimerEvent", "wait": "30s", "next": "approve"},
+    {"id": "approve", "type": "userTask", "form": "approve", "next": "end"},
+    {"id": "too-slow", "type": "boundaryEvent", "attached_to": "approve", "event": "timer",
+     "after": "1d", "next": "end"},
+    {"id": "end", "type": "endEvent", "terminate": true}
+  ]
+}

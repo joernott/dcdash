@@ -152,6 +152,24 @@ export const routes = [
         meta: { title: 'proxmox.shell', module: 'proxmox' },
       },
       {
+        path: 'workflows',
+        name: 'workflows',
+        component: () => import('@/views/workflows/WorkflowsView.vue'),
+        meta: { title: 'nav.workflows', module: 'workflow' },
+      },
+      {
+        path: 'workflows/:name/start',
+        name: 'workflow-start',
+        component: () => import('@/views/workflows/StartWorkflowView.vue'),
+        meta: { title: 'nav.workflows', module: 'workflow' },
+      },
+      {
+        path: 'workflows/instances/:id',
+        name: 'workflow-instance',
+        component: () => import('@/views/workflows/WorkflowInstanceView.vue'),
+        meta: { title: 'nav.workflows', module: 'workflow' },
+      },
+      {
         path: 'docs/:page?',
         name: 'docs',
         component: () => import('@/views/DocsView.vue'),

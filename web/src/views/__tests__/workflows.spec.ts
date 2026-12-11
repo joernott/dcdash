@@ -1,0 +1,278 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+const fake = vi.hoisted(() => ({ api: undefined as unknown }))
+vi.mock('@/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/client')>()),
+  api: new Proxy({}, { get: (_, prop) => (fake.api as Record<string | symbol, unknown>)[prop] }),
+}))
+
+import WorkflowsView from '../workflows/WorkflowsView.vue'
+import StartWorkflowView from '../workflows/StartWorkflowView.vue'
+import WorkflowInstanceView from '../workflows/WorkflowInstanceView.vue'
+import { useToastStore } from '@/stores/toast'
+import { FakeApi, apiError } from '@/__tests__/fakeApi'
+import { mountWith, buttonName } from '@/__tests__/helpers'
+
+let api: FakeApi
+beforeEach(() => {
+  api = new FakeApi()
+  fake.api = api.client
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+function lastToast(): string | undefined {
+  const l = useToastStore().toasts
+  return l[l.length - 1]?.message
+}
+
+function router() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/workflows', name: 'workflows', component: WorkflowsView },
+      { path: '/workflows/:name/start', name: 'workflow-start', component: StartWorkflowView },
+      {
+        path: '/workflows/instances/:id',
+        name: 'workflow-instance',
+        component: WorkflowInstanceView,
+      },
+    ],
+  })
+}
+
+const createUser = {
+  name: 'create-user',
+  title: { en: 'Create user', de: 'Benutzer anlegen' },
+  description: { en: 'Creates an AD user' },
+  version: 'abc123',
+  modified: '2026-12-11T10:00:00Z',
+  input: {
+    type: 'object',
+    required: ['name'],
+    properties: {
+      name: { type: 'string', title: 'Account name' },
+      password: { type: 'string', writeOnly: true, title: 'Password' },
+      groups: { type: 'integer', title: 'Count' },
+    },
+  },
+  canStart: true,
+  canRead: false,
+}
+
+const instance = {
+  id: '0123456789abcdef',
+  workflow: 'create-user',
+  version: 'abc123def4567890',
+  state: 'incident',
+  starter: { username: 'alice', displayName: 'Alice', source: 'ldap' },
+  input: { name: 'jdoe', password: '[secret]' },
+  vars: { dn: 'CN=jdoe' },
+  steps: 3,
+  started: '2026-12-11T10:00:00Z',
+  deadline: '2027-01-10T10:00:00Z',
+}
+
+function detail(state = 'incident') {
+  return {
+    instance: {
+      ...instance,
+      state,
+      ...(state === 'incident' ? {} : { ended: '2026-12-11T10:05:00Z' }),
+    },
+    title: { en: 'Create user' },
+    elements: { create: { type: 'serviceTask', name: { en: 'Create the user' } } },
+    tokens:
+      state === 'incident'
+        ? [
+            {
+              id: 't1',
+              element: 'create',
+              state: 'incident',
+              error: { code: 'forbidden', message: 'permission denied' },
+            },
+          ]
+        : [],
+    completions: [
+      { seq: 1, element: 'reserve', action: 'dhcp.reservation.add', input: {}, output: {} },
+    ],
+    history: [
+      { time: '2026-12-11T10:00:00Z', token: 't1', element: 'start', event: 'entered' },
+      {
+        time: '2026-12-11T10:00:01Z',
+        token: 't1',
+        element: 'create',
+        event: 'incident',
+        code: 'forbidden',
+        message: 'permission denied',
+      },
+    ],
+  }
+}
+
+describe('Workflows', () => {
+  it('lists the workflows and the instances', async () => {
+    api.on('GET /api/v1/workflows', () => [
+      200,
+      [
+        createUser,
+        { ...createUser, name: 'audit', title: { en: 'Audit' }, canStart: false, canRead: true },
+      ],
+    ])
+    const queries: unknown[] = []
+    api.on('GET /api/v1/workflow-instances', (_, p) => {
+      queries.push(p?.query)
+      return [200, [instance]]
+    })
+    const r = router()
+    await r.push('/workflows')
+    const w = mountWith(WorkflowsView, { global: { plugins: [r] }, locale: 'de' })
+    await flushPromises()
+    expect(w.text()).toContain('Benutzer anlegen')
+    expect(w.text()).toContain('Creates an AD user')
+    expect(w.findAll('a').filter((a) => a.text() === 'Starten')).toHaveLength(1)
+    expect(w.text()).toContain('Fehler')
+    expect(w.text()).toContain('Alice')
+    await w.findAll('input[type="checkbox"]')[0]!.setValue(true)
+    await flushPromises()
+    expect(queries[queries.length - 1]).toEqual({ active: true, mine: undefined })
+  })
+
+  it('starts a workflow with the generated form', async () => {
+    api.on('GET /api/v1/workflows/{name}', () => [200, createUser])
+    let body: unknown
+    api.on('POST /api/v1/workflows/{name}/instances', (b) => {
+      body = b
+      return [201, instance]
+    })
+    api.on('GET /api/v1/workflow-instances/{id}', () => [200, detail()])
+    const r = router()
+    await r.push('/workflows/create-user/start')
+    const w = mountWith(StartWorkflowView, { global: { plugins: [r] } })
+    await flushPromises()
+    expect(w.text()).toContain('Start Create user')
+    expect(w.find('input[type="password"]').exists()).toBe(true)
+
+    // Client-side checks first.
+    await w.find('form').trigger('submit')
+    expect(w.text()).toContain('Required')
+    const inputs = w.findAll('input')
+    await inputs[0]!.setValue('jdoe')
+    await inputs[2]!.setValue('x')
+    await w.find('form').trigger('submit')
+    expect(w.text()).toContain('Enter a whole number.')
+    expect(api.calls.some((c) => c.route.startsWith('POST'))).toBe(false)
+
+    // The server rejects the input.
+    api.on('POST /api/v1/workflows/{name}/instances', () => [
+      400,
+      { error: { code: 'invalid_input', message: 'name: too short' } },
+    ])
+    await inputs[2]!.setValue('2')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(w.text()).toContain('The input does not match the workflow: name: too short')
+
+    api.on('POST /api/v1/workflows/{name}/instances', (b) => {
+      body = b
+      return [201, instance]
+    })
+    await inputs[1]!.setValue('geheim')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(body).toEqual({ input: { name: 'jdoe', password: 'geheim', groups: 2 } })
+    expect(r.currentRoute.value.name).toBe('workflow-instance')
+  })
+
+  it('tells users who may not start the workflow', async () => {
+    api.on('GET /api/v1/workflows/{name}', () => [
+      200,
+      { ...createUser, canStart: false, canRead: true },
+    ])
+    const r = router()
+    await r.push('/workflows/create-user/start')
+    const w = mountWith(StartWorkflowView, { global: { plugins: [r] } })
+    await flushPromises()
+    expect(w.text()).toContain('You may see this workflow, but not start it.')
+    expect(w.find('form').exists()).toBe(false)
+  })
+
+  it('shows an instance, retries and cancels it', async () => {
+    let state = 'incident'
+    api.on('GET /api/v1/workflow-instances/{id}', () => [200, detail(state)])
+    api.on('POST /api/v1/workflow-instances/{id}/retry', () => {
+      state = 'completed'
+      return [204, null]
+    })
+    const r = router()
+    await r.push('/workflows/instances/0123456789abcdef')
+    const w = mountWith(WorkflowInstanceView, { global: { plugins: [r] } })
+    await flushPromises()
+    const text = w.text()
+    expect(text).toContain('Create user')
+    expect(text).toContain('Incident')
+    expect(text).toContain('forbidden: permission denied')
+    expect(text).toContain('Create the user')
+    expect(text).toContain('"password": "[secret]"')
+    expect(text).toContain('"dn": "CN=jdoe"')
+    expect(text).toContain('dhcp.reservation.add')
+    expect(text).toContain('abc123def456')
+
+    const retry = w.findAll('button').find((b) => buttonName(b) === 'Retry')!
+    await retry.trigger('click')
+    await flushPromises()
+    expect(lastToast()).toBe('The instance continues.')
+    expect(w.text()).toContain('Completed')
+    expect(w.findAll('button').some((b) => buttonName(b) === 'Cancel instance')).toBe(false)
+  })
+
+  it('cancels a running instance after confirmation and reports errors', async () => {
+    api.on('GET /api/v1/workflow-instances/{id}', () => [200, detail()])
+    api.on('POST /api/v1/workflow-instances/{id}/cancel', () => [409, apiError('ended')])
+    const r = router()
+    await r.push('/workflows/instances/0123456789abcdef')
+    const w = mountWith(WorkflowInstanceView, { global: { plugins: [r] } })
+    await flushPromises()
+    const cancel = () => w.findAll('button').filter((b) => buttonName(b) === 'Cancel instance')
+    await cancel()[0]!.trigger('click')
+    expect(w.text()).toContain('Cancel the instance?')
+    await cancel()[1]!.trigger('click')
+    await flushPromises()
+    expect(api.calls.some((c) => c.route === 'POST /api/v1/workflow-instances/{id}/cancel')).toBe(
+      true,
+    )
+    expect(lastToast()).toBe('The workflow instance has already ended.')
+  })
+
+  it('reloads a running instance', async () => {
+    vi.useFakeTimers()
+    let n = 0
+    api.on('GET /api/v1/workflow-instances/{id}', () => {
+      n++
+      return [200, detail(n > 1 ? 'completed' : 'incident')]
+    })
+    const r = router()
+    await r.push('/workflows/instances/0123456789abcdef')
+    const w = mountWith(WorkflowInstanceView, { global: { plugins: [r] } })
+    await flushPromises()
+    expect(n).toBe(1)
+    await vi.advanceTimersByTimeAsync(3000)
+    await flushPromises()
+    expect(n).toBe(2)
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(n).toBe(2) // ended: no more reloads
+    w.unmount()
+  })
+
+  it('shows a missing instance', async () => {
+    const r = router()
+    await r.push('/workflows/instances/nope')
+    const w = mountWith(WorkflowInstanceView, { global: { plugins: [r] } })
+    await flushPromises()
+    expect(w.find('[role="alert"]').text()).toBe('Not found.')
+  })
+})

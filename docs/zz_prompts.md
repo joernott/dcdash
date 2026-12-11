@@ -740,3 +740,29 @@ Also, for the dependency tree of switches, implement the following changes:
 Also add a button to download the graph as PNG image and a button to show the graph in full screen mode
 
 yes, merge and push, then create the release
+
+## 2026-12-11 — Sprint 24 (Workflow engine, planning)
+
+dcdash is a data center dashboard application I am currently developing. At the moment, it supports managing a couple of different services in one UI. Please read the existing codumentation to learn about the rules I defined so far.
+
+One core feature of dcdash is integrating various applications into one workflow, e.g. when creating a VM, we can add it to Netbox, set UP a DHCP reservation and DNS records. However, this has been hard coded into the application. I would like to integrate a workflow engine that allows for creating BPMN workflows defined by yaml or json files that can use all the actions, dcdash offers to the user.
+
+As many of the functions require input from the user, I would like to integrate Vueform to allow the workflow designer to create custom  forms that can be included in the workflow to ask the user for the required information.
+
+Please plan those features in the implementation plan and refine them with me
+
+Answers to the planning questions: W1 curated registry, W2 files only, W4 starter only, W5: Replace it and remove the static button. I would like to have a workflows page showing all workflows and a way to associate workflows with the existing pages/elements dynamically. This way, more buttons can be added easily.
+
+Answers: W3 Schedule, API / webhook, dcdash events; W6 read-only diagram; W7 designer decides; W8: Proxmox, NetBox / IPAM, DNS / DHCP, Directory / projects / network, Switch port configurations and firewall aliases, too. I want to design workflows that configures new hardware to be added to the network. Depending on the purpose, I need to configure their switch ports with the right vlan and add their IP addresses to aliases on the firewall.
+
+yes, agreed with all four proposals
+
+yes, start 24.2 and push the branch
+
+yes, accept the ADR and start with the next tasks in the sprint
+
+As we're on a different computer now, use the doenerstag dev vm (192.168.178.103), if you need access to a linux environment. The same rules as for the other projects uising it, apply: You can use your ssh key to access it and your user has passwordless sudo. You can install whatever is needed there.
+
+Please make the change to the ADR and continue with 24.5
+
+yes, continue with all the rest of the tasks in sprint 24 until you need feedback from me
