@@ -5,6 +5,7 @@ package workflow
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -14,8 +15,10 @@ import (
 
 	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/formsource"
 	"github.com/joernott/dcdash/internal/rbac"
 	"github.com/joernott/dcdash/internal/session"
+	"github.com/joernott/dcdash/internal/workflow/form"
 )
 
 func (d testDefs) Definitions() []*Definition {
@@ -45,6 +48,9 @@ var apiUsers = map[string][]string{
 	"alice": {"workflow:user:instance:operate"},
 	"bob":   {"workflow:user:instance:operate", "workflow:other:definition:read"},
 	"carol": {"workflow:*:instance:admin", "workflow:*:definition:read"},
+	"frank": {"workflow:ask:instance:operate"},
+	"grace": {"workflow:start:instance:operate", "workflow:ask:instance:operate"},
+	"hank":  {"workflow:*:definition:read", "workflow:ask:instance:operate"},
 	"dave":  {"workflow:user:definition:read"},
 	"eve":   {"dns:*:*:read"},
 }
@@ -56,9 +62,14 @@ type apiTest struct {
 
 func newAPITest(t *testing.T) *apiTest {
 	t.Helper()
-	env := newTestEnv(t, "user", wfAPI, "other", wfSequence)
+	return serveAPI(t, newTestEnv(t, "user", wfAPI, "other", wfSequence), nil)
+}
+
+// serveAPI serves the API of a test environment.
+func serveAPI(t *testing.T, env *testEnv, sources FormSources) *apiTest {
+	t.Helper()
 	mux := http.NewServeMux()
-	NewAPI(env.defs, env.e).Register(mux)
+	NewAPI(env.defs, env.e, sources).Register(mux)
 	authz := auth.NewAuthorizer(rbac.NewResolver("", nil), env.audit)
 	inject := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user := r.Header.Get("X-Test-User")
@@ -298,6 +309,159 @@ func TestAPILimit(t *testing.T) {
 		}
 		if i == 3 && (st != http.StatusTooManyRequests || code != "limit") {
 			t.Errorf("over the limit: %d %s", st, code)
+		}
+	}
+}
+
+// testFormSources gives the test source to users who may operate the workflow.
+type testFormSources struct{}
+
+func (testFormSources) Values(ctx context.Context, subj *rbac.Subject, source string, params map[string]string) ([]any, error) {
+	if !subj.Can(perm("ask", ResourceInstance, rbac.ActionOperate)) {
+		return nil, nil
+	}
+	return testSources(ctx, source, params)
+}
+
+func TestAPITasks(t *testing.T) {
+	env := newTestEnv(t, "ask", wfUserTask)
+	env.withForms(t, map[string]string{"details": formDetails})
+	a := serveAPI(t, env, testFormSources{})
+	var inst Instance
+	if st, code := a.do(t, "frank", "POST", "/api/v1/workflows/ask/instances", map[string]any{"input": map[string]any{"n": 2}}, &inst); st != http.StatusCreated {
+		t.Fatalf("start: %d %s", st, code)
+	}
+	a.settle()
+
+	var tasks []UserTask
+	a.do(t, "frank", "GET", "/api/v1/workflow-tasks", nil, &tasks)
+	if len(tasks) != 1 || tasks[0].Instance != inst.ID || tasks[0].Element != "ask" {
+		t.Fatalf("tasks %+v", tasks)
+	}
+	var none []UserTask
+	if st, _ := a.do(t, "carol", "GET", "/api/v1/workflow-tasks", nil, &none); st != http.StatusOK || none == nil || len(none) != 0 {
+		t.Errorf("carol's tasks: %d %v", st, none)
+	}
+	path := "/api/v1/workflow-instances/" + inst.ID + "/tasks/" + tasks[0].Token
+
+	// The form with its start values, only for the starter (an admin neither).
+	var tf map[string]any
+	if st, code := a.do(t, "frank", "GET", path, nil, &tf); st != http.StatusOK {
+		t.Fatalf("task: %d %s", st, code)
+	}
+	def, _ := tf["definition"].(map[string]any)
+	if tf["values"].(map[string]any)["size"] != 4.0 || def["name"] != "details" || def["elements"].(map[string]any)["pin"] == nil {
+		t.Errorf("task form %v", tf)
+	}
+	for _, user := range []string{"carol", "alice"} {
+		if st, code := a.do(t, user, "GET", path, nil, nil); st != http.StatusNotFound || code != "not_found" {
+			t.Errorf("%s: %d %s", user, st, code)
+		}
+	}
+
+	// Invalid values come back by field.
+	req, _ := http.NewRequest(http.MethodPost, a.srv.URL+path, bytes.NewReader([]byte(`{"values": {"size": 0, "host": "h7"}}`)))
+	req.Header.Set("X-Test-User", "frank")
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusBadRequest || !bytes.Contains(data, []byte(`"fields":[{"field":"size","code":"invalid","rule":"between"},{"field":"host","code":"option"}]`)) {
+		t.Errorf("invalid: %d %s", res.StatusCode, data)
+	}
+
+	if st, code := a.do(t, "frank", "POST", path, map[string]any{"values": map[string]any{"size": 3, "pin": "1234", "host": "h1"}}, nil); st != http.StatusNoContent {
+		t.Fatalf("complete: %d %s", st, code)
+	}
+	a.settle()
+	if st, code := a.do(t, "frank", "POST", path, map[string]any{"values": map[string]any{"size": 3}}, nil); st != http.StatusConflict || code != "ended" {
+		t.Errorf("again: %d %s", st, code)
+	}
+	var d InstanceDetail
+	a.do(t, "frank", "GET", "/api/v1/workflow-instances/"+inst.ID, nil, &d)
+	if d.Instance.State != StateCompleted || d.Instance.Vars["pin"] != SecretValue || d.Instance.Vars["size"] != 3.0 {
+		t.Errorf("instance %+v", d.Instance)
+	}
+}
+
+func TestAPIStartForm(t *testing.T) {
+	env := newTestEnv(t, "start", wfStartForm)
+	env.withForms(t, map[string]string{"start": formStart})
+	a := serveAPI(t, env, testFormSources{})
+
+	// The detail has the start form, also without definition:read.
+	var d map[string]any
+	if st, code := a.do(t, "grace", "GET", "/api/v1/workflows/start", nil, &d); st != http.StatusOK {
+		t.Fatalf("detail: %d %s", st, code)
+	}
+	sf, _ := d["startForm"].(map[string]any)
+	if sf["name"] != "start" || sf["elements"].(map[string]any)["host"] == nil || d["content"] != nil {
+		t.Errorf("detail %v", d)
+	}
+
+	req, _ := http.NewRequest(http.MethodPost, a.srv.URL+"/api/v1/workflows/start/instances", bytes.NewReader([]byte(`{"input": {"host": "h7"}}`)))
+	req.Header.Set("X-Test-User", "grace")
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusBadRequest || !bytes.Contains(data, []byte(`"fields":[{"field":"host","code":"option"}]`)) {
+		t.Errorf("invalid: %d %s", res.StatusCode, data)
+	}
+	var inst Instance
+	if st, code := a.do(t, "grace", "POST", "/api/v1/workflows/start/instances", map[string]any{"input": map[string]any{"host": "h1"}}, &inst); st != http.StatusCreated || inst.Input["host"] != "h1" {
+		t.Errorf("start: %d %s %+v", st, code, inst)
+	}
+	a.settle()
+}
+
+// testSourceRegistry offers the specs of the test source to the preview.
+type testSourceRegistry struct{ testFormSources }
+
+func (testSourceRegistry) Specs() []formsource.Spec { return []formsource.Spec{{Name: "test.hosts"}} }
+
+func TestAPIPreview(t *testing.T) {
+	a := serveAPI(t, newTestEnv(t, "user", wfAPI), testSourceRegistry{})
+	const path = "/api/v1/workflow-forms/preview"
+	var shown struct {
+		Form struct {
+			Name     string         `json:"name"`
+			Elements map[string]any `json:"elements"`
+		} `json:"form"`
+		Checked bool `json:"checked"`
+	}
+	if st, code := a.do(t, "hank", "POST", path, PreviewBody{Content: formDetails}, &shown); st != http.StatusOK ||
+		shown.Form.Name != "preview" || shown.Checked || len(shown.Form.Elements) != 3 {
+		t.Fatalf("preview: %d %s %+v", st, code, shown)
+	}
+	var p Preview
+	a.do(t, "hank", "POST", path, PreviewBody{Content: formDetails, Values: map[string]any{"size": 12, "host": "h9"}}, &p)
+	if !p.Checked || p.Values != nil || len(p.Errors) != 2 || p.Errors[0].Field != "size" || p.Errors[1].Code != form.CodeOption {
+		t.Errorf("invalid values: %+v", p)
+	}
+	p = Preview{}
+	a.do(t, "hank", "POST", path, PreviewBody{Content: formDetails, Values: map[string]any{"size": "3", "host": "h2"}}, &p)
+	if !p.Checked || len(p.Errors) != 0 || p.Values["size"] != 3.0 || p.Values["host"] != "h2" {
+		t.Errorf("valid values: %+v", p)
+	}
+	for _, c := range []struct {
+		user, content string
+		status        int
+		code          string
+	}{
+		{"hank", "elements:\n  x: {type: nope}\n", http.StatusBadRequest, "invalid_form"},
+		{"hank", "elements:\n  x: {type: select, items: {source: nope}}\n", http.StatusBadRequest, "invalid_form"},
+		{"dave", formDetails, http.StatusForbidden, "forbidden"},
+		{"alice", formDetails, http.StatusForbidden, "forbidden"},
+	} {
+		if st, code := a.do(t, c.user, "POST", path, PreviewBody{Content: c.content}, nil); st != c.status || code != c.code {
+			t.Errorf("%s %q: %d %s", c.user, c.content, st, code)
 		}
 	}
 }

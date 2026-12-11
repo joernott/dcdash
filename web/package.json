@@ -27,6 +27,7 @@
     "@fortawesome/free-regular-svg-icons": "7.3.1",
     "@fortawesome/free-solid-svg-icons": "7.3.1",
     "@novnc/novnc": "1.7.0",
+    "@vueform/vueform": "1.13.13",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
     "d3-hierarchy": "3.1.3",

@@ -25,6 +25,8 @@ type ErrorBody struct {
 type ErrorDetail struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	// Fields are the problems of single fields of a submitted form.
+	Fields any `json:"fields,omitempty"`
 }
 
 // WriteJSON writes v as JSON with the given status. API responses are never cached.
@@ -38,6 +40,11 @@ func WriteJSON(w http.ResponseWriter, status int, v any) {
 // WriteError writes an ErrorBody.
 func WriteError(w http.ResponseWriter, status int, code, message string) {
 	WriteJSON(w, status, ErrorBody{Error: ErrorDetail{Code: code, Message: message}})
+}
+
+// WriteFieldErrors writes an ErrorBody with the problems of single fields.
+func WriteFieldErrors(w http.ResponseWriter, status int, code, message string, fields any) {
+	WriteJSON(w, status, ErrorBody{Error: ErrorDetail{Code: code, Message: message, Fields: fields}})
 }
 
 // MaxBodySize limits JSON request bodies.

@@ -25,6 +25,7 @@ import (
 	"github.com/joernott/dcdash/internal/dns/bind"
 	"github.com/joernott/dcdash/internal/dns/cloudflare"
 	"github.com/joernott/dcdash/internal/firewalls"
+	"github.com/joernott/dcdash/internal/formsource"
 	"github.com/joernott/dcdash/internal/help"
 	"github.com/joernott/dcdash/internal/httpx"
 	"github.com/joernott/dcdash/internal/ldapauth"
@@ -295,14 +296,20 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	if pve != nil {
 		actions.Register(pve.Actions()...)
 	}
-	workflows := workflow.New(cfg.Workflows, actions, log)
+	// Data sources of forms (task 25.5, ADR 0012): the options of selections, with the
+	// permissions of the user.
+	sources := formsource.NewRegistry()
+	registerFormSources(sources, formSourceDeps{dns: dnsSvc, dhcp: dhcpSvc, switches: switchSvc, firewalls: firewallSvc,
+		netbox: nb, proxmox: pve, directories: dirSvc, projects: projects})
+	a.routes = append(a.routes, sources.RegisterRoutes)
+	workflows := workflow.New(cfg.Workflows, actions, sources.Specs(), log)
 	a.runners = append(a.runners, workflows.Run)
 	// The engine (tasks 24.6, 24.7) runs the instances as their starters, with the groups
 	// they have in the directory now.
 	engine := workflow.NewEngine(cfg.Workflows, workflows, actions, workflow.NewDirectoryIdentity(directory, roles),
 		workflow.NewSQLStore(st.DB(), kr), auditLog, log)
 	a.runners = append(a.runners, engine.Run)
-	a.routes = append(a.routes, workflow.NewAPI(workflows, engine).Register)
+	a.routes = append(a.routes, workflow.NewAPI(workflows, engine, sources).Register)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
 	a.middleware = append(a.middleware,
 		httpx.ClientIPMiddleware(proxies), sessions.Middleware, authz.Middleware, session.CSRFExcept(auth.LoginPath, directories.ChangePasswordPath))

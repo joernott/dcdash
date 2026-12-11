@@ -170,6 +170,21 @@ export const routes = [
         meta: { title: 'nav.workflows', module: 'workflow' },
       },
       {
+        path: 'workflows/form-preview',
+        name: 'workflow-form-preview',
+        component: () => import('@/views/workflows/FormPreviewView.vue'),
+        meta: {
+          title: 'workflows.preview.title',
+          permission: PERMISSIONS.workflowDefinitionsRead,
+        },
+      },
+      {
+        path: 'workflows/instances/:id/tasks/:token',
+        name: 'workflow-task',
+        component: () => import('@/views/workflows/WorkflowTaskView.vue'),
+        meta: { title: 'nav.workflows', module: 'workflow' },
+      },
+      {
         path: 'docs/:page?',
         name: 'docs',
         component: () => import('@/views/DocsView.vue'),

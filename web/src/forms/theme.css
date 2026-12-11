@@ -1,0 +1,87 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/*
+ * Vueform's theme ("vueform") with dcdash's colors (ADR 0012). Vueform declares its variables
+ * on every element (`*` and `.dark *`); `html:root *` is more specific, so these win in both
+ * modes. The --dc-* tokens switch with the `dark` class themselves, so one mapping serves
+ * light and dark mode. The date picker's calendar is attached to <body>, hence the global
+ * selector.
+ */
+html:root,
+html:root *,
+html:root ::before,
+html:root ::after {
+  --vf-primary: var(--dc-primary);
+  --vf-primary-darker: var(--dc-primary-hover);
+  --vf-color-on-primary: var(--dc-primary-fg);
+  --vf-danger: var(--dc-danger);
+  --vf-danger-lighter: color-mix(in srgb, var(--dc-danger) 12%, var(--dc-surface));
+  --vf-success: var(--dc-success);
+  --vf-success-lighter: color-mix(in srgb, var(--dc-success) 12%, var(--dc-surface));
+  --vf-ring-color: color-mix(in srgb, var(--dc-focus) 45%, transparent);
+  --vf-link-color: var(--dc-primary);
+  --vf-font-size: 0.875rem;
+  --vf-font-size-sm: 0.8125rem;
+  --vf-font-size-lg: 1rem;
+
+  --vf-bg-input: var(--dc-surface);
+  --vf-bg-input-hover: var(--dc-surface);
+  --vf-bg-input-focus: var(--dc-surface);
+  --vf-bg-input-danger: var(--dc-surface);
+  --vf-bg-input-success: var(--dc-surface);
+  --vf-bg-checkbox: var(--dc-surface);
+  --vf-bg-checkbox-hover: var(--dc-surface);
+  --vf-bg-checkbox-focus: var(--dc-surface);
+  --vf-bg-checkbox-danger: var(--dc-surface);
+  --vf-bg-checkbox-success: var(--dc-surface);
+  --vf-bg-disabled: var(--dc-surface-sunken);
+  --vf-bg-selected: var(--dc-surface-sunken);
+  --vf-bg-passive: var(--dc-surface-sunken);
+  --vf-bg-icon: var(--dc-fg-muted);
+  --vf-bg-danger: var(--vf-danger-lighter);
+  --vf-bg-success: var(--vf-success-lighter);
+  --vf-bg-tag: var(--dc-primary);
+  --vf-bg-toggle-handle: var(--dc-surface);
+  --vf-bg-date-head: var(--dc-surface-sunken);
+  --vf-bg-btn: var(--dc-primary);
+  --vf-bg-btn-danger: var(--dc-danger);
+  --vf-bg-btn-secondary: var(--dc-surface-sunken);
+
+  --vf-color-input: var(--dc-fg);
+  --vf-color-input-hover: var(--dc-fg);
+  --vf-color-input-focus: var(--dc-fg);
+  --vf-color-input-danger: var(--dc-fg);
+  --vf-color-input-success: var(--dc-fg);
+  --vf-color-placeholder: var(--dc-fg-muted);
+  --vf-color-disabled: var(--dc-fg-muted);
+  --vf-color-passive: var(--dc-fg);
+  --vf-color-muted: var(--dc-fg-muted);
+  --vf-color-floating: var(--dc-fg-muted);
+  --vf-color-floating-focus: var(--dc-fg-muted);
+  --vf-color-floating-success: var(--dc-fg-muted);
+  --vf-color-floating-danger: var(--dc-fg-muted);
+  --vf-color-danger: var(--dc-danger);
+  --vf-color-success: var(--dc-success);
+  --vf-color-tag: var(--dc-primary-fg);
+  --vf-color-date-head: var(--dc-fg);
+  --vf-color-btn: var(--dc-primary-fg);
+  --vf-color-btn-danger: var(--dc-danger-fg);
+  --vf-color-btn-secondary: var(--dc-fg);
+
+  --vf-border-color-input: var(--dc-border);
+  --vf-border-color-input-hover: var(--dc-border);
+  --vf-border-color-input-focus: var(--dc-focus);
+  --vf-border-color-input-danger: var(--dc-danger);
+  --vf-border-color-input-success: var(--dc-border);
+  --vf-border-color-checkbox: var(--dc-fg-muted);
+  --vf-border-color-checkbox-hover: var(--dc-fg-muted);
+  --vf-border-color-checkbox-focus: var(--dc-focus);
+  --vf-border-color-checkbox-danger: var(--dc-danger);
+  --vf-border-color-checkbox-success: var(--dc-fg-muted);
+  --vf-border-color-checked: var(--dc-primary);
+  --vf-border-color-btn: var(--dc-primary);
+  --vf-border-color-tag: var(--dc-primary);
+  --vf-border-color-passive: var(--dc-border);
+  --vf-border-color-btn-danger: var(--dc-danger);
+  --vf-border-color-btn-secondary: var(--dc-border);
+  --vf-border-color-hr: var(--dc-border);
+}

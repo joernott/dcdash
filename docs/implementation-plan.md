@@ -56,7 +56,7 @@ These apply to every task:
 | 22 | `sprint/22-switch-tree-graph` | Switch dependency tree as a graph; encrypted backups; switch overview layout | v0.9.0 | done |
 | 23 | `sprint/23-bind-key-files` | BIND key files for TSIG; key material as secrets; graph display modes, full screen and PNG | v0.10.0 | done |
 | 24 | `sprint/24-workflow-engine` | Workflow engine: BPMN subset in YAML/JSON, action registry, persistent instances | v0.11.0 | in progress |
-| 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | planned |
+| 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | in progress |
 | 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view, **v0.11.0** | v0.11.0 | planned |
 | 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events, **v0.12.0** | v0.12.0 | planned |
 
@@ -1021,26 +1021,28 @@ changed decision amends the sprints.
 
 ## Sprint 25 — Workflow forms (Vueform)
 
-- [ ] **25.1** Vueform integration: package, Tailwind theme with dark mode, en/de, bundled
+- [x] **25.1** Vueform integration: package, Tailwind theme with dark mode, en/de, bundled
   (no external URLs), license in the third-party notices; check accessibility (axe) of
   every element in both themes
-- [ ] **25.2** Form definitions in `/etc/dcdash/forms` (YAML/JSON, Vueform schema), allowed
+  - [x] **25.1.1** The axe check of every element in both themes runs in the browser tests
+    with a start form that has all of them (25.9): forms are shown from 25.7 on
+- [x] **25.2** Form definitions in `/etc/dcdash/forms` (YAML/JSON, Vueform schema), allowed
   elements and validation rules, labels per language, loader, `validate`; the form fields
   become known variables, so that expressions in workflows with forms are checked for
   unknown names too (until then they accept any name, 24.4)
-- [ ] **25.3** User tasks: a form per task for the user who started the instance, variables
+- [x] **25.3** User tasks: a form per task for the user who started the instance, variables
   from the form (secret fields encrypted), default values from expressions
-- [ ] **25.4** Server-side validation of the submitted data with the rules of the form
-- [ ] **25.5** Data sources for selections (W8): an API that returns the options with the
+- [x] **25.4** Server-side validation of the submitted data with the rules of the form
+- [x] **25.5** Data sources for selections (W8): an API that returns the options with the
   user's permissions, usable from Vueform's `items`; dependent fields (for example the
   nodes of the chosen cluster, the ports of the chosen switch). Sources: Proxmox, NetBox,
   DNS, DHCP, directories, projects, switches and ports, firewalls and aliases
-- [ ] **25.6** "My open tasks" on the workflows page: the forms waiting for the user, to
+- [x] **25.6** "My open tasks" on the workflows page: the forms waiting for the user, to
   continue an instance after the browser was closed
-- [ ] **25.7** Start forms: a workflow can open with a form instead of the generated one
+- [x] **25.7** Start forms: a workflow can open with a form instead of the generated one
   (24.10)
-- [ ] **25.8** Form preview for designers (permission `workflow:*:definition:read`)
-- [ ] **25.9** Tests (validation in Go and in the browser, data sources, e2e of a workflow
+- [x] **25.8** Form preview for designers (permission `workflow:*:definition:read`)
+- [x] **25.9** Tests (validation in Go and in the browser, data sources, e2e of a workflow
   with forms) and documentation
 
 ## Sprint 26 — Guest creation as a workflow, diagram, release v0.11.0

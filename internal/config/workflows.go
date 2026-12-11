@@ -10,6 +10,9 @@ type Workflows struct {
 	// Dir holds one YAML or JSON file per workflow. A missing directory means no
 	// workflows.
 	Dir string `yaml:"dir"`
+	// FormsDir holds one YAML or JSON file per form of a start event or user task
+	// (docs/adr/0012-workflow-forms.md). A missing directory means no forms.
+	FormsDir string `yaml:"forms_dir"`
 	// ReloadInterval is how often the directory is read again (0 disables
 	// reloading).
 	ReloadInterval Duration `yaml:"reload_interval"`
@@ -26,13 +29,16 @@ type Workflows struct {
 }
 
 func defaultWorkflows() Workflows {
-	return Workflows{Dir: "/etc/dcdash/workflows", ReloadInterval: Duration(time.Minute), MaxInstances: 200,
+	return Workflows{Dir: "/etc/dcdash/workflows", FormsDir: "/etc/dcdash/forms", ReloadInterval: Duration(time.Minute), MaxInstances: 200,
 		MaxInstancesPerUser: 10, MaxSteps: 1000, MaxLifetime: Duration(30 * 24 * time.Hour), Retention: Duration(90 * 24 * time.Hour)}
 }
 
 func (w Workflows) validate(add func(string, ...any)) {
 	if w.Dir == "" {
 		add("workflows.dir: required")
+	}
+	if w.FormsDir == "" {
+		add("workflows.forms_dir: required")
 	}
 	if w.ReloadInterval < 0 {
 		add("workflows.reload_interval: must not be negative")

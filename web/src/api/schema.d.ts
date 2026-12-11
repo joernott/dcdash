@@ -2703,6 +2703,107 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/workflow-tasks': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * My open tasks
+     * @description The user tasks that wait for a form of the user: those of the instances the user
+     *     started (ADR 0011, W4) of workflows the user may still start, the oldest first.
+     */
+    get: operations['listWorkflowTasks']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/workflow-instances/{id}/tasks/{token}': {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: components['parameters']['WorkflowInstanceID']
+        /** @description The token that waits. */
+        token: string
+      }
+      cookie?: never
+    }
+    /**
+     * The form of an open task
+     * @description The form of a user task with the values it starts with (defaults, evaluated with
+     *     the variables of the instance). Only for the user who started the instance and may
+     *     still start the workflow; anybody else gets 404.
+     */
+    get: operations['getWorkflowTask']
+    put?: never
+    /**
+     * Complete an open task
+     * @description Checks the values with the rules and conditions of the form and the options of its
+     *     data sources (with the user's permissions), sets one instance variable per field
+     *     (secret fields encrypted) and continues the instance. Audited as
+     *     `workflow.task.complete` with the names of the fields, not their values.
+     */
+    post: operations['completeWorkflowTask']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/workflow-forms/preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Preview a form
+     * @description For designers with `workflow:*:definition:read` (ADR 0012): parses a form file
+     *     without a workflow and returns the form to show it; with `values`, checks them as
+     *     dcdash checks a submitted form (rules, conditions, data sources with the user's
+     *     permissions) and returns the result. The data sources must exist with their
+     *     parameters. Nothing is stored or audited.
+     */
+    post: operations['previewWorkflowForm']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/form-sources/{source}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Options of a data source of forms
+     * @description The options of a selection in a workflow form (ADR 0012), with the permissions of the
+     *     user: only the objects the user may see in the module they come from, at most 2000.
+     *     The parameters of the source are query parameters; an empty one gives no options.
+     *     Sources: see docs/workflows.md, "Data sources".
+     */
+    get: operations['getFormSourceOptions']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
 }
 export type webhooks = Record<string, never>
 export interface components {
@@ -3124,7 +3225,23 @@ export interface components {
         code: string
         /** @description English fallback message. */
         message: string
+        /** @description The problems of single fields of a submitted form (invalid_input). */
+        fields?: components['schemas']['FormFieldError'][]
       }
+    }
+    FormOption: {
+      value: string | number | boolean
+      label: string
+    }
+    FormFieldError: {
+      field: string
+      /**
+       * @description required: empty; invalid: the rule failed; type: wrong type for the element; option: not one of the options; unknown: no such visible field.
+       * @enum {string}
+       */
+      code: 'required' | 'invalid' | 'type' | 'option' | 'unknown'
+      /** @description The rule that failed (invalid). */
+      rule?: string
     }
     ProxmoxClusterList: {
       clusters: {
@@ -4695,6 +4812,13 @@ export interface components {
     WorkflowDetail: components['schemas']['WorkflowInfo'] & {
       /** @description The file (YAML or JSON); only with definition:read. */
       content?: string
+      /**
+       * @description The form of the start event (ADR 0012), which replaces the form generated from
+       *     the input schema. The start variables are then checked with this form: its rules,
+       *     its conditions (hidden fields are left out) and the options of its data sources
+       *     with the permissions of the user, then with the input schema.
+       */
+      startForm?: components['schemas']['WorkflowForm']
     }
     WorkflowStart: {
       /** @description Start variables */
@@ -4728,10 +4852,12 @@ export interface components {
       }
       /** @description The secret start variables: writeOnly or format password in the input schema. */
       secret?: string[]
-      /** @description Not in lists. */
+      /** @description Not in lists. Secret variables (secretVars) are shown as [secret]. */
       vars?: {
         [key: string]: unknown
       }
+      /** @description The instance variables set by secret form fields. */
+      secretVars?: string[]
       /** @description Not in lists. */
       context?: {
         [key: string]: unknown
@@ -4761,6 +4887,11 @@ export interface components {
       attempt?: number
       /** Format: date-time */
       due?: string
+      /**
+       * Format: date-time
+       * @description When a user task started to wait for its form.
+       */
+      since?: string
       /** Format: date-time */
       pollSince?: string
       /** Format: date-time */
@@ -4802,6 +4933,110 @@ export interface components {
         | 'compensated'
       code?: string
       message?: string
+    }
+    WorkflowUserTask: {
+      instance: string
+      workflow: string
+      title: components['schemas']['WorkflowText']
+      token: string
+      element: string
+      name?: components['schemas']['WorkflowText']
+      form: string
+      /**
+       * Format: date-time
+       * @description When the task started to wait.
+       */
+      since: string
+      /**
+       * Format: date-time
+       * @description When the instance started.
+       */
+      started: string
+    }
+    WorkflowTaskForm: components['schemas']['WorkflowUserTask'] & {
+      definition: components['schemas']['WorkflowForm']
+      /** @description The values the form starts with. */
+      values: {
+        [key: string]: unknown
+      }
+    }
+    WorkflowTaskValues: {
+      /** @description The values of the form by field. */
+      values: {
+        [key: string]: unknown
+      }
+    }
+    WorkflowFormPreviewRequest: {
+      /** @description The form file (YAML or JSON). */
+      content: string
+      /** @description Values to check with the form, as the browser submits them. */
+      values?: {
+        [key: string]: unknown
+      }
+    }
+    WorkflowFormPreview: {
+      form: components['schemas']['WorkflowForm']
+      /** @description Whether values were checked. */
+      checked: boolean
+      /** @description The checked values as a workflow would get them (hidden fields empty). */
+      values?: {
+        [key: string]: unknown
+      }
+      /** @description What is wrong with the values, by field. */
+      errors?: components['schemas']['FormFieldError'][]
+    }
+    /** @description A form (docs/workflows.md, "Forms"); texts are strings in the file or objects with en and de. */
+    WorkflowForm: {
+      name: string
+      title?: components['schemas']['WorkflowText']
+      description?: components['schemas']['WorkflowText']
+      /** @description The elements by field name, in the order of the file. */
+      elements: {
+        [key: string]: components['schemas']['WorkflowFormElement']
+      }
+    }
+    WorkflowFormElement: {
+      /** @enum {string} */
+      type:
+        | 'text'
+        | 'textarea'
+        | 'select'
+        | 'multiselect'
+        | 'tags'
+        | 'radiogroup'
+        | 'checkboxgroup'
+        | 'checkbox'
+        | 'toggle'
+        | 'date'
+        | 'hidden'
+        | 'static'
+      label?: components['schemas']['WorkflowText']
+      info?: components['schemas']['WorkflowText']
+      description?: components['schemas']['WorkflowText']
+      placeholder?: components['schemas']['WorkflowText']
+      text?: components['schemas']['WorkflowText']
+      default?: unknown
+      rules?: string[]
+      /** @description Fixed options, or a data source with parameters from other fields. */
+      items?:
+        | {
+            value: string | number | boolean
+            label: components['schemas']['WorkflowText']
+          }[]
+        | {
+            source: string
+            params?: {
+              [key: string]: string
+            }
+          }
+      /** @enum {string} */
+      'input-type'?: 'text' | 'email' | 'password' | 'number' | 'url'
+      conditions?: unknown[][]
+      columns?: unknown
+      disabled?: boolean
+      secret?: boolean
+      content?: components['schemas']['WorkflowText']
+      tag?: string
     }
     WorkflowInstanceDetail: {
       instance: components['schemas']['WorkflowInstance']
@@ -4864,7 +5099,7 @@ export interface components {
         'application/json': components['schemas']['ErrorBody']
       }
     }
-    /** @description The instance has ended (ended) or has no incident to retry (no_incident). */
+    /** @description The instance has ended (ended), has no incident to retry (no_incident) or the token doesn't wait for a form (no_task). */
     WorkflowConflict: {
       headers: {
         [name: string]: unknown
@@ -9859,6 +10094,166 @@ export interface operations {
       401: components['responses']['Unauthorized']
       404: components['responses']['NotFound']
       409: components['responses']['WorkflowConflict']
+      default: components['responses']['Error']
+    }
+  }
+  listWorkflowTasks: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The open tasks. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowUserTask'][]
+        }
+      }
+      401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  getWorkflowTask: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: components['parameters']['WorkflowInstanceID']
+        /** @description The token that waits. */
+        token: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The task. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowTaskForm']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['NotFound']
+      409: components['responses']['WorkflowConflict']
+      default: components['responses']['Error']
+    }
+  }
+  completeWorkflowTask: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        id: components['parameters']['WorkflowInstanceID']
+        /** @description The token that waits. */
+        token: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkflowTaskValues']
+      }
+    }
+    responses: {
+      /** @description The task is completed. */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+      /** @description Invalid values: invalid_input with the problems by field in fields. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['NotFound']
+      409: components['responses']['WorkflowConflict']
+      default: components['responses']['Error']
+    }
+  }
+  previewWorkflowForm: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkflowFormPreviewRequest']
+      }
+    }
+    responses: {
+      /** @description The form, and with values the result of the check. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowFormPreview']
+        }
+      }
+      /** @description invalid_form: the file is not a valid form (the message names the problems). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      default: components['responses']['Error']
+    }
+  }
+  getFormSourceOptions: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        source: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The options. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['FormOption'][]
+        }
+      }
+      /** @description A parameter is missing or unknown (invalid_request). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      404: components['responses']['NotFound']
+      502: components['responses']['Upstream']
       default: components['responses']['Error']
     }
   }

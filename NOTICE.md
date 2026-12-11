@@ -37,3 +37,9 @@ The terminal uses [xterm.js](https://github.com/xtermjs/xterm.js) (`@xterm/xterm
 The dependency tree of the switches is laid out with
 [d3-hierarchy](https://github.com/d3/d3-hierarchy) (`d3-hierarchy`), licensed under the ISC
 license.
+
+## Vueform
+
+The forms of workflows are rendered with [Vueform](https://github.com/vueform/vueform)
+(`@vueform/vueform`, with its theme "vueform" and its English and German messages), licensed
+under the MIT license. dcdash maps the theme's colors to its own.

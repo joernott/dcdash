@@ -130,10 +130,13 @@ func (s *Service) clusterID(ctx context.Context, pveCluster string) (id int64, o
 	return id, true, err
 }
 
-// vlanQuery returns the filter for VLANs with a VLAN ID in the configured
-// VLAN group or site.
+// vlanQuery returns the filter for VLANs with a VLAN ID (all for 0) in the
+// configured VLAN group or site.
 func (s *Service) vlanQuery(ctx context.Context, vid int) (url.Values, error) {
-	q := url.Values{"vid": {strconv.Itoa(vid)}}
+	q := url.Values{}
+	if vid != 0 {
+		q.Set("vid", strconv.Itoa(vid))
+	}
 	if s.cfg.VLANGroup != "" {
 		id, err := s.lookup(ctx, "vlangroup", func(ctx context.Context) (int64, error) {
 			return s.client.VLANGroupID(ctx, s.cfg.VLANGroup)

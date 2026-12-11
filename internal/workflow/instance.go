@@ -25,7 +25,7 @@ const (
 	TokenReady    = "ready"    // to be advanced by the engine
 	TokenRunning  = "running"  // the action of its service task runs
 	TokenWaiting  = "waiting"  // until Due: a timer, the next run of a poll or a retry
-	TokenUser     = "user"     // a user task waits for its form (Sprint 25)
+	TokenUser     = "user"     // a user task waits for its form
 	TokenCalling  = "calling"  // a call activity waits for its child instance
 	TokenJoining  = "joining"  // a parallel gateway waits for its other incoming flows
 	TokenIncident = "incident" // stopped until a retry
@@ -80,9 +80,12 @@ type Instance struct {
 	Input       map[string]any `json:"input"`
 	// Secret are the start variables that are secret: the SQL store encrypts them, and
 	// they are replaced by SecretValue when the instance ends.
-	Secret  []string       `json:"secret,omitempty"`
-	Vars    map[string]any `json:"vars"`
-	Context map[string]any `json:"context,omitempty"`
+	Secret []string       `json:"secret,omitempty"`
+	Vars   map[string]any `json:"vars"`
+	// SecretVars are the instance variables set by secret form fields; they are kept like
+	// the secret start variables.
+	SecretVars []string       `json:"secretVars,omitempty"`
+	Context    map[string]any `json:"context,omitempty"`
 	// Steps counts the elements entered, against the step limit.
 	Steps   int       `json:"steps"`
 	Started time.Time `json:"started"`
@@ -109,6 +112,8 @@ type Token struct {
 	Attempt int `json:"attempt,omitempty"`
 	// Due is when a waiting token continues.
 	Due time.Time `json:"due,omitzero"`
+	// Since is when a user task started to wait for its form.
+	Since time.Time `json:"since,omitzero"`
 	// PollSince is when the task started polling.
 	PollSince time.Time `json:"pollSince,omitzero"`
 	// Deadline fires the timer boundary event DeadlineEvent, or the timeout of a call
@@ -205,6 +210,20 @@ func redact(inst Instance) map[string]any {
 	}
 	out := maps.Clone(inst.Input)
 	for _, f := range inst.Secret {
+		if _, ok := out[f]; ok {
+			out[f] = SecretValue
+		}
+	}
+	return out
+}
+
+// redactVars returns the instance variables with the secret ones replaced by SecretValue.
+func redactVars(inst Instance) map[string]any {
+	if len(inst.SecretVars) == 0 {
+		return inst.Vars
+	}
+	out := maps.Clone(inst.Vars)
+	for _, f := range inst.SecretVars {
 		if _, ok := out[f]; ok {
 			out[f] = SecretValue
 		}

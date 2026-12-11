@@ -9,18 +9,25 @@ import { errorMessage } from '@/api/errors'
 import DataTable from '@/components/ui/DataTable.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import { PERMISSIONS } from '@/auth/permissions'
+import { useSessionStore } from '@/stores/session'
 import {
   localized,
   stateStatus,
   type WorkflowInfo,
   type WorkflowInstance,
+  type WorkflowUserTask,
 } from '@/workflows/workflows'
 
 const i18n = useI18n()
 const { t, d, locale } = i18n
+const session = useSessionStore()
 
 const workflows = ref<WorkflowInfo[]>([])
 const instances = ref<WorkflowInstance[]>([])
+// The forms that wait for the user, so that an instance can be continued after the browser
+// was closed (task 25.6).
+const tasks = ref<WorkflowUserTask[]>([])
 const loadingWorkflows = ref(true)
 const loadingInstances = ref(true)
 const error = ref('')
@@ -35,6 +42,11 @@ const workflowColumns = computed(() => [
   { key: 'title', label: t('workflows.columns.workflow') },
   { key: 'description', label: t('workflows.columns.description') },
   { key: 'actions', label: t('workflows.columns.actions'), class: 'w-px whitespace-nowrap' },
+])
+const taskColumns = computed(() => [
+  { key: 'task', label: t('workflows.columns.task') },
+  { key: 'workflow', label: t('workflows.columns.workflow') },
+  { key: 'since', label: t('workflows.columns.waiting') },
 ])
 const instanceColumns = computed(() => [
   { key: 'workflow', label: t('workflows.columns.workflow') },
@@ -51,6 +63,14 @@ async function loadWorkflows() {
     error.value = errorMessage(i18n, e)
   } finally {
     loadingWorkflows.value = false
+  }
+}
+
+async function loadTasks() {
+  try {
+    tasks.value = await unwrap(api.GET('/api/v1/workflow-tasks'))
+  } catch (e) {
+    error.value = errorMessage(i18n, e)
   }
 }
 
@@ -74,17 +94,69 @@ async function loadInstances() {
   }
 }
 
+function refresh() {
+  void loadTasks()
+  void loadInstances()
+}
+
 watch([activeOnly, mineOnly], () => void loadInstances())
 onMounted(() => {
   void loadWorkflows()
-  void loadInstances()
+  refresh()
 })
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
-    <h1 class="text-2xl font-semibold">{{ t('nav.workflows') }}</h1>
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <h1 class="text-2xl font-semibold">{{ t('nav.workflows') }}</h1>
+      <RouterLink
+        v-if="session.can(PERMISSIONS.workflowDefinitionsRead)"
+        :to="{ name: 'workflow-form-preview' }"
+        class="text-sm text-primary underline"
+      >
+        {{ t('workflows.preview.link') }}
+      </RouterLink>
+    </div>
     <p v-if="error" role="alert" class="text-danger">{{ error }}</p>
+
+    <section v-if="tasks.length > 0" aria-labelledby="workflow-tasks" class="flex flex-col gap-3">
+      <h2 id="workflow-tasks" class="text-lg font-semibold">{{ t('workflows.myTasks') }}</h2>
+      <DataTable
+        :columns="taskColumns"
+        :rows="tasks"
+        :row-key="(x: WorkflowUserTask) => `${x.instance}/${x.token}`"
+        :caption="t('workflows.myTasks')"
+      >
+        <template #cell-task="{ row }">
+          <RouterLink
+            :to="{
+              name: 'workflow-task',
+              params: {
+                id: (row as WorkflowUserTask).instance,
+                token: (row as WorkflowUserTask).token,
+              },
+            }"
+            class="text-primary underline"
+          >
+            {{
+              localized((row as WorkflowUserTask).name, locale, (row as WorkflowUserTask).element)
+            }}
+          </RouterLink>
+        </template>
+        <template #cell-workflow="{ row }">
+          {{
+            localized((row as WorkflowUserTask).title, locale, (row as WorkflowUserTask).workflow)
+          }}
+          <span class="ml-2 font-mono text-xs text-fg-muted">{{
+            (row as WorkflowUserTask).instance.slice(0, 8)
+          }}</span>
+        </template>
+        <template #cell-since="{ row }">
+          {{ d(new Date((row as WorkflowUserTask).since), 'short') }}
+        </template>
+      </DataTable>
+    </section>
 
     <DataTable
       :columns="workflowColumns"
@@ -127,12 +199,7 @@ onMounted(() => {
           <input v-model="mineOnly" type="checkbox" class="size-4" />
           {{ t('workflows.mineOnly') }}
         </label>
-        <BaseButton
-          variant="secondary"
-          size="sm"
-          :loading="loadingInstances"
-          @click="loadInstances"
-        >
+        <BaseButton variant="secondary" size="sm" :loading="loadingInstances" @click="refresh">
           {{ t('workflows.refresh') }}
         </BaseButton>
       </div>

@@ -50,7 +50,7 @@ func TestLoad(t *testing.T) {
 		"notes.txt":     "not read",
 		"sub/c.yaml":    minimal,
 	})
-	defs, errs := Load(dir, action.Specs{})
+	defs, errs := Load(dir, filepath.Join(dir, "forms"), action.Specs{}, nil)
 	var names []string
 	for _, d := range defs {
 		names = append(names, d.Name)
@@ -75,7 +75,7 @@ func TestLoad(t *testing.T) {
 }
 
 func TestLoadMissingDirectory(t *testing.T) {
-	defs, errs := Load(filepath.Join(t.TempDir(), "none"), action.Specs{})
+	defs, errs := Load(filepath.Join(t.TempDir(), "none"), "", action.Specs{}, nil)
 	if defs != nil || errs != nil {
 		t.Errorf("got %v, %v", defs, errs)
 	}
@@ -95,7 +95,7 @@ func TestCheckCallsWithoutDrop(t *testing.T) {
 func TestService(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"a.yaml": minimal})
-	s := New(config.Workflows{Dir: dir}, action.Specs{}, zerolog.Nop())
+	s := New(config.Workflows{Dir: dir}, action.Specs{}, nil, zerolog.Nop())
 	if d, ok := s.Get("a"); !ok || d.Title.In("en") != "T" {
 		t.Fatalf("a: %v %v", d, ok)
 	}
@@ -129,7 +129,7 @@ func TestService(t *testing.T) {
 }
 
 func TestServiceRunStops(t *testing.T) {
-	s := New(config.Workflows{Dir: t.TempDir(), ReloadInterval: config.Duration(1)}, action.Specs{}, zerolog.Nop())
+	s := New(config.Workflows{Dir: t.TempDir(), ReloadInterval: config.Duration(1)}, action.Specs{}, nil, zerolog.Nop())
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := s.Run(ctx); err != nil {

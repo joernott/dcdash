@@ -85,7 +85,7 @@ given with `--config` or `DCDASH_CONFIG`.
 |---|---|
 | `dcdash serve` | Run the server (used by the systemd unit) |
 | `dcdash config validate` | Check the configuration and the files it references |
-| `dcdash workflow validate [path...]` | Check workflow files or directories (default: `workflows.dir`) |
+| `dcdash workflow validate [--forms dir] [path...]` | Check workflow files or directories and their forms (without arguments `workflows.dir` and `workflows.forms_dir`; with arguments the forms from `--forms`) |
 | `dcdash version` | Show version, commit and build date (`--json` for JSON) |
 | `dcdash gen-key` | Create a new encryption key for `security.encryption_key` |
 | `dcdash hash-password` | Create the password hash of the break-glass account |

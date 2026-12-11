@@ -20,6 +20,7 @@ import (
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/rbac"
+	"github.com/joernott/dcdash/internal/workflow/form"
 )
 
 // Audit actions of the engine (ADR 0011, "Permissions and audit"); the actions write their
@@ -181,6 +182,9 @@ type StartRequest struct {
 	Input    map[string]any
 	// Context is the page context of a UI slot.
 	Context map[string]any
+	// Sources loads the options of the data sources of the start form with the starter's
+	// permissions.
+	Sources form.Sources
 	Starter Starter
 	// Audit is the base of the start's audit entry (client IP, request ID).
 	Audit audit.Entry
@@ -192,7 +196,15 @@ func (e *Engine) Start(ctx context.Context, req StartRequest) (Instance, error) 
 	if !ok {
 		return Instance{}, ErrUnknownWorkflow
 	}
-	input, err := checkInput(def, req.Input)
+	in := req.Input
+	var err error
+	if f, ok := def.StartForm(); ok {
+		// The data sources ask the systems: not under the lock.
+		if in, err = startValues(ctx, f, in, req.Sources); err != nil {
+			return Instance{}, err
+		}
+	}
+	input, err := checkInput(def, in)
 	if err != nil {
 		return Instance{}, err
 	}
@@ -232,6 +244,27 @@ func (e *Engine) admit(user string) error {
 		return ErrLimit
 	}
 	return nil
+}
+
+// startValues validates the start variables with the start form (task 25.7): they are the
+// values of its fields, without those that are empty or hidden by their conditions, so that
+// the input schema sees only what was filled in.
+func startValues(ctx context.Context, f *form.Form, in map[string]any, sources form.Sources) (map[string]any, error) {
+	values, err := f.Validate(ctx, in, form.Options{Sources: sources})
+	if err != nil {
+		var fe form.Errors
+		if errors.As(err, &fe) {
+			return nil, &InputError{Err: err}
+		}
+		return nil, err
+	}
+	out := map[string]any{}
+	for _, name := range f.Fields() {
+		if v := values[name]; v != nil {
+			out[name] = v
+		}
+	}
+	return out, nil
 }
 
 // checkInput normalizes the start variables and validates them with the input schema.
@@ -417,8 +450,7 @@ func (e *Engine) step(r *live, t *Token) {
 	case TypeServiceTask:
 		e.startTask(r, t, el)
 	case TypeUserTask:
-		// Forms come with Sprint 25 (25.3).
-		e.incident(r, t, CodeNotSupported, "user tasks need forms (Sprint 25)")
+		e.enterUserTask(r, t, el)
 	case TypeExclusiveGateway:
 		e.choose(r, t, el)
 	case TypeParallelGateway:
@@ -890,7 +922,7 @@ func (e *Engine) finish(r *live, state string) {
 	}
 	r.launch = nil
 	r.inst.State, r.inst.Ended = state, e.now().UTC()
-	r.inst.Input = redact(r.inst)
+	r.inst.Input, r.inst.Vars = redact(r.inst), redactVars(r.inst)
 	e.commit(r)
 	delete(e.runs, r.inst.ID)
 	result := audit.ResultSuccess
@@ -1137,7 +1169,7 @@ func (e *Engine) version(ctx context.Context, hash string) (*Definition, error) 
 		e.versions[hash] = d
 		return d, nil
 	}
-	d, err := Parse(name, content)
+	d, err := ParseVersion(name, content)
 	if err != nil {
 		return nil, err
 	}

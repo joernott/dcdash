@@ -52,7 +52,7 @@ func TestWorkflowValidate(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, errOut, err = run(t, "workflow", "validate", wf)
-	if err == nil || err.Error() != "2 invalid workflow files" ||
+	if err == nil || err.Error() != "2 invalid workflow or form files" ||
 		!strings.Contains(errOut, "bad.yaml: elements: required") || !strings.Contains(errOut, "calls the workflow base") {
 		t.Errorf("directory: %q, %v", errOut, err)
 	}
@@ -97,5 +97,50 @@ func TestActionSpecs(t *testing.T) {
 	}
 	if len(specs) < 14 {
 		t.Errorf("only %d actions", len(specs))
+	}
+}
+
+func TestWorkflowValidateForms(t *testing.T) {
+	dir := t.TempDir()
+	wf, forms := filepath.Join(dir, "workflows"), filepath.Join(dir, "forms")
+	for _, d := range []string{wf, forms} {
+		if err := os.Mkdir(d, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write := func(path, content string) {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(wf, "ask.yaml"), "title: T\nelements:\n  - {id: start, type: startEvent, form: start, next: ask}\n"+
+		"  - {id: ask, type: userTask, form: details, next: check}\n"+
+		"  - {id: check, type: exclusiveGateway, flows: [{when: 'size > 2', to: end}, {default: true, to: end}]}\n"+
+		"  - {id: end, type: endEvent}\n")
+	write(filepath.Join(forms, "start.yaml"), "elements:\n  name: {type: text, rules: [required]}\n")
+	write(filepath.Join(forms, "details.yaml"), "elements:\n  size: {type: text, input-type: number}\n  note: {type: static, content: Hi}\n")
+	config := filepath.Join(dir, "config.yaml")
+	write(config, "server:\n  tls: {mode: none}\nsecurity:\n  encryption_key: \"MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\"\n"+
+		"workflows:\n  dir: "+filepath.ToSlash(wf)+"\n  forms_dir: "+filepath.ToSlash(forms)+"\n")
+
+	out, errOut, err := run(t, "-c", config, "workflow", "validate")
+	if err != nil || errOut != "" || !strings.Contains(out, `form "details" with 1 fields is valid`) ||
+		!strings.Contains(out, `workflow "ask" with 4 elements is valid`) {
+		t.Errorf("configured directories: %q, %q, %v", out, errOut, err)
+	}
+
+	// Without the forms, the workflow is checked alone, with a warning.
+	out, errOut, err = run(t, "workflow", "validate", wf)
+	if err != nil || !strings.Contains(errOut, "Warning: forms not checked") || !strings.Contains(out, `workflow "ask"`) {
+		t.Errorf("without forms: %q, %q, %v", out, errOut, err)
+	}
+
+	// The expressions may only use the fields of the forms; an invalid form is an error.
+	write(filepath.Join(forms, "details.yaml"), "elements:\n  amount: {type: text}\n")
+	write(filepath.Join(forms, "broken.yaml"), "elements:\n  x: {type: file}\n")
+	_, errOut, err = run(t, "workflow", "validate", "--forms", forms, wf)
+	if err == nil || !strings.Contains(errOut, "broken.yaml: element \"x\" (line 2): type: one of") ||
+		!strings.Contains(errOut, "unknown name size") {
+		t.Errorf("invalid: %q, %v", errOut, err)
 	}
 }

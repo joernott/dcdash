@@ -766,3 +766,7 @@ As we're on a different computer now, use the doenerstag dev vm (192.168.178.103
 Please make the change to the ADR and continue with 24.5
 
 yes, continue with all the rest of the tasks in sprint 24 until you need feedback from me
+
+start sprint 25 and push the branch, complete as many tasks as you can and stop only if you need to ask me something
+
+I read docs/adr/0012 and it is fine. Please squash merge sprint 25 into main and push it.

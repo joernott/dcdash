@@ -12,9 +12,13 @@ vi.mock('@/api/client', async (importOriginal) => ({
 import WorkflowsView from '../workflows/WorkflowsView.vue'
 import StartWorkflowView from '../workflows/StartWorkflowView.vue'
 import WorkflowInstanceView from '../workflows/WorkflowInstanceView.vue'
+import WorkflowTaskView from '../workflows/WorkflowTaskView.vue'
+import FormPreviewView from '../workflows/FormPreviewView.vue'
 import { useToastStore } from '@/stores/toast'
 import { FakeApi, apiError } from '@/__tests__/fakeApi'
 import { mountWith, buttonName } from '@/__tests__/helpers'
+import { sessionInfo } from '@/__tests__/fakeApi'
+import { useSessionStore } from '@/stores/session'
 
 let api: FakeApi
 beforeEach(() => {
@@ -40,6 +44,16 @@ function router() {
         path: '/workflows/instances/:id',
         name: 'workflow-instance',
         component: WorkflowInstanceView,
+      },
+      {
+        path: '/workflows/instances/:id/tasks/:token',
+        name: 'workflow-task',
+        component: WorkflowTaskView,
+      },
+      {
+        path: '/workflows/form-preview',
+        name: 'workflow-form-preview',
+        component: FormPreviewView,
       },
     ],
   })
@@ -128,10 +142,29 @@ describe('Workflows', () => {
       queries.push(p?.query)
       return [200, [instance]]
     })
+    api.on('GET /api/v1/workflow-tasks', () => [
+      200,
+      [
+        {
+          instance: '0123456789abcdef',
+          workflow: 'create-user',
+          title: { en: 'Create user', de: 'Benutzer anlegen' },
+          token: 't1',
+          element: 'approve',
+          name: { en: 'Approve', de: 'Freigeben' },
+          form: 'approve',
+          since: '2026-12-11T10:05:00Z',
+          started: '2026-12-11T10:00:00Z',
+        },
+      ],
+    ])
     const r = router()
     await r.push('/workflows')
     const w = mountWith(WorkflowsView, { global: { plugins: [r] }, locale: 'de' })
     await flushPromises()
+    expect(w.find('#workflow-tasks').text()).toBe('Meine offenen Aufgaben')
+    const task = w.findAll('a').find((a) => a.text() === 'Freigeben')
+    expect(task?.attributes('href')).toBe('/workflows/instances/0123456789abcdef/tasks/t1')
     expect(w.text()).toContain('Benutzer anlegen')
     expect(w.text()).toContain('Creates an AD user')
     expect(w.findAll('a').filter((a) => a.text() === 'Starten')).toHaveLength(1)
@@ -186,6 +219,80 @@ describe('Workflows', () => {
     await flushPromises()
     expect(body).toEqual({ input: { name: 'jdoe', password: 'geheim', groups: 2 } })
     expect(r.currentRoute.value.name).toBe('workflow-instance')
+  })
+
+  it('starts a workflow with its start form and the options of a data source', async () => {
+    api.on('GET /api/v1/workflows/{name}', () => [
+      200,
+      {
+        ...createUser,
+        canStart: true,
+        canRead: false,
+        startForm: {
+          name: 'start',
+          elements: {
+            name: { type: 'text', label: 'Account', rules: ['required'] },
+            project: { type: 'select', label: 'Project', items: { source: 'projects' } },
+          },
+        },
+      },
+    ])
+    const sources: unknown[] = []
+    api.on('GET /api/v1/form-sources/{source}', (_, p) => {
+      sources.push(p?.path)
+      return [200, [{ value: 'lab', label: 'Lab' }]]
+    })
+    let posts = 0
+    let body: unknown
+    api.on('POST /api/v1/workflows/{name}/instances', (b) => {
+      body = b
+      posts++
+      if (posts === 1) {
+        return [
+          400,
+          {
+            error: {
+              code: 'invalid_input',
+              message: 'invalid',
+              fields: [{ field: 'project', code: 'option' }],
+            },
+          },
+        ]
+      }
+      return [201, { ...instance, id: 'new1' }]
+    })
+    api.on('GET /api/v1/workflow-instances/{id}', () => [200, detail()])
+    const r = router()
+    await r.push('/workflows/create-user/start')
+    const w = mountWith(StartWorkflowView, { global: { plugins: [r] }, attachTo: document.body })
+    await vi.waitFor(async () => {
+      await flushPromises()
+      if (!w.find('input[name="name"]').exists()) throw new Error('no form')
+    }, 10000) // Vueform is loaded on demand
+    expect(sources).toContainEqual({ source: 'projects' })
+    expect(w.find('select').exists()).toBe(false) // not the generated form
+    await w.find('input[name="name"]').setValue('jdoe')
+
+    const submit = async (n: number) => {
+      await w
+        .findAll('button')
+        .find((b) => b.text() === 'Start')!
+        .trigger('click')
+      await vi.waitFor(async () => {
+        await flushPromises()
+        if (posts < n) throw new Error('not sent')
+      })
+      await flushPromises()
+    }
+    await submit(1)
+    expect((body as { input: Record<string, unknown> }).input.name).toBe('jdoe')
+    expect(w.text()).toContain('This option is not available (any more).')
+    await submit(2)
+    await vi.waitFor(() => {
+      if (r.currentRoute.value.name !== 'workflow-instance') throw new Error('not moved')
+    })
+    expect(r.currentRoute.value.params.id).toBe('new1')
+    w.unmount()
   })
 
   it('tells users who may not start the workflow', async () => {
@@ -274,5 +381,149 @@ describe('Workflows', () => {
     const w = mountWith(WorkflowInstanceView, { global: { plugins: [r] } })
     await flushPromises()
     expect(w.find('[role="alert"]').text()).toBe('Not found.')
+  })
+
+  it('links an open user task of the own instance to its form', async () => {
+    const d = detail('running')
+    d.instance.ended = undefined as unknown as string
+    d.tokens = [{ id: 'tu', element: 'ask', state: 'user' } as (typeof d.tokens)[number]]
+    api.on('GET /api/v1/workflow-instances/{id}', () => [200, d])
+    const r = router()
+    await r.push('/workflows/instances/0123456789abcdef')
+    const w = mountWith(WorkflowInstanceView, { global: { plugins: [r] } })
+    useSessionStore().info = sessionInfo()
+    await flushPromises()
+    const link = w.findAll('a').find((a) => a.text() === 'Fill in the form')
+    expect(link?.attributes('href')).toBe('/workflows/instances/0123456789abcdef/tasks/tu')
+    w.unmount()
+  })
+
+  it('completes a user task with its form', async () => {
+    const task = {
+      instance: 'i1',
+      workflow: 'onboard',
+      title: { en: 'Onboard', de: 'Anbinden' },
+      token: 'tu',
+      element: 'ask',
+      name: { en: 'Details', de: 'Details' },
+      form: 'details',
+      since: '2026-12-11T10:00:00Z',
+      started: '2026-12-11T09:59:00Z',
+      definition: {
+        name: 'details',
+        elements: {
+          size: { type: 'text', label: { en: 'Size', de: 'Größe' }, rules: ['required'] },
+        },
+      },
+      values: { size: '3' },
+    }
+    api.on('GET /api/v1/workflow-instances/{id}/tasks/{token}', () => [200, task])
+    let posts = 0
+    let body: unknown
+    api.on('POST /api/v1/workflow-instances/{id}/tasks/{token}', (b) => {
+      body = b
+      posts++
+      if (posts === 1) {
+        return [
+          400,
+          {
+            error: {
+              code: 'invalid_input',
+              message: 'invalid',
+              fields: [{ field: 'size', code: 'invalid', rule: 'between' }],
+            },
+          },
+        ]
+      }
+      return [204, null]
+    })
+    api.on('GET /api/v1/workflow-instances/{id}', () => [200, detail()])
+    const r = router()
+    await r.push('/workflows/instances/i1/tasks/tu')
+    const w = mountWith(WorkflowTaskView, { global: { plugins: [r] }, attachTo: document.body })
+    await vi.waitFor(async () => {
+      await flushPromises()
+      if (!w.find('input[name="size"]').exists()) throw new Error('no form')
+    }, 10000) // Vueform is loaded on demand
+    expect(w.find('h1').text()).toBe('Details – Onboard')
+    expect((w.find('input[name="size"]').element as HTMLInputElement).value).toBe('3')
+
+    const submit = async () => {
+      await w
+        .findAll('button')
+        .find((b) => b.text() === 'Submit')!
+        .trigger('click')
+      await vi.waitFor(async () => {
+        await flushPromises()
+        if (posts === 0) throw new Error('not sent')
+      })
+      await flushPromises()
+    }
+    await submit()
+    expect(body).toEqual({ values: { size: '3' } })
+    expect(w.text()).toContain('The value is not valid (rule between).')
+
+    await submit()
+    await vi.waitFor(() => {
+      if (r.currentRoute.value.name !== 'workflow-instance') throw new Error('not moved')
+    })
+    expect(lastToast()).toBe('The task is completed; the workflow continues.')
+    w.unmount()
+  })
+
+  it('previews a form and checks values on the server', async () => {
+    const previewForm = {
+      name: 'preview',
+      elements: { host: { type: 'text', label: 'Host', rules: ['required'] } },
+    }
+    const bodies: unknown[] = []
+    api.on('POST /api/v1/workflow-forms/preview', (b) => {
+      bodies.push(b)
+      const values = (b as { values?: Record<string, unknown> }).values
+      if (bodies.length === 1) {
+        return [400, { error: { code: 'invalid_form', message: 'line 2: unknown type nope' } }]
+      }
+      if (!values) return [200, { form: previewForm, checked: false }]
+      if (bodies.length === 3) {
+        return [
+          200,
+          { form: previewForm, checked: true, errors: [{ field: 'host', code: 'option' }] },
+        ]
+      }
+      return [200, { form: previewForm, checked: true, values: { host: 'web1' } }]
+    })
+    const r = router()
+    await r.push('/workflows/form-preview')
+    const w = mountWith(FormPreviewView, { global: { plugins: [r] }, attachTo: document.body })
+    const button = (name: string) => w.findAll('button').find((b) => b.text() === name)!
+
+    await button('Show').trigger('click')
+    await flushPromises()
+    expect(w.find('#preview-error').text()).toContain('line 2: unknown type nope')
+
+    await button('Show').trigger('click')
+    await vi.waitFor(async () => {
+      await flushPromises()
+      if (!w.find('input[name="host"]').exists()) throw new Error('no form')
+    }, 10000) // Vueform is loaded on demand
+    expect(w.find('#preview-error').text()).toBe('')
+    expect((bodies[1] as { content: string }).content).toContain('elements:')
+    await w.find('input[name="host"]').setValue('web1')
+
+    const check = async (n: number) => {
+      await button('Check').trigger('click')
+      await vi.waitFor(async () => {
+        await flushPromises()
+        if (bodies.length < n) throw new Error('not sent')
+      })
+      await flushPromises()
+    }
+    await check(3)
+    expect((bodies[2] as { values: unknown }).values).toEqual({ host: 'web1' })
+    expect(w.text()).toContain('This option is not available (any more).')
+    await check(4)
+    expect(w.find('[role="status"]').text()).toContain('The values are valid.')
+    expect(w.find('pre').text()).toContain('"host": "web1"')
+    w.unmount()
   })
 })

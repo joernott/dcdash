@@ -5,11 +5,13 @@
 #     - {id: start, type: startEvent, next: find-port}
 #     - {id: find-port, type: serviceTask, action: switch.mac.find, input: {mac: "${input.mac}"}, next: done}
 #     - {id: done, type: endEvent}
-# Check the files with "dcdash workflow validate". Running workflows keep the version of the
-# file they started with.
+# Forms of start events and user tasks are files <name>.yaml or <name>.json in forms_dir
+# (see docs/workflows.md, "Forms"). Check the files with "dcdash workflow validate".
+# Running workflows keep the version of the files they started with.
 
 workflows:
   dir: /etc/dcdash/workflows
+  forms_dir: /etc/dcdash/forms
   reload_interval: 1m
   # Limits of the engine: instances that haven't ended (in total and per user who started
   # them), elements an instance may enter, how long it may run, how long ended instances

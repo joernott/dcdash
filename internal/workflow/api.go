@@ -13,9 +13,11 @@ import (
 
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/formsource"
 	"github.com/joernott/dcdash/internal/httpx"
 	"github.com/joernott/dcdash/internal/rbac"
 	"github.com/joernott/dcdash/internal/session"
+	"github.com/joernott/dcdash/internal/workflow/form"
 )
 
 // Module is the permission module of workflows: workflow:<name>:<resource>:<action>.
@@ -39,14 +41,34 @@ type Loaded interface {
 	Get(name string) (*Definition, bool)
 }
 
-// API serves the workflows and their instances (task 24.9).
-type API struct {
-	defs   Loaded
-	engine *Engine
+// FormSources loads the options of the data sources of forms with the permissions of a
+// user (task 25.5).
+type FormSources interface {
+	Values(ctx context.Context, subj *rbac.Subject, source string, params map[string]string) ([]any, error)
 }
 
-// NewAPI returns the API of the loaded workflows and the engine.
-func NewAPI(defs Loaded, engine *Engine) *API { return &API{defs: defs, engine: engine} }
+// API serves the workflows and their instances (task 24.9).
+type API struct {
+	defs    Loaded
+	engine  *Engine
+	sources FormSources
+}
+
+// NewAPI returns the API of the loaded workflows and the engine; sources may be nil (forms
+// with data sources are refused then).
+func NewAPI(defs Loaded, engine *Engine, sources FormSources) *API {
+	return &API{defs: defs, engine: engine, sources: sources}
+}
+
+// sourcesFor returns the data sources of forms with the permissions of a user.
+func (a *API) sourcesFor(subj *rbac.Subject) form.Sources {
+	if a.sources == nil {
+		return nil
+	}
+	return func(ctx context.Context, source string, params map[string]string) ([]any, error) {
+		return a.sources.Values(ctx, subj, source, params)
+	}
+}
 
 // Register adds the routes.
 func (a *API) Register(mux *http.ServeMux) {
@@ -57,6 +79,10 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/workflow-instances/{id}", a.handleInstance)
 	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/retry", a.handleRetry)
 	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/cancel", a.handleCancel)
+	mux.HandleFunc("GET /api/v1/workflow-tasks", a.handleTasks)
+	mux.HandleFunc("GET /api/v1/workflow-instances/{id}/tasks/{token}", a.handleTask)
+	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/tasks/{token}", a.handleCompleteTask)
+	mux.HandleFunc("POST /api/v1/workflow-forms/preview", a.handlePreview)
 }
 
 func perm(name, resource string, action rbac.Action) rbac.Permission {
@@ -120,6 +146,9 @@ type DefinitionInfo struct {
 type DefinitionDetail struct {
 	DefinitionInfo
 	Content string `json:"content,omitempty"`
+	// StartForm is the form of the start event, which replaces the form generated from the
+	// input schema (task 25.7).
+	StartForm *form.Form `json:"startForm,omitempty"`
 }
 
 func info(subj *rbac.Subject, d *Definition) DefinitionInfo {
@@ -163,6 +192,9 @@ func (a *API) handleGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := DefinitionDetail{DefinitionInfo: info(subj, d)}
+	if f, ok := d.StartForm(); ok {
+		out.StartForm = f
+	}
 	if out.CanRead {
 		out.Content = string(d.Content())
 	}
@@ -195,7 +227,7 @@ func (a *API) handleStart(w http.ResponseWriter, r *http.Request) {
 		starter.DisplayName, starter.Source = s.DisplayName, s.Source
 	}
 	inst, err := a.engine.Start(r.Context(), StartRequest{Workflow: d.Name, Input: body.Input, Context: body.Context,
-		Starter: starter, Audit: audit.FromRequest(r, "", "", "")})
+		Sources: a.sourcesFor(subj), Starter: starter, Audit: audit.FromRequest(r, "", "", "")})
 	if err != nil {
 		a.writeError(w, r, err)
 		return
@@ -205,10 +237,17 @@ func (a *API) handleStart(w http.ResponseWriter, r *http.Request) {
 
 // writeError maps an error of the engine to a response.
 func (a *API) writeError(w http.ResponseWriter, r *http.Request, err error) {
-	var ie *InputError
+	var (
+		ie *InputError
+		fe form.Errors
+	)
 	switch {
+	case errors.As(err, &fe):
+		httpx.WriteFieldErrors(w, http.StatusBadRequest, "invalid_input", err.Error(), fe)
 	case errors.As(err, &ie):
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_input", err.Error())
+	case errors.Is(err, ErrNoTask):
+		httpx.WriteError(w, http.StatusConflict, "no_task", err.Error())
 	case errors.Is(err, ErrUnknownWorkflow), errors.Is(err, ErrNotFound):
 		httpx.WriteError(w, http.StatusNotFound, "not_found", "workflow instance not found")
 	case errors.Is(err, ErrLimit):
@@ -358,6 +397,136 @@ func (a *API) operate(w http.ResponseWriter, r *http.Request, op func(context.Co
 
 // withoutSecrets replaces the secret start variables of an instance by SecretValue.
 func withoutSecrets(inst Instance) Instance {
-	inst.Input = redact(inst)
+	inst.Input, inst.Vars = redact(inst), redactVars(inst)
 	return inst
+}
+
+// handleTasks lists the open user tasks of the user, of the workflows the user may still
+// start.
+func (a *API) handleTasks(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	out := []UserTask{}
+	for _, t := range a.engine.Tasks(subj.Username) {
+		if canStart(subj, t.Workflow) {
+			out = append(out, t)
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// task checks that the user may work on the task of the request: the user started the
+// instance and may still start the workflow.
+func (a *API) task(w http.ResponseWriter, r *http.Request, subj *rbac.Subject) (TaskForm, bool) {
+	tf, err := a.engine.Task(r.Context(), r.PathValue("id"), r.PathValue("token"), subj.Username)
+	if err == nil && !canStart(subj, tf.Workflow) {
+		err = ErrNotFound
+	}
+	if err != nil {
+		a.writeError(w, r, err)
+		return TaskForm{}, false
+	}
+	return tf, true
+}
+
+func (a *API) handleTask(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	if tf, ok := a.task(w, r, subj); ok {
+		httpx.WriteJSON(w, http.StatusOK, tf)
+	}
+}
+
+// TaskBody is the body of POST /api/v1/workflow-instances/{id}/tasks/{token}.
+type TaskBody struct {
+	Values map[string]any `json:"values"`
+}
+
+func (a *API) handleCompleteTask(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	if _, ok := a.task(w, r, subj); !ok {
+		return
+	}
+	var body TaskBody
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	err := a.engine.CompleteTask(r.Context(), CompleteRequest{Instance: r.PathValue("id"), Token: r.PathValue("token"),
+		User: subj.Username, Values: body.Values, Sources: a.sourcesFor(subj), Audit: audit.FromRequest(r, "", "", "")})
+	if err != nil {
+		a.writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// PreviewBody is the body of POST /api/v1/workflow-forms/preview.
+type PreviewBody struct {
+	// Content is the form file (YAML or JSON).
+	Content string `json:"content"`
+	// Values are checked with the form like submitted values, if given.
+	Values map[string]any `json:"values,omitempty"`
+}
+
+// Preview is the result of a form preview: the form, and with values the result of the
+// server's validation.
+type Preview struct {
+	Form *form.Form `json:"form"`
+	// Checked tells that values were checked: Values are then the values as a workflow
+	// would get them, or Errors what is wrong.
+	Checked bool              `json:"checked"`
+	Values  map[string]any    `json:"values,omitempty"`
+	Errors  []form.FieldError `json:"errors,omitempty"`
+}
+
+// sourceSpecs lets the preview check the data sources a form names.
+type sourceSpecs interface{ Specs() []formsource.Spec }
+
+// handlePreview parses a form file for designers and checks values with it (task 25.8),
+// without a workflow: workflow:*:definition:read.
+func (a *API) handlePreview(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil || !auth.Check(w, r, perm("*", ResourceDefinition, rbac.ActionRead)) {
+		return
+	}
+	var body PreviewBody
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	f, err := form.Parse("preview", []byte(body.Content))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_form", err.Error())
+		return
+	}
+	if s, ok := a.sources.(sourceSpecs); ok {
+		if errs := FormSourceErrors(f, s.Specs()); len(errs) > 0 {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid_form", errors.Join(errs...).Error())
+			return
+		}
+	}
+	out := Preview{Form: f, Checked: body.Values != nil}
+	if out.Checked {
+		values, err := f.Validate(r.Context(), body.Values, form.Options{Sources: a.sourcesFor(subj)})
+		var fe form.Errors
+		switch {
+		case errors.As(err, &fe):
+			out.Errors = fe
+		case err != nil:
+			hlog.FromRequest(r).Warn().Err(err).Msg("form preview")
+			httpx.WriteError(w, http.StatusBadGateway, "upstream_error", err.Error())
+			return
+		default:
+			out.Values = values
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
 }

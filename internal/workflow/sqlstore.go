@@ -34,19 +34,22 @@ func NewSQLStore(db *sql.DB, cipher Cipher) *SQLStore {
 
 func secretsAAD(id string) []byte { return []byte("workflow-instance:" + id) }
 
-// sealSecrets returns the encrypted secret start variables of an instance, nil if it has
-// none or has ended.
+// sealed is the encrypted part of an instance: its secret start variables and instance
+// variables. Instances of 24.9.1 have only the start variables, as a plain object.
+type sealed struct {
+	V     int            `json:"v"`
+	Input map[string]any `json:"input,omitempty"`
+	Vars  map[string]any `json:"vars,omitempty"`
+}
+
+// sealSecrets returns the encrypted secret variables of an instance, nil if it has none or
+// has ended.
 func (s *SQLStore) sealSecrets(i Instance) ([]byte, error) {
-	if len(i.Secret) == 0 || !i.Ended.IsZero() {
+	if (len(i.Secret) == 0 && len(i.SecretVars) == 0) || !i.Ended.IsZero() {
 		return nil, nil
 	}
-	m := map[string]any{}
-	for _, f := range i.Secret {
-		if v, ok := i.Input[f]; ok {
-			m[f] = v
-		}
-	}
-	if len(m) == 0 {
+	m := sealed{V: 2, Input: pick(i.Input, i.Secret), Vars: pick(i.Vars, i.SecretVars)}
+	if len(m.Input) == 0 && len(m.Vars) == 0 {
 		return nil, nil
 	}
 	plain, err := json.Marshal(m)
@@ -56,28 +59,52 @@ func (s *SQLStore) sealSecrets(i Instance) ([]byte, error) {
 	return s.cipher.Encrypt(plain, secretsAAD(i.ID))
 }
 
-// openSecrets puts the decrypted secret start variables into the input of an instance.
-func (s *SQLStore) openSecrets(i *Instance, sealed []byte) error {
-	if len(sealed) == 0 {
+func pick(m map[string]any, names []string) map[string]any {
+	out := map[string]any{}
+	for _, f := range names {
+		if v, ok := m[f]; ok {
+			out[f] = v
+		}
+	}
+	return out
+}
+
+// openSecrets puts the decrypted secret variables into the instance.
+func (s *SQLStore) openSecrets(i *Instance, data []byte) error {
+	if len(data) == 0 {
 		return nil
 	}
-	plain, err := s.cipher.Decrypt(sealed, secretsAAD(i.ID))
+	plain, err := s.cipher.Decrypt(data, secretsAAD(i.ID))
 	if err != nil {
 		return fmt.Errorf("secrets of instance %s: %w", i.ID, err)
 	}
-	var m map[string]any
+	var m sealed
 	if err := json.Unmarshal(plain, &m); err != nil {
 		return fmt.Errorf("secrets of instance %s: %w", i.ID, err)
 	}
-	v, err := normalize(m)
-	if err != nil {
-		return err
+	if m.V != 2 {
+		m = sealed{}
+		if err := json.Unmarshal(plain, &m.Input); err != nil {
+			return fmt.Errorf("secrets of instance %s: %w", i.ID, err)
+		}
 	}
-	m, _ = v.(map[string]any)
-	if i.Input == nil {
-		i.Input = map[string]any{}
+	for _, dst := range []struct {
+		from map[string]any
+		to   *map[string]any
+	}{{m.Input, &i.Input}, {m.Vars, &i.Vars}} {
+		if len(dst.from) == 0 {
+			continue
+		}
+		v, err := normalize(dst.from)
+		if err != nil {
+			return err
+		}
+		vals, _ := v.(map[string]any)
+		if *dst.to == nil {
+			*dst.to = map[string]any{}
+		}
+		maps.Copy(*dst.to, vals)
 	}
-	maps.Copy(i.Input, m)
 	return nil
 }
 
@@ -128,7 +155,8 @@ func (s *SQLStore) Commit(ctx context.Context, c Commit) error {
 		return fmt.Errorf("secrets: %w", err)
 	}
 	vals := []any{}
-	for _, v := range []any{i.Starter, orEmpty(redact(i)), orEmpty(i.Vars), orEmpty(i.Context), nonNilCompletions(c.Completions), nonNilStrings(i.Secret)} {
+	for _, v := range []any{i.Starter, orEmpty(redact(i)), orEmpty(redactVars(i)), orEmpty(i.Context), nonNilCompletions(c.Completions),
+		nonNilStrings(i.Secret), nonNilStrings(i.SecretVars)} {
 		j, err := toJSON(v)
 		if err != nil {
 			return err
@@ -141,12 +169,13 @@ func (s *SQLStore) Commit(ctx context.Context, c Commit) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	_, err = tx.ExecContext(ctx, `INSERT INTO workflow_instances (id, workflow, version, parent, parent_token, state, starter,
-		starter_info, input, secrets, secret_fields, vars, context, completions, steps, started, deadline, ended)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (id) DO UPDATE SET state = excluded.state, secrets = excluded.secrets, vars = excluded.vars,
+		starter_info, input, secrets, secret_fields, secret_vars, vars, context, completions, steps, started, deadline, ended)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET state = excluded.state, secrets = excluded.secrets, secret_vars = excluded.secret_vars,
+		vars = excluded.vars,
 		completions = excluded.completions, steps = excluded.steps, deadline = excluded.deadline, ended = excluded.ended`,
 		i.ID, i.Workflow, i.Version, i.Parent, i.ParentToken, i.State, i.Starter.Username, vals[0], vals[1], secrets, vals[5],
-		vals[2], vals[3], vals[4], i.Steps, millis(i.Started), millis(i.Deadline), millis(i.Ended))
+		vals[6], vals[2], vals[3], vals[4], i.Steps, millis(i.Started), millis(i.Deadline), millis(i.Ended))
 	if err != nil {
 		return fmt.Errorf("instance: %w", err)
 	}
@@ -186,27 +215,27 @@ func nonNilCompletions(c []Completion) []Completion {
 	return c
 }
 
-const instanceColumns = `id, workflow, version, parent, parent_token, state, starter_info, input, secrets, secret_fields, vars,
+const instanceColumns = `id, workflow, version, parent, parent_token, state, starter_info, input, secrets, secret_fields, secret_vars, vars,
 	context, completions, steps, started, deadline, ended`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func (s *SQLStore) scanInstance(row scanner) (Instance, []Completion, error) {
 	var (
-		i                                            Instance
-		starter, input, fields, vars, ctxVars, compl string
-		secrets                                      []byte
-		started, deadline, ended                     int64
-		completions                                  []Completion
+		i                                                   Instance
+		starter, input, fields, svars, vars, ctxVars, compl string
+		secrets                                             []byte
+		started, deadline, ended                            int64
+		completions                                         []Completion
 	)
 	if err := row.Scan(&i.ID, &i.Workflow, &i.Version, &i.Parent, &i.ParentToken, &i.State, &starter, &input, &secrets, &fields,
-		&vars, &ctxVars, &compl, &i.Steps, &started, &deadline, &ended); err != nil {
+		&svars, &vars, &ctxVars, &compl, &i.Steps, &started, &deadline, &ended); err != nil {
 		return i, nil, err
 	}
 	for _, f := range []struct {
 		src string
 		dst any
-	}{{starter, &i.Starter}, {input, &i.Input}, {fields, &i.Secret}, {vars, &i.Vars}, {ctxVars, &i.Context}, {compl, &completions}} {
+	}{{starter, &i.Starter}, {input, &i.Input}, {fields, &i.Secret}, {svars, &i.SecretVars}, {vars, &i.Vars}, {ctxVars, &i.Context}, {compl, &completions}} {
 		if err := json.Unmarshal([]byte(f.src), f.dst); err != nil {
 			return i, nil, fmt.Errorf("instance %s: %w", i.ID, err)
 		}
@@ -225,6 +254,9 @@ func (s *SQLStore) scanInstance(row scanner) (Instance, []Completion, error) {
 	}
 	if len(i.Secret) == 0 {
 		i.Secret = nil
+	}
+	if len(i.SecretVars) == 0 {
+		i.SecretVars = nil
 	}
 	if err := s.openSecrets(&i, secrets); err != nil {
 		return i, nil, err
