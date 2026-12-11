@@ -47,6 +47,7 @@ var apiUsers = map[string][]string{
 	"bob":   {"workflow:user:instance:operate", "workflow:other:definition:read"},
 	"carol": {"workflow:*:instance:admin", "workflow:*:definition:read"},
 	"frank": {"workflow:ask:instance:operate"},
+	"grace": {"workflow:start:instance:operate", "workflow:ask:instance:operate"},
 	"dave":  {"workflow:user:definition:read"},
 	"eve":   {"dns:*:*:read"},
 }
@@ -381,4 +382,38 @@ func TestAPITasks(t *testing.T) {
 	if d.Instance.State != StateCompleted || d.Instance.Vars["pin"] != SecretValue || d.Instance.Vars["size"] != 3.0 {
 		t.Errorf("instance %+v", d.Instance)
 	}
+}
+
+func TestAPIStartForm(t *testing.T) {
+	env := newTestEnv(t, "start", wfStartForm)
+	env.withForms(t, map[string]string{"start": formStart})
+	a := serveAPI(t, env, testFormSources{})
+
+	// The detail has the start form, also without definition:read.
+	var d map[string]any
+	if st, code := a.do(t, "grace", "GET", "/api/v1/workflows/start", nil, &d); st != http.StatusOK {
+		t.Fatalf("detail: %d %s", st, code)
+	}
+	sf, _ := d["startForm"].(map[string]any)
+	if sf["name"] != "start" || sf["elements"].(map[string]any)["host"] == nil || d["content"] != nil {
+		t.Errorf("detail %v", d)
+	}
+
+	req, _ := http.NewRequest(http.MethodPost, a.srv.URL+"/api/v1/workflows/start/instances", bytes.NewReader([]byte(`{"input": {"host": "h7"}}`)))
+	req.Header.Set("X-Test-User", "grace")
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusBadRequest || !bytes.Contains(data, []byte(`"fields":[{"field":"host","code":"option"}]`)) {
+		t.Errorf("invalid: %d %s", res.StatusCode, data)
+	}
+	var inst Instance
+	if st, code := a.do(t, "grace", "POST", "/api/v1/workflows/start/instances", map[string]any{"input": map[string]any{"host": "h1"}}, &inst); st != http.StatusCreated || inst.Input["host"] != "h1" {
+		t.Errorf("start: %d %s %+v", st, code, inst)
+	}
+	a.settle()
 }

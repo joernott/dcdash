@@ -4788,6 +4788,13 @@ export interface components {
     WorkflowDetail: components['schemas']['WorkflowInfo'] & {
       /** @description The file (YAML or JSON); only with definition:read. */
       content?: string
+      /**
+       * @description The form of the start event (ADR 0012), which replaces the form generated from
+       *     the input schema. The start variables are then checked with this form: its rules,
+       *     its conditions (hidden fields are left out) and the options of its data sources
+       *     with the permissions of the user, then with the input schema.
+       */
+      startForm?: components['schemas']['WorkflowForm']
     }
     WorkflowStart: {
       /** @description Start variables */

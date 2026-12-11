@@ -144,6 +144,9 @@ type DefinitionInfo struct {
 type DefinitionDetail struct {
 	DefinitionInfo
 	Content string `json:"content,omitempty"`
+	// StartForm is the form of the start event, which replaces the form generated from the
+	// input schema (task 25.7).
+	StartForm *form.Form `json:"startForm,omitempty"`
 }
 
 func info(subj *rbac.Subject, d *Definition) DefinitionInfo {
@@ -187,6 +190,9 @@ func (a *API) handleGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := DefinitionDetail{DefinitionInfo: info(subj, d)}
+	if f, ok := d.StartForm(); ok {
+		out.StartForm = f
+	}
 	if out.CanRead {
 		out.Content = string(d.Content())
 	}
@@ -219,7 +225,7 @@ func (a *API) handleStart(w http.ResponseWriter, r *http.Request) {
 		starter.DisplayName, starter.Source = s.DisplayName, s.Source
 	}
 	inst, err := a.engine.Start(r.Context(), StartRequest{Workflow: d.Name, Input: body.Input, Context: body.Context,
-		Starter: starter, Audit: audit.FromRequest(r, "", "", "")})
+		Sources: a.sourcesFor(subj), Starter: starter, Audit: audit.FromRequest(r, "", "", "")})
 	if err != nil {
 		a.writeError(w, r, err)
 		return

@@ -341,12 +341,15 @@ submitted; its variable is empty (`nil`).
 
 **Values.** A start form fills the start variables (`input`); if the workflow has an
 `input` schema, every field must be one of its properties and every required property a
-field. A user task sets one instance variable per field, which the expressions after it use
-by name: `dcdash workflow validate` refuses names that no form field or output sets. In a
-user task, `default` may be a template over the instance (`"${input.name}-01"`), evaluated
-when the form is opened; a start form has no instance yet, so its defaults are plain
-values. Fields with `secret: true` are kept encrypted like secret start variables, shown as
-`[secret]` and deleted when the instance ends.
+field. The start form replaces the generated one: dcdash checks the start variables first
+with the form (rules, options of data sources, unknown fields), leaves out the fields its
+conditions hide and the empty ones, and then checks the rest with the schema. A user task
+sets one instance variable per field, which the expressions after it use by name: `dcdash
+workflow validate` refuses names that no form field or output sets. In a user task,
+`default` may be a template over the instance (`"${input.name}-01"`), evaluated when the
+form is opened; a start form has no instance yet, so its defaults are plain values. Fields
+with `secret: true` (in a start form as in a user task) are kept encrypted like secret start
+variables, shown as `[secret]` and deleted when the instance ends.
 
 **User tasks** wait for the user who started the instance: nobody else sees the form. The
 instance page links to it, and **My open tasks** on the workflows page lists the forms

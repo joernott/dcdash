@@ -1039,7 +1039,7 @@ changed decision amends the sprints.
   DNS, DHCP, directories, projects, switches and ports, firewalls and aliases
 - [x] **25.6** "My open tasks" on the workflows page: the forms waiting for the user, to
   continue an instance after the browser was closed
-- [ ] **25.7** Start forms: a workflow can open with a form instead of the generated one
+- [x] **25.7** Start forms: a workflow can open with a form instead of the generated one
   (24.10)
 - [ ] **25.8** Form preview for designers (permission `workflow:*:definition:read`)
 - [ ] **25.9** Tests (validation in Go and in the browser, data sources, e2e of a workflow

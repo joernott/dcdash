@@ -6433,12 +6433,20 @@ components:
         - type: object
           properties:
             content: { type: string, description: "The file (YAML or JSON); only with definition:read." }
+            startForm:
+              allOf:
+                - $ref: "#/components/schemas/WorkflowForm"
+              description: |
+                The form of the start event (ADR 0012), which replaces the form generated from
+                the input schema. The start variables are then checked with this form: its rules,
+                its conditions (hidden fields are left out) and the options of its data sources
+                with the permissions of the user, then with the input schema.
 
     WorkflowStart:
       type: object
       additionalProperties: false
       properties:
-        input: { type: object, additionalProperties: true, description: Start variables, checked with the input schema. }
+        input: { type: object, additionalProperties: true, description: Start variables, checked with the start form if there is one and the input schema. }
         context: { type: object, additionalProperties: true, description: Page context of a UI slot. }
 
     WorkflowStarter:

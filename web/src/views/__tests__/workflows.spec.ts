@@ -215,6 +215,80 @@ describe('Workflows', () => {
     expect(r.currentRoute.value.name).toBe('workflow-instance')
   })
 
+  it('starts a workflow with its start form and the options of a data source', async () => {
+    api.on('GET /api/v1/workflows/{name}', () => [
+      200,
+      {
+        ...createUser,
+        canStart: true,
+        canRead: false,
+        startForm: {
+          name: 'start',
+          elements: {
+            name: { type: 'text', label: 'Account', rules: ['required'] },
+            project: { type: 'select', label: 'Project', items: { source: 'projects' } },
+          },
+        },
+      },
+    ])
+    const sources: unknown[] = []
+    api.on('GET /api/v1/form-sources/{source}', (_, p) => {
+      sources.push(p?.path)
+      return [200, [{ value: 'lab', label: 'Lab' }]]
+    })
+    let posts = 0
+    let body: unknown
+    api.on('POST /api/v1/workflows/{name}/instances', (b) => {
+      body = b
+      posts++
+      if (posts === 1) {
+        return [
+          400,
+          {
+            error: {
+              code: 'invalid_input',
+              message: 'invalid',
+              fields: [{ field: 'project', code: 'option' }],
+            },
+          },
+        ]
+      }
+      return [201, { ...instance, id: 'new1' }]
+    })
+    api.on('GET /api/v1/workflow-instances/{id}', () => [200, detail()])
+    const r = router()
+    await r.push('/workflows/create-user/start')
+    const w = mountWith(StartWorkflowView, { global: { plugins: [r] }, attachTo: document.body })
+    await vi.waitFor(async () => {
+      await flushPromises()
+      if (!w.find('input[name="name"]').exists()) throw new Error('no form')
+    }, 10000) // Vueform is loaded on demand
+    expect(sources).toContainEqual({ source: 'projects' })
+    expect(w.find('select').exists()).toBe(false) // not the generated form
+    await w.find('input[name="name"]').setValue('jdoe')
+
+    const submit = async (n: number) => {
+      await w
+        .findAll('button')
+        .find((b) => b.text() === 'Start')!
+        .trigger('click')
+      await vi.waitFor(async () => {
+        await flushPromises()
+        if (posts < n) throw new Error('not sent')
+      })
+      await flushPromises()
+    }
+    await submit(1)
+    expect((body as { input: Record<string, unknown> }).input.name).toBe('jdoe')
+    expect(w.text()).toContain('This option is not available (any more).')
+    await submit(2)
+    await vi.waitFor(() => {
+      if (r.currentRoute.value.name !== 'workflow-instance') throw new Error('not moved')
+    })
+    expect(r.currentRoute.value.params.id).toBe('new1')
+    w.unmount()
+  })
+
   it('tells users who may not start the workflow', async () => {
     api.on('GET /api/v1/workflows/{name}', () => [
       200,

@@ -127,6 +127,15 @@ func (d *Definition) attachForms(forms map[string]*form.Form) error {
 		return errors.Join(p...)
 	}
 	d.forms = used
+	if f, ok := d.StartForm(); ok {
+		// Secret fields of the start form are kept like secret properties of the schema.
+		for _, s := range f.SecretFields() {
+			if !slices.Contains(d.secretInputs, s) {
+				d.secretInputs = append(d.secretInputs, s)
+			}
+		}
+		slices.Sort(d.secretInputs)
+	}
 	if len(used) > 0 {
 		b := bundle{Workflow: string(d.workflowContent()), Forms: map[string]string{}}
 		for name, f := range used {

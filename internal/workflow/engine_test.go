@@ -1176,3 +1176,74 @@ func TestUserTasks(t *testing.T) {
 		t.Errorf("tasks after the timeout %+v", l)
 	}
 }
+
+const wfStartForm = `
+title: Start form
+input:
+  type: object
+  required: [host]
+  properties:
+    host: {type: string}
+    note: {type: string}
+    token: {type: string}
+elements:
+  - {id: start, type: startEvent, form: start, next: end}
+  - {id: end, type: endEvent}
+`
+
+const formStart = `
+elements:
+  host:
+    type: select
+    items: {source: test.hosts}
+    rules: [required]
+  note:
+    type: text
+    conditions: [[host, '=', h2]]
+  token:
+    type: text
+    secret: true
+`
+
+func TestStartForm(t *testing.T) {
+	env := newTestEnv(t, "start", wfStartForm)
+	env.withForms(t, map[string]string{"start": formStart})
+	ctx := context.Background()
+	start := func(input map[string]any) (Instance, error) {
+		return env.e.Start(ctx, StartRequest{Workflow: "start", Input: input, Sources: testSources, Starter: testStarter,
+			Audit: audit.Entry{Actor: "alice", ActorSource: "ldap"}})
+	}
+	for _, c := range []struct {
+		input map[string]any
+		want  []form.FieldError
+	}{
+		{map[string]any{"host": "h9"}, []form.FieldError{{Field: "host", Code: form.CodeOption}}},
+		{map[string]any{}, []form.FieldError{{Field: "host", Code: form.CodeRequired}}},
+		{map[string]any{"host": "h1", "other": 1}, []form.FieldError{{Field: "other", Code: form.CodeUnknown}}},
+	} {
+		_, err := start(c.input)
+		var ie *InputError
+		var fe form.Errors
+		if !errors.As(err, &ie) || !errors.As(err, &fe) || !slices.Equal([]form.FieldError(fe), c.want) {
+			t.Errorf("%v: %v (%#v)", c.input, err, fe)
+		}
+	}
+	if d, _ := env.defs.Get("start"); !slices.Equal(d.SecretInputs(), []string{"token"}) {
+		t.Errorf("secret inputs %v", d.SecretInputs())
+	}
+	// The note is hidden for h1 and left out; the token is secret.
+	inst, err := start(map[string]any{"host": "h1", "note": "hidden", "token": "s3cret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := inst.Input["note"]; ok || inst.Input["host"] != "h1" || !slices.Equal(inst.Secret, []string{"token"}) {
+		t.Errorf("instance %+v", inst)
+	}
+	env.settle()
+	if s := env.get(t, inst.ID); s.Instance.Input["token"] != SecretValue {
+		t.Errorf("ended: %+v", s.Instance.Input)
+	}
+	if _, err := start(map[string]any{"host": "h2", "note": "shown"}); err != nil {
+		t.Errorf("h2: %v", err)
+	}
+}

@@ -9,6 +9,10 @@ import { errorMessage } from '@/api/errors'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
+import DcForm from '@/forms/DcForm.vue'
+import { fieldMessages } from '@/forms/errors'
+import type { FormDefinition } from '@/forms/schema'
+import { loadSourceItems } from '@/forms/sources'
 import { FieldError, formFields, localized, startInput } from '@/workflows/workflows'
 
 const i18n = useI18n()
@@ -23,6 +27,8 @@ const submitError = ref('')
 const fieldErrors = reactive<Record<string, string>>({})
 const values = reactive<Record<string, string>>({})
 const busy = ref(false)
+// Errors of the start form by field ('' for the whole form).
+const formErrors = ref<Record<string, string>>({})
 
 const fields = computed(() =>
   formFields(workflow.value?.input as Record<string, unknown> | undefined),
@@ -42,6 +48,24 @@ async function load() {
   }
 }
 
+/** Starts the instance; failed reports why. */
+async function start(input: Record<string, unknown>, failed: (e: unknown) => void) {
+  busy.value = true
+  try {
+    const inst = await unwrap(
+      api.POST('/api/v1/workflows/{name}/instances', {
+        params: { path: { name: name.value } },
+        body: { input },
+      }),
+    )
+    await router.push({ name: 'workflow-instance', params: { id: inst.id } })
+  } catch (e) {
+    failed(e)
+  } finally {
+    busy.value = false
+  }
+}
+
 async function submit() {
   for (const k of Object.keys(fieldErrors)) delete fieldErrors[k]
   submitError.value = ''
@@ -55,20 +79,15 @@ async function submit() {
     }
     throw e
   }
-  busy.value = true
-  try {
-    const inst = await unwrap(
-      api.POST('/api/v1/workflows/{name}/instances', {
-        params: { path: { name: name.value } },
-        body: { input },
-      }),
-    )
-    await router.push({ name: 'workflow-instance', params: { id: inst.id } })
-  } catch (e) {
-    submitError.value = errorMessage(i18n, e)
-  } finally {
-    busy.value = false
-  }
+  await start(input, (e) => (submitError.value = errorMessage(i18n, e)))
+}
+
+/** Submits the start form (task 25.7); the server's errors come back by field. */
+async function submitForm(input: Record<string, unknown>) {
+  formErrors.value = {}
+  await start(input, (e) => {
+    formErrors.value = fieldMessages(i18n, e) ?? { '': errorMessage(i18n, e) }
+  })
 }
 
 watch(name, () => void load(), { immediate: true })
@@ -90,6 +109,15 @@ watch(name, () => void load(), { immediate: true })
       <p v-if="!workflow.canStart" role="alert" class="text-warning">
         {{ t('workflows.cannotStart') }}
       </p>
+      <DcForm
+        v-else-if="workflow.startForm"
+        :form="workflow.startForm as FormDefinition"
+        :load="loadSourceItems"
+        :submit-label="t('workflows.start')"
+        :busy="busy"
+        :errors="formErrors"
+        @submit="submitForm"
+      />
       <form v-else class="flex flex-col gap-4" novalidate @submit.prevent="submit">
         <p v-if="!fields.length" class="text-fg-muted">{{ t('workflows.noInput') }}</p>
         <template v-for="f in fields" :key="f.name">
