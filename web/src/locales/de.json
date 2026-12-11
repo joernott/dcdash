@@ -58,7 +58,8 @@
       "database": "Datenbank",
       "directory": "Benutzerverzeichnis",
       "certificate": "Zertifikat",
-      "projects": "Projekte"
+      "projects": "Projekte",
+      "workflows": "Workflows"
     },
     "details": {
       "certificate": {
@@ -104,6 +105,10 @@
       "projects": {
         "loaded": "Keine Projekte | Ein Projekt | {count} Projekte",
         "invalid": "Eine ungültige Projektdatei: {first} | {count} ungültige Projektdateien, die erste: {first}"
+      },
+      "workflows": {
+        "loaded": "Keine Workflows | Ein Workflow | {count} Workflows",
+        "invalid": "Eine ungültige Workflow-Datei: {first} | {count} ungültige Workflow-Dateien, die erste: {first}"
       },
       "directory": {
         "connected": "Verbunden mit {server} | Verbunden mit {server}, alle {count} Server erreichbar",

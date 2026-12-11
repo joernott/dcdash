@@ -1,0 +1,83 @@
+# The onboarding of new hardware (ADR 0011): find the switch port of a device, set its
+# VLAN by purpose, and add its address to a firewall alias. Undoes the port change if the
+# alias can't be changed.
+title: {en: Onboard new hardware, de: Neue Hardware anbinden}
+description: {en: Connects a device to its VLAN and firewall aliases}
+
+input:
+  type: object
+  required: [mac, purpose, address]
+  properties:
+    mac: {type: string, format: mac}
+    purpose: {type: string, enum: [server, printer, camera]}
+    address: {type: string, format: ipv4}
+
+elements:
+  - id: start
+    type: startEvent
+    form: onboard-hardware
+    next: find-port
+
+  - id: find-port
+    type: serviceTask
+    name: {en: Find the switch port, de: Switch-Port suchen}
+    action: switch.mac.find
+    input: {mac: "${input.mac}"}
+    output: {port: "${result.accessPort}"}
+    retries: 2
+    next: by-purpose
+
+  - id: by-purpose
+    type: exclusiveGateway
+    flows:
+      - {when: 'input.purpose == "camera"', to: camera-vlan}
+      - {to: server-vlan, default: true}
+
+  - id: camera-vlan
+    type: serviceTask
+    action: switch.port.configure
+    input: {switch: "${port.switch}", port: "${port.name}", accessVlan: 40}
+    compensation: reset-port
+    next: wait-link
+
+  - id: server-vlan
+    type: serviceTask
+    action: switch.port.configure
+    input: {switch: "${port.switch}", port: "${port.name}", accessVlan: 10}
+    compensation: reset-port
+    next: wait-link
+
+  - id: wait-link
+    type: intermediateTimerEvent
+    until: port.up
+    every: 10s
+    timeout: 5m
+    next: alias
+
+  - id: alias
+    type: serviceTask
+    action: firewall.alias.add
+    input: {firewall: fw1, alias: "${input.purpose}s", address: "${input.address}"}
+    next: done
+
+  - id: alias-failed
+    type: boundaryEvent
+    attached_to: alias
+    event: error
+    next: undo
+
+  - id: undo
+    type: intermediateThrowEvent
+    compensate: true
+    next: failed
+
+  - id: reset-port
+    type: serviceTask
+    action: switch.port.configure
+    input: {switch: "${port.switch}", port: "${port.name}", accessVlan: 1}
+
+  - id: done
+    type: endEvent
+
+  - id: failed
+    type: endEvent

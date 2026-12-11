@@ -951,12 +951,14 @@ changed decision amends the sprints.
   `/etc/dcdash/workflows` with reload and versions, configuration (`workflows` section),
   `dcdash workflow validate`
 - [ ] **24.4** Expressions with `expr-lang/expr`: variables, input and output mappings,
-  conditions, a fixed set of functions, limits
+  conditions, a fixed set of functions, limits; the loader and `dcdash workflow validate`
+  compile every expression
 - [ ] **24.5** Action registry: interface (ID, schemas, permission, audit, compensation,
   idempotency, progress), and the first actions: Proxmox guest create, start, stop, delete;
   DNS record create and delete; DHCP reservation create and delete; NetBox write-back of a
   guest; switch port configuration (VLANs, description, enable) and MAC search; firewall
-  alias entries add and remove. The existing handlers call the same code
+  alias entries add and remove. The existing handlers call the same code; the loader and
+  `dcdash workflow validate` check that the actions exist
 - [ ] **24.6** Engine: tokens, service tasks, exclusive and parallel gateways, end events,
   error boundary events, timer events, call activities; limits (instances per user, run
   time, loops)

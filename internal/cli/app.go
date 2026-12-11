@@ -40,6 +40,7 @@ import (
 	"github.com/joernott/dcdash/internal/totp"
 	"github.com/joernott/dcdash/internal/vault"
 	"github.com/joernott/dcdash/internal/version"
+	"github.com/joernott/dcdash/internal/workflow"
 )
 
 // app holds the services of a running server and what they add to it.
@@ -269,6 +270,10 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		// Active Directory groups of projects (task 16.9).
 		projects.SetGroupSource(dirSvc)
 	}
+	// Workflow definitions (task 24.3, ADR 0011).
+	workflows := workflow.New(cfg.Workflows, log)
+	a.runners = append(a.runners, workflows.Run)
+	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
 	a.middleware = append(a.middleware,
 		httpx.ClientIPMiddleware(proxies), sessions.Middleware, authz.Middleware, session.CSRFExcept(auth.LoginPath, directories.ChangePasswordPath))
 	return a, nil

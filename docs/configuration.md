@@ -25,6 +25,7 @@ one configuration. Hidden files, subdirectories and other extensions (`*.yaml.dp
 | `06_metrics.yaml` | `metrics` |
 | `07_global.yaml` | `status`, `data_dir` |
 | `10_projects.yaml` | `projects` |
+| `11_workflows.yaml` | `workflows` |
 | `20_directories.yaml` | `directories` |
 | `30_netbox.yaml` | `netbox` |
 | `40_proxmox.yaml` | `proxmox` |
@@ -555,6 +556,16 @@ Projects group objects with a tag, the project name. See [projects.md](projects.
 |---|---|---|---|
 | `projects.dir` | string | `/etc/dcdash/projects` | Directory with one file `<name>.yaml` per project. A missing directory means no projects. |
 | `projects.reload_interval` | duration | `1m` | How often the directory is read again. `0` reads it only at startup. Must not be negative. |
+
+## workflows
+
+Workflows are processes that combine the actions of dcdash, defined in files. See
+[ADR 0011](adr/0011-workflow-engine.md).
+
+| Key | Type | Default | Description |
+|---|---|---|---|
+| `workflows.dir` | string | `/etc/dcdash/workflows` | Directory with one file `<name>.yaml` or `<name>.json` per workflow. A missing directory means no workflows. Invalid files are skipped and shown on the overview page; `dcdash workflow validate` checks them. |
+| `workflows.reload_interval` | duration | `1m` | How often the directory is read again. `0` reads it only at startup. Must not be negative. Running workflows keep the version they started with. |
 
 ## status
 

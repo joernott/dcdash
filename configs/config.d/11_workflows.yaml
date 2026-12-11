@@ -1,0 +1,13 @@
+# Workflows (see docs/workflows.md): one file <name>.yaml or <name>.json per workflow in
+# dir, a process of BPMN elements whose tasks call the actions of dcdash, e.g.
+#   title: {en: Onboard new hardware, de: Neue Hardware anbinden}
+#   elements:
+#     - {id: start, type: startEvent, next: find-port}
+#     - {id: find-port, type: serviceTask, action: switch.mac.find, input: {mac: "${input.mac}"}, next: done}
+#     - {id: done, type: endEvent}
+# Check the files with "dcdash workflow validate". Running workflows keep the version of the
+# file they started with.
+
+workflows:
+  dir: /etc/dcdash/workflows
+  reload_interval: 1m

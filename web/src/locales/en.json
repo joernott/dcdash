@@ -58,7 +58,8 @@
       "database": "Database",
       "directory": "User directory",
       "certificate": "Certificate",
-      "projects": "Projects"
+      "projects": "Projects",
+      "workflows": "Workflows"
     },
     "details": {
       "certificate": {
@@ -104,6 +105,10 @@
       "projects": {
         "loaded": "No projects | One project | {count} projects",
         "invalid": "One invalid project file: {first} | {count} invalid project files, the first: {first}"
+      },
+      "workflows": {
+        "loaded": "No workflows | One workflow | {count} workflows",
+        "invalid": "One invalid workflow file: {first} | {count} invalid workflow files, the first: {first}"
       },
       "directory": {
         "connected": "Connected to {server} | Connected to {server}, all {count} servers reachable",
