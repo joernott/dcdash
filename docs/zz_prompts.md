@@ -750,3 +750,5 @@ One core feature of dcdash is integrating various applications into one workflow
 As many of the functions require input from the user, I would like to integrate Vueform to allow the workflow designer to create custom  forms that can be included in the workflow to ask the user for the required information.
 
 Please plan those features in the implementation plan and refine them with me
+
+Answers to the planning questions: W1 curated registry, W2 files only, W4 starter only, W5: Replace it and remove the static button. I would like to have a workflows page showing all workflows and a way to associate workflows with the existing pages/elements dynamically. This way, more buttons can be added easily.
