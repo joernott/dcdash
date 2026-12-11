@@ -3,9 +3,13 @@
 package form
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -27,6 +31,25 @@ func TestCustomRules(t *testing.T) {
 	for _, c := range cases {
 		if got := SharedRules[c.Rule](c.Value); got != c.Valid {
 			t.Errorf("%s(%q) = %v, want %v", c.Rule, c.Value, got, c.Valid)
+		}
+	}
+
+	// Through a form, as the browser runs them in DcForm.spec.ts: an empty optional field is
+	// not checked, in both.
+	var src strings.Builder
+	src.WriteString("elements:\n")
+	for _, r := range slices.Sorted(maps.Keys(SharedRules)) {
+		fmt.Fprintf(&src, "  %s: {type: text, rules: [%s]}\n", r, r)
+	}
+	f, err := Parse("rules", []byte(src.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		_, err := f.Validate(context.Background(), map[string]any{c.Rule: c.Value}, Options{})
+		want := c.Valid || strings.TrimSpace(c.Value) == ""
+		if got := err == nil; got != want {
+			t.Errorf("form %s(%q): %v, want valid %v", c.Rule, c.Value, err, want)
 		}
 	}
 }

@@ -1806,6 +1806,7 @@
       "type": "Der Wert hat den falschen Typ.",
       "option": "Diese Option ist nicht (mehr) verfügbar.",
       "unknown": "Das Formular hat kein Feld {field}."
-    }
+    },
+    "clear": "Auswahl löschen"
   }
 }

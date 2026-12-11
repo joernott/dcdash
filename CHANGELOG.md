@@ -17,8 +17,25 @@ All notable changes to dcdash are listed here. The format follows
   instances, retry incidents and cancel instances. New permissions
   `workflow:<name>:definition:read`, `workflow:<name>:instance:operate` and
   `workflow:<name>:instance:admin`.
-- `dcdash workflow validate` checks workflow files without a running dcdash.
+- `dcdash workflow validate` checks workflow files without a running dcdash; `--forms <dir>`
+  also checks the form files.
 - Configuration: `workflows` (directory, reload interval and the limits of the engine).
+- Workflow forms ([ADR 0012](docs/adr/0012-workflow-forms.md)): a start event or a user task
+  names a form file in `workflows.forms_dir`, shown with Vueform (MIT, bundled) in the
+  dcdash theme with dark mode and checked again by dcdash with the same rules. Forms have
+  text, selections, radio buttons, checkboxes, toggles, dates, hidden and static elements,
+  labels in English and German, conditions and rules (also `mac`, `cidr`, `hostname`).
+  Secret fields are kept encrypted.
+- User tasks: a workflow waits for a form of the user who started it; **My open tasks** on
+  the workflows page lists the waiting forms.
+- Data sources for selections in forms, with the permissions of the user: Proxmox clusters,
+  nodes, templates, storages and bridges; NetBox VLANs and prefixes; DNS providers and zones;
+  DHCP servers and subnets; directories and groups; projects; switches and ports; firewalls
+  and aliases. A selection that depends on another field loads its options again when that
+  field changes. API: `GET /api/v1/form-sources/{source}`.
+- Start forms replace the form generated from the input schema.
+- Form preview for designers (`workflow:*:definition:read`): shows a form file with live data
+  sources and checks values on the server.
 
 ## [0.10.0] - 2026-12-10
 

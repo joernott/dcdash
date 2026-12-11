@@ -1024,7 +1024,7 @@ changed decision amends the sprints.
 - [x] **25.1** Vueform integration: package, Tailwind theme with dark mode, en/de, bundled
   (no external URLs), license in the third-party notices; check accessibility (axe) of
   every element in both themes
-  - [ ] **25.1.1** The axe check of every element in both themes runs in the browser tests
+  - [x] **25.1.1** The axe check of every element in both themes runs in the browser tests
     with a start form that has all of them (25.9): forms are shown from 25.7 on
 - [x] **25.2** Form definitions in `/etc/dcdash/forms` (YAML/JSON, Vueform schema), allowed
   elements and validation rules, labels per language, loader, `validate`; the form fields
@@ -1042,7 +1042,7 @@ changed decision amends the sprints.
 - [x] **25.7** Start forms: a workflow can open with a form instead of the generated one
   (24.10)
 - [x] **25.8** Form preview for designers (permission `workflow:*:definition:read`)
-- [ ] **25.9** Tests (validation in Go and in the browser, data sources, e2e of a workflow
+- [x] **25.9** Tests (validation in Go and in the browser, data sources, e2e of a workflow
   with forms) and documentation
 
 ## Sprint 26 — Guest creation as a workflow, diagram, release v0.11.0

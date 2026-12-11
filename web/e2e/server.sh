@@ -52,6 +52,100 @@ elements:
   - {id: end, type: endEvent}
 WORKFLOW
 
+# A workflow with forms (task 25.9): a start form with every kind of element and a user task
+# whose ports depend on the chosen switch (data sources).
+cat > "$DIR/workflows/e2e-forms.yaml" <<'WORKFLOW'
+title: {en: Register a host, de: Host registrieren}
+description: {en: A start form and a user task with data sources}
+elements:
+  - {id: start, type: startEvent, form: e2e-forms-start, next: port}
+  - {id: port, type: userTask, name: {en: Choose the port, de: Port wählen}, form: e2e-forms-port, next: create}
+  - id: create
+    type: serviceTask
+    name: {en: Create the record}
+    action: dns.record.create
+    input: {provider: cf, zone: "${input.zone}", name: "${input.name}", type: A, content: 192.0.2.78}
+    output: {record: "${result.id}"}
+    next: end
+  - {id: end, type: endEvent}
+WORKFLOW
+mkdir -p "$DIR/forms"
+cat > "$DIR/forms/e2e-forms-start.yaml" <<'FORM'
+title: {en: Register a host, de: Host registrieren}
+elements:
+  intro:
+    type: static
+    tag: h2
+    content: {en: The host, de: Der Host}
+  name:
+    type: text
+    label: {en: Host name, de: Hostname}
+    rules: [required, hostname]
+  provider:
+    type: hidden
+    default: cf
+  zone:
+    type: select
+    label: {en: Zone, de: Zone}
+    items: {source: dns.zones, params: {provider: provider}}
+    rules: [required]
+  purpose:
+    type: radiogroup
+    label: {en: Purpose, de: Zweck}
+    items: {server: Server, camera: {en: Camera, de: Kamera}}
+    default: server
+  note:
+    type: textarea
+    label: {en: Note, de: Notiz}
+    info: {en: Only for the history, de: Nur für den Verlauf}
+  roles:
+    type: multiselect
+    label: {en: Roles, de: Rollen}
+    items: {web: Web, db: DB, cache: Cache}
+  labels:
+    type: tags
+    label: Labels
+    items: {lab: Lab, prod: Prod}
+  services:
+    type: checkboxgroup
+    label: {en: Services, de: Dienste}
+    items: {ssh: SSH, http: HTTP}
+  monitored:
+    type: toggle
+    label: {en: Monitoring, de: Überwachung}
+    text: {en: Monitor the host, de: Host überwachen}
+  until:
+    type: date
+    label: {en: Until, de: Bis}
+    description: {en: Leave empty for no end, de: Leer lassen für kein Ende}
+  confirm:
+    type: checkbox
+    label: {en: Confirmation, de: Bestätigung}
+    text: {en: The host may be registered, de: Der Host darf registriert werden}
+    rules: [accepted]
+FORM
+cat > "$DIR/forms/e2e-forms-port.yaml" <<'FORM'
+title: {en: Choose the port, de: Port wählen}
+elements:
+  switch:
+    type: select
+    label: Switch
+    items: {source: switches}
+    rules: [required]
+  port:
+    type: select
+    label: Port
+    items: {source: switch.ports, params: {switch: switch}}
+    conditions: [[switch, not_empty]]
+    rules: [required]
+  pin:
+    type: text
+    input-type: password
+    label: PIN
+    secret: true
+    rules: [required, "digits:4"]
+FORM
+
 # Fake Proxmox API (internal/proxmox/pvefake) with the same certificate, pinned
 # by its fingerprint. Playwright stops the whole process group at the end.
 PVE_LISTEN="${DCDASH_E2E_PVE_LISTEN:-127.0.0.1:18006}"
@@ -196,7 +290,7 @@ roles:
   - name: workflow-user
     groups: [dcdash-vm]
     require_totp: false
-    permissions: ["workflow:e2e-dns:instance:operate"]
+    permissions: ["workflow:e2e-dns:instance:operate", "workflow:e2e-forms:instance:operate", "workflow:*:definition:read"]
 $FULL_ROLES
 proxmox:
   clusters:
@@ -260,6 +354,7 @@ projects:
   dir: "$DIR/projects"
 workflows:
   dir: "$DIR/workflows"
+  forms_dir: "$DIR/forms"
 security:
   encryption_key: "file:$DIR/encryption.key"
 log: {level: warn, format: console}

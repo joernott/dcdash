@@ -1806,6 +1806,7 @@
       "type": "The value has the wrong type.",
       "option": "This option is not available (any more).",
       "unknown": "The form has no field {field}."
-    }
+    },
+    "clear": "Clear the selection"
   }
 }

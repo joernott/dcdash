@@ -92,16 +92,21 @@ function conditions(cs: Condition[]): unknown[] {
   })
 }
 
+/** Returns the current value of a field of the form. */
+export type ValueOf = (field: string) => unknown
+
 /**
  * The Vueform schema of a form in the given language. Options from data sources are
- * loaded with load and loaded again when a field they depend on changes. values replace
- * the defaults of the form (the evaluated defaults of a user task).
+ * loaded with load and loaded again when a field they depend on changes; valueOf gives the
+ * values of the fields they depend on. values replace the defaults of the form (the
+ * evaluated defaults of a user task).
  */
 export function toVueform(
   form: FormDefinition,
   locale: string,
   load?: ItemLoader,
   values: Record<string, unknown> = {},
+  valueOf?: ValueOf,
 ): Record<string, VueformElement> {
   const schema: Record<string, VueformElement> = {}
   for (const [name, el] of Object.entries(form.elements)) {
@@ -132,13 +137,15 @@ export function toVueform(
     }
     if (isSource(el.items)) {
       const { source, params = {} } = el.items
-      out.items = async (el$: {
-        form$: { el$: (n: string) => { value: unknown } | undefined }
-      }) => {
+      // A native select calls this with its element, the non-native one (multiselect) with
+      // the search text and itself: the values come from valueOf if there is one.
+      out.items = async (arg?: unknown) => {
         if (!load) return []
+        const el$ = arg as { form$?: { el$: (n: string) => { value: unknown } | undefined } }
+        const get: ValueOf = valueOf ?? ((field) => el$?.form$?.el$(field)?.value)
         const values: Record<string, unknown> = {}
         for (const [param, field] of Object.entries(params)) {
-          const v = el$.form$.el$(field)?.value
+          const v = get(field)
           if (v === undefined || v === null || v === '') return []
           values[param] = v
         }

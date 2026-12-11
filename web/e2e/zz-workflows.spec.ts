@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Workflows (task 24.11) against the fakes: e2e-dns (a file of server.sh) adds an A record in
-// the Cloudflare fake. bob may start it and see his own instances.
-import { expect, test } from '@playwright/test'
+// Workflows (tasks 24.11 and 25.9) against the fakes: e2e-dns (a file of server.sh) adds an A
+// record in the Cloudflare fake; e2e-forms does it with a start form and a user task whose
+// options come from data sources. bob may start both, see his own instances and preview
+// forms.
+import { expect, test, type Page } from '@playwright/test'
 
 import { expectAccessible } from './a11y'
 
@@ -21,7 +23,10 @@ test('workflows: start, follow, cancel', async ({ page }) => {
   await expectAccessible(page, 'Workflows')
 
   // Start it with the form generated from the input schema.
-  await workflows.getByRole('link', { name: 'Start' }).click()
+  await workflows
+    .getByRole('row', { name: /Add a DNS record/ })
+    .getByRole('link', { name: 'Start' })
+    .click()
   await expect(page.getByRole('heading', { name: 'Start Add a DNS record' })).toBeVisible()
   await page.getByLabel('Host name').fill('wf-e2e')
   await page.getByLabel('IPv4 address').fill('192.0.2.77')
@@ -66,4 +71,80 @@ test('workflows: start, follow, cancel', async ({ page }) => {
   await expect(instances.getByRole('row')).toHaveCount(3) // header + 2
   await expect(instances).toContainText('Completed')
   await expect(instances).toContainText('Canceled')
+})
+
+/** Chooses an option of a Vueform select (a searchable combobox). */
+async function choose(page: Page, label: string, option: string | RegExp) {
+  await page.getByRole('combobox', { name: label }).click()
+  await page.getByRole('option', { name: option }).first().click()
+}
+
+test('workflows: start form, user task with data sources, form preview', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('User name').fill('bob')
+  await page.getByLabel(/^Password$/).fill('bob-test-only')
+  await page.getByRole('button', { name: 'Log in' }).click()
+  await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible()
+
+  // The start form replaces the generated one; it has every kind of element (25.1.1).
+  await page.goto('/workflows')
+  await page
+    .getByRole('table', { name: 'Workflows' })
+    .getByRole('row', { name: /Register a host/ })
+    .getByRole('link', { name: 'Start' })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Start Register a host' })).toBeVisible()
+  await expect(page.getByLabel('Host name')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('heading', { name: 'The host', level: 2 })).toBeVisible()
+  await expectAccessible(page, 'Start form')
+  await page.getByLabel('Host name').fill('wf-form')
+  await choose(page, 'Zone', 'example.net') // dns.zones of the hidden provider cf
+  await page.getByLabel('The host may be registered').check()
+  await page.getByRole('button', { name: 'Start' }).click()
+
+  // The instance waits for the user task; My open tasks on the workflows page lists it.
+  await expect(page.getByRole('heading', { name: 'Register a host', level: 1 })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Fill in the form' })).toBeVisible({
+    timeout: 15_000,
+  })
+  await page.goto('/workflows')
+  await page
+    .getByRole('table', { name: 'My open tasks' })
+    .getByRole('link', { name: 'Choose the port' })
+    .click()
+  await expect(
+    page.getByRole('heading', { name: 'Choose the port – Register a host' }),
+  ).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Switch' })).toBeVisible({ timeout: 15_000 })
+  // The ports are loaded when a switch is chosen.
+  await expect(page.getByRole('combobox', { name: 'Port' })).toBeHidden()
+  await choose(page, 'Switch', 'sw1')
+  await choose(page, 'Port', /^1\/1\/5/)
+  await page.getByLabel('PIN').fill('12')
+  await page.getByRole('button', { name: 'Submit' }).click()
+  await expect(page.getByText(/4 digits/)).toBeVisible() // the browser checks first
+  await page.getByLabel('PIN').fill('4711')
+  await expectAccessible(page, 'User task form')
+  await page.getByRole('button', { name: 'Submit' }).click()
+  await expect(page.getByText('The task is completed; the workflow continues.')).toBeVisible()
+
+  await expect(page.getByText('Completed', { exact: true }).first()).toBeVisible({
+    timeout: 15_000,
+  })
+  await expect(page.getByText('"pin": "[secret]"')).toBeVisible()
+  await expect(page.getByText('"port": "1/1/5"')).toBeVisible()
+  await expect(page.getByText('"zone": "example.net"')).toBeVisible()
+  await page.screenshot({ path: '../.e2e/screenshots/workflow-forms.png', fullPage: true })
+
+  // Designers preview a form and check values on the server.
+  await page.goto('/workflows')
+  await page.getByRole('link', { name: 'Form preview' }).click()
+  await expect(page.getByRole('heading', { name: 'Form preview', level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: 'Show' }).click()
+  await expect(page.getByLabel('Name', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await page.getByLabel('Name', { exact: true }).fill('web1')
+  await page.getByRole('button', { name: 'Check' }).click()
+  await expect(page.getByRole('status')).toContainText('The values are valid.')
+  await expect(page.getByRole('status')).toContainText('"name": "web1"')
+  await expectAccessible(page, 'Form preview')
 })

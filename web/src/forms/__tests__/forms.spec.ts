@@ -114,4 +114,13 @@ describe('form schema', () => {
     expect(load).toHaveBeenCalledWith('switches', {})
     expect(sourceDependencies(form)).toEqual({ port: ['switch'] })
   })
+
+  it('takes the values from valueOf when the multiselect calls with the search text', async () => {
+    const load = vi.fn<ItemLoader>().mockResolvedValue([])
+    const values: Record<string, unknown> = { switch: 'sw2' }
+    const s = toVueform(form, 'en', load, {}, (field) => values[field])
+    const items = s.port!.items as (query: string | null, select$: unknown) => Promise<unknown>
+    await items(null, {})
+    expect(load).toHaveBeenCalledWith('switch.ports', { switch: 'sw2' })
+  })
 })

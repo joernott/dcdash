@@ -1,7 +1,16 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- A form of a workflow (ADR 0012), rendered by Vueform with dcdash's colors and language. -->
 <script setup lang="ts">
-import { computed, getCurrentInstance, onMounted, ref, shallowRef, watch } from 'vue'
+import {
+  computed,
+  getCurrentInstance,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -36,12 +45,21 @@ interface Element$ {
 interface Form$ {
   el$: (name: string) => Element$ | undefined
   requestData: Record<string, unknown>
+  data: Record<string, unknown>
   validate: () => Promise<void>
   invalid: boolean
 }
 const form$ = shallowRef<Form$ | null>(null)
 
-const schema = computed(() => toVueform(props.form, locale.value, props.load, props.values))
+const schema = computed(() =>
+  toVueform(
+    props.form,
+    locale.value,
+    props.load,
+    props.values,
+    (field) => form$.value?.el$(field)?.value,
+  ),
+)
 const deps = computed(() => sourceDependencies(props.form))
 
 function ruleMessages(): RuleMessages {
@@ -52,6 +70,36 @@ function ruleMessages(): RuleMessages {
   })
   return { en: m('en'), de: m('de') }
 }
+
+// @vueform/multiselect (2.6) sets aria-multiselectable on its combobox input, which ARIA
+// doesn't allow there (axe: aria-allowed-attr; its listbox says whether it is multiple), and
+// hides its focusable clear button with aria-hidden (axe: aria-hidden-focus): the button gets
+// a name instead.
+const root = ref<HTMLElement | null>(null)
+let observer: MutationObserver | undefined
+function fixAria() {
+  const r = root.value
+  if (!r) return
+  for (const el of r.querySelectorAll('[role="combobox"][aria-multiselectable]')) {
+    el.removeAttribute('aria-multiselectable')
+  }
+  for (const el of r.querySelectorAll('[data-clear][aria-hidden]')) {
+    el.removeAttribute('aria-hidden')
+    el.removeAttribute('aria-roledescription')
+    el.setAttribute('aria-label', t('forms.clear'))
+  }
+}
+onMounted(() => {
+  if (!root.value || typeof MutationObserver === 'undefined') return
+  observer = new MutationObserver(fixAria)
+  observer.observe(root.value, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['aria-multiselectable', 'aria-hidden'],
+  })
+})
+onBeforeUnmount(() => observer?.disconnect())
 
 const app = getCurrentInstance()!.appContext.app
 onMounted(async () => {
@@ -65,6 +113,14 @@ onMounted(async () => {
 
 // Options that depend on other fields are loaded again when one of these changes.
 let last: Record<string, unknown> = {}
+// The elements ask for their options while they are set up, before form$ is known: the
+// options that depend on other fields are loaded once more when it is.
+watch(form$, async (f) => {
+  if (!f) return
+  await nextTick()
+  last = { ...f.data }
+  for (const field of Object.keys(deps.value)) void f.el$(field)?.updateItems?.()
+})
 function changed(data: Record<string, unknown>) {
   for (const [field, on] of Object.entries(deps.value)) {
     if (on.some((d) => JSON.stringify(data[d]) !== JSON.stringify(last[d]))) {
@@ -105,7 +161,7 @@ async function submit() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <div ref="root" class="flex flex-col gap-4">
     <p v-if="loadError" role="alert" class="text-danger">{{ loadError }}</p>
     <p v-else-if="!ready" class="text-fg-muted" aria-live="polite">{{ t('forms.loading') }}</p>
     <template v-else>
