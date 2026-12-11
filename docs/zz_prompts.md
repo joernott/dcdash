@@ -756,3 +756,5 @@ Answers to the planning questions: W1 curated registry, W2 files only, W4 starte
 Answers: W3 Schedule, API / webhook, dcdash events; W6 read-only diagram; W7 designer decides; W8: Proxmox, NetBox / IPAM, DNS / DHCP, Directory / projects / network, Switch port configurations and firewall aliases, too. I want to design workflows that configures new hardware to be added to the network. Depending on the purpose, I need to configure their switch ports with the right vlan and add their IP addresses to aliases on the firewall.
 
 yes, agreed with all four proposals
+
+yes, start 24.2 and push the branch
