@@ -758,3 +758,5 @@ Answers: W3 Schedule, API / webhook, dcdash events; W6 read-only diagram; W7 des
 yes, agreed with all four proposals
 
 yes, start 24.2 and push the branch
+
+yes, accept the ADR and start with the next tasks in the sprint

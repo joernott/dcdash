@@ -1,6 +1,6 @@
 # ADR 0011: Workflow engine
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-11
 - Task: 24.2 (design draft and decisions W1–W9 in the
   [implementation plan](../implementation-plan.md#workflows--design-draft-sprints-2427))
