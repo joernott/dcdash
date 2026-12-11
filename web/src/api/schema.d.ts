@@ -2757,6 +2757,30 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/workflow-forms/preview': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Preview a form
+     * @description For designers with `workflow:*:definition:read` (ADR 0012): parses a form file
+     *     without a workflow and returns the form to show it; with `values`, checks them as
+     *     dcdash checks a submitted form (rules, conditions, data sources with the user's
+     *     permissions) and returns the result. The data sources must exist with their
+     *     parameters. Nothing is stored or audited.
+     */
+    post: operations['previewWorkflowForm']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/form-sources/{source}': {
     parameters: {
       query?: never
@@ -4941,6 +4965,25 @@ export interface components {
       values: {
         [key: string]: unknown
       }
+    }
+    WorkflowFormPreviewRequest: {
+      /** @description The form file (YAML or JSON). */
+      content: string
+      /** @description Values to check with the form, as the browser submits them. */
+      values?: {
+        [key: string]: unknown
+      }
+    }
+    WorkflowFormPreview: {
+      form: components['schemas']['WorkflowForm']
+      /** @description Whether values were checked. */
+      checked: boolean
+      /** @description The checked values as a workflow would get them (hidden fields empty). */
+      values?: {
+        [key: string]: unknown
+      }
+      /** @description What is wrong with the values, by field. */
+      errors?: components['schemas']['FormFieldError'][]
     }
     /** @description A form (docs/workflows.md, "Forms"); texts are strings in the file or objects with en and de. */
     WorkflowForm: {
@@ -10140,6 +10183,42 @@ export interface operations {
       401: components['responses']['Unauthorized']
       404: components['responses']['NotFound']
       409: components['responses']['WorkflowConflict']
+      default: components['responses']['Error']
+    }
+  }
+  previewWorkflowForm: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkflowFormPreviewRequest']
+      }
+    }
+    responses: {
+      /** @description The form, and with values the result of the check. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowFormPreview']
+        }
+      }
+      /** @description invalid_form: the file is not a valid form (the message names the problems). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
       default: components['responses']['Error']
     }
   }

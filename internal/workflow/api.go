@@ -13,6 +13,7 @@ import (
 
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/formsource"
 	"github.com/joernott/dcdash/internal/httpx"
 	"github.com/joernott/dcdash/internal/rbac"
 	"github.com/joernott/dcdash/internal/session"
@@ -81,6 +82,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/workflow-tasks", a.handleTasks)
 	mux.HandleFunc("GET /api/v1/workflow-instances/{id}/tasks/{token}", a.handleTask)
 	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/tasks/{token}", a.handleCompleteTask)
+	mux.HandleFunc("POST /api/v1/workflow-forms/preview", a.handlePreview)
 }
 
 func perm(name, resource string, action rbac.Action) rbac.Permission {
@@ -464,4 +466,67 @@ func (a *API) handleCompleteTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// PreviewBody is the body of POST /api/v1/workflow-forms/preview.
+type PreviewBody struct {
+	// Content is the form file (YAML or JSON).
+	Content string `json:"content"`
+	// Values are checked with the form like submitted values, if given.
+	Values map[string]any `json:"values,omitempty"`
+}
+
+// Preview is the result of a form preview: the form, and with values the result of the
+// server's validation.
+type Preview struct {
+	Form *form.Form `json:"form"`
+	// Checked tells that values were checked: Values are then the values as a workflow
+	// would get them, or Errors what is wrong.
+	Checked bool              `json:"checked"`
+	Values  map[string]any    `json:"values,omitempty"`
+	Errors  []form.FieldError `json:"errors,omitempty"`
+}
+
+// sourceSpecs lets the preview check the data sources a form names.
+type sourceSpecs interface{ Specs() []formsource.Spec }
+
+// handlePreview parses a form file for designers and checks values with it (task 25.8),
+// without a workflow: workflow:*:definition:read.
+func (a *API) handlePreview(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil || !auth.Check(w, r, perm("*", ResourceDefinition, rbac.ActionRead)) {
+		return
+	}
+	var body PreviewBody
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	f, err := form.Parse("preview", []byte(body.Content))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_form", err.Error())
+		return
+	}
+	if s, ok := a.sources.(sourceSpecs); ok {
+		if errs := FormSourceErrors(f, s.Specs()); len(errs) > 0 {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid_form", errors.Join(errs...).Error())
+			return
+		}
+	}
+	out := Preview{Form: f, Checked: body.Values != nil}
+	if out.Checked {
+		values, err := f.Validate(r.Context(), body.Values, form.Options{Sources: a.sourcesFor(subj)})
+		var fe form.Errors
+		switch {
+		case errors.As(err, &fe):
+			out.Errors = fe
+		case err != nil:
+			hlog.FromRequest(r).Warn().Err(err).Msg("form preview")
+			httpx.WriteError(w, http.StatusBadGateway, "upstream_error", err.Error())
+			return
+		default:
+			out.Values = values
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
 }

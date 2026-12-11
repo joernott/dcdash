@@ -90,6 +90,8 @@ export function canAny(
 /** System permissions (see docs/security.md). */
 export const PERMISSIONS = {
   auditRead: 'system:core:audit:read',
+  /** Designers: preview forms (task 25.8). */
+  workflowDefinitionsRead: 'workflow:*:definition:read',
   sessionsRead: 'system:core:sessions:read',
   sessionsWrite: 'system:core:sessions:write',
   backupKeysRead: 'system:core:backupkeys:read',

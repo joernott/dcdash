@@ -1779,6 +1779,17 @@
       "retried": "Wiederholt",
       "canceled": "Abgebrochen",
       "compensated": "Rückgängig gemacht"
+    },
+    "preview": {
+      "title": "Formularvorschau",
+      "intro": "Zeigt eine Formulardatei (YAML oder JSON) so, wie Benutzer sie sehen, mit den Optionen ihrer Datenquellen, wie Sie sie sehen dürfen. Prüfen sendet die Werte an dcdash, das sie wie ein abgeschicktes Formular in einem Workflow prüft. Es wird nichts gespeichert.",
+      "source": "Formulardatei",
+      "show": "Anzeigen",
+      "form": "Formular",
+      "empty": "Schreiben oder fügen Sie eine Formulardatei ein und wählen Sie Anzeigen.",
+      "check": "Prüfen",
+      "valid": "Die Werte sind gültig. Ein Workflow bekäme:",
+      "link": "Formularvorschau"
     }
   },
   "forms": {

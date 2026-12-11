@@ -246,6 +246,26 @@ func ParseVersion(name string, content []byte) (*Definition, error) {
 	return d, nil
 }
 
+// FormSourceErrors checks the data sources a form names: they must exist with exactly the
+// parameters it gives them.
+func FormSourceErrors(f *form.Form, specs []formsource.Spec) []error {
+	var errs []error
+	for _, fe := range f.Elements {
+		if fe.Items == nil || fe.Items.Source == "" {
+			continue
+		}
+		i := slices.IndexFunc(specs, func(s formsource.Spec) bool { return s.Name == fe.Items.Source })
+		if i < 0 {
+			errs = append(errs, fmt.Errorf("form %s: %s: the data source %s doesn't exist", f.Name, fe.Name, fe.Items.Source))
+			continue
+		}
+		if err := specs[i].CheckParams(slices.Collect(maps.Keys(fe.Items.Params))); err != nil {
+			errs = append(errs, fmt.Errorf("form %s: %s: %w", f.Name, fe.Name, err))
+		}
+	}
+	return errs
+}
+
 // CheckSources checks the data sources of the forms of the definitions (after CheckForms):
 // each must be one of specs, with exactly its parameters. Definitions with errors are left
 // out.
@@ -255,21 +275,9 @@ func CheckSources(defs []*Definition, specs []formsource.Spec) ([]*Definition, [
 		errs []error
 	)
 	for _, d := range defs {
-		var p problems
+		var p []error
 		for _, name := range slices.Sorted(maps.Keys(d.forms)) {
-			for _, fe := range d.forms[name].Elements {
-				if fe.Items == nil || fe.Items.Source == "" {
-					continue
-				}
-				i := slices.IndexFunc(specs, func(s formsource.Spec) bool { return s.Name == fe.Items.Source })
-				if i < 0 {
-					p.add(nil, "form %s: %s: the data source %s doesn't exist", name, fe.Name, fe.Items.Source)
-					continue
-				}
-				if err := specs[i].CheckParams(slices.Collect(maps.Keys(fe.Items.Params))); err != nil {
-					p.add(nil, "form %s: %s: %v", name, fe.Name, err)
-				}
-			}
+			p = append(p, FormSourceErrors(d.forms[name], specs)...)
 		}
 		if len(p) > 0 {
 			where := d.File

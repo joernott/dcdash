@@ -43,7 +43,7 @@ Who may do what (see [permissions.md](permissions.md#workflows)):
 
 | Permission | Allows |
 |---|---|
-| `workflow:<name>:definition:read` | Seeing the workflow and its file |
+| `workflow:<name>:definition:read` | Seeing the workflow and its file; `workflow:*:definition:read` also opens the form preview |
 | `workflow:<name>:instance:operate` | Starting it; seeing, retrying and canceling one's own instances |
 | `workflow:<name>:instance:admin` | Seeing, retrying and canceling the instances of all users |
 
@@ -244,6 +244,14 @@ A start event or a user task can name a form: `form: <name>` refers to the file
 browser shows it with [Vueform](https://vueform.com); dcdash checks the submitted values
 again with the same rules, so a form can't be bypassed. The design is in
 [ADR 0012](adr/0012-workflow-forms.md).
+
+**Form preview.** Designers with `workflow:*:definition:read` find **Form preview** on the
+workflows page: paste or write a form file, **Show** displays it with the options of its
+data sources (with the designer's permissions), and **Check** sends the values to dcdash,
+which checks them as it checks a submitted form and shows the values a workflow would get.
+Nothing is stored; a form with errors (unknown elements, rules or data sources) is refused
+with the problems by line. `dcdash workflow validate --forms <dir>` checks the files before
+they are deployed.
 
 ```yaml
 title: {en: Onboard hardware, de: Hardware anbinden}

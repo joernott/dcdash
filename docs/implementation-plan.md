@@ -1041,7 +1041,7 @@ changed decision amends the sprints.
   continue an instance after the browser was closed
 - [x] **25.7** Start forms: a workflow can open with a form instead of the generated one
   (24.10)
-- [ ] **25.8** Form preview for designers (permission `workflow:*:definition:read`)
+- [x] **25.8** Form preview for designers (permission `workflow:*:definition:read`)
 - [ ] **25.9** Tests (validation in Go and in the browser, data sources, e2e of a workflow
   with forms) and documentation
 

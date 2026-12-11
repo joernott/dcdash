@@ -4030,6 +4030,38 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/workflow-forms/preview:
+    post:
+      tags: [workflows]
+      operationId: previewWorkflowForm
+      summary: Preview a form
+      description: |
+        For designers with `workflow:*:definition:read` (ADR 0012): parses a form file
+        without a workflow and returns the form to show it; with `values`, checks them as
+        dcdash checks a submitted form (rules, conditions, data sources with the user's
+        permissions) and returns the result. The data sources must exist with their
+        parameters. Nothing is stored or audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkflowFormPreviewRequest" }
+      responses:
+        "200":
+          description: The form, and with values the result of the check.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowFormPreview" }
+        "400":
+          description: "invalid_form: the file is not a valid form (the message names the problems)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default:
+          $ref: "#/components/responses/Error"
+
   /api/v1/form-sources/{source}:
     get:
       tags: [workflows]
@@ -6557,6 +6589,30 @@ components:
       properties:
         values: { type: object, additionalProperties: true, description: The values of the form by field. }
 
+    WorkflowFormPreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content: { type: string, description: The form file (YAML or JSON). }
+        values:
+          type: object
+          additionalProperties: true
+          description: Values to check with the form, as the browser submits them.
+    WorkflowFormPreview:
+      type: object
+      required: [form, checked]
+      properties:
+        form: { $ref: "#/components/schemas/WorkflowForm" }
+        checked: { type: boolean, description: Whether values were checked. }
+        values:
+          type: object
+          additionalProperties: true
+          description: The checked values as a workflow would get them (hidden fields empty).
+        errors:
+          type: array
+          items: { $ref: "#/components/schemas/FormFieldError" }
+          description: What is wrong with the values, by field.
     WorkflowForm:
       type: object
       required: [name, elements]

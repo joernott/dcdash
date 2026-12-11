@@ -13,8 +13,16 @@ export function fieldMessages(
   err: unknown,
 ): Record<string, string> | null {
   if (!(err instanceof ApiError) || err.fields.length === 0) return null
+  return messagesOf(i18n, err.fields)
+}
+
+/** The messages of field errors by field name. */
+export function messagesOf(
+  i18n: Pick<Composer, 't'>,
+  fields: readonly { field: string; code: string; rule?: string }[],
+): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const f of err.fields) {
+  for (const f of fields) {
     out[f.field] = i18n.t(`forms.errors.${f.code}`, { rule: f.rule ?? '', field: f.field })
   }
   return out

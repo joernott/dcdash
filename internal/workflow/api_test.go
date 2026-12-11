@@ -15,8 +15,10 @@ import (
 
 	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/formsource"
 	"github.com/joernott/dcdash/internal/rbac"
 	"github.com/joernott/dcdash/internal/session"
+	"github.com/joernott/dcdash/internal/workflow/form"
 )
 
 func (d testDefs) Definitions() []*Definition {
@@ -48,6 +50,7 @@ var apiUsers = map[string][]string{
 	"carol": {"workflow:*:instance:admin", "workflow:*:definition:read"},
 	"frank": {"workflow:ask:instance:operate"},
 	"grace": {"workflow:start:instance:operate", "workflow:ask:instance:operate"},
+	"hank":  {"workflow:*:definition:read", "workflow:ask:instance:operate"},
 	"dave":  {"workflow:user:definition:read"},
 	"eve":   {"dns:*:*:read"},
 }
@@ -416,4 +419,49 @@ func TestAPIStartForm(t *testing.T) {
 		t.Errorf("start: %d %s %+v", st, code, inst)
 	}
 	a.settle()
+}
+
+// testSourceRegistry offers the specs of the test source to the preview.
+type testSourceRegistry struct{ testFormSources }
+
+func (testSourceRegistry) Specs() []formsource.Spec { return []formsource.Spec{{Name: "test.hosts"}} }
+
+func TestAPIPreview(t *testing.T) {
+	a := serveAPI(t, newTestEnv(t, "user", wfAPI), testSourceRegistry{})
+	const path = "/api/v1/workflow-forms/preview"
+	var shown struct {
+		Form struct {
+			Name     string         `json:"name"`
+			Elements map[string]any `json:"elements"`
+		} `json:"form"`
+		Checked bool `json:"checked"`
+	}
+	if st, code := a.do(t, "hank", "POST", path, PreviewBody{Content: formDetails}, &shown); st != http.StatusOK ||
+		shown.Form.Name != "preview" || shown.Checked || len(shown.Form.Elements) != 3 {
+		t.Fatalf("preview: %d %s %+v", st, code, shown)
+	}
+	var p Preview
+	a.do(t, "hank", "POST", path, PreviewBody{Content: formDetails, Values: map[string]any{"size": 12, "host": "h9"}}, &p)
+	if !p.Checked || p.Values != nil || len(p.Errors) != 2 || p.Errors[0].Field != "size" || p.Errors[1].Code != form.CodeOption {
+		t.Errorf("invalid values: %+v", p)
+	}
+	p = Preview{}
+	a.do(t, "hank", "POST", path, PreviewBody{Content: formDetails, Values: map[string]any{"size": "3", "host": "h2"}}, &p)
+	if !p.Checked || len(p.Errors) != 0 || p.Values["size"] != 3.0 || p.Values["host"] != "h2" {
+		t.Errorf("valid values: %+v", p)
+	}
+	for _, c := range []struct {
+		user, content string
+		status        int
+		code          string
+	}{
+		{"hank", "elements:\n  x: {type: nope}\n", http.StatusBadRequest, "invalid_form"},
+		{"hank", "elements:\n  x: {type: select, items: {source: nope}}\n", http.StatusBadRequest, "invalid_form"},
+		{"dave", formDetails, http.StatusForbidden, "forbidden"},
+		{"alice", formDetails, http.StatusForbidden, "forbidden"},
+	} {
+		if st, code := a.do(t, c.user, "POST", path, PreviewBody{Content: c.content}, nil); st != c.status || code != c.code {
+			t.Errorf("%s %q: %d %s", c.user, c.content, st, code)
+		}
+	}
 }

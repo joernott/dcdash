@@ -9,6 +9,8 @@ import { errorMessage } from '@/api/errors'
 import DataTable from '@/components/ui/DataTable.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import { PERMISSIONS } from '@/auth/permissions'
+import { useSessionStore } from '@/stores/session'
 import {
   localized,
   stateStatus,
@@ -19,6 +21,7 @@ import {
 
 const i18n = useI18n()
 const { t, d, locale } = i18n
+const session = useSessionStore()
 
 const workflows = ref<WorkflowInfo[]>([])
 const instances = ref<WorkflowInstance[]>([])
@@ -105,7 +108,16 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-6">
-    <h1 class="text-2xl font-semibold">{{ t('nav.workflows') }}</h1>
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <h1 class="text-2xl font-semibold">{{ t('nav.workflows') }}</h1>
+      <RouterLink
+        v-if="session.can(PERMISSIONS.workflowDefinitionsRead)"
+        :to="{ name: 'workflow-form-preview' }"
+        class="text-sm text-primary underline"
+      >
+        {{ t('workflows.preview.link') }}
+      </RouterLink>
+    </div>
     <p v-if="error" role="alert" class="text-danger">{{ error }}</p>
 
     <section v-if="tasks.length > 0" aria-labelledby="workflow-tasks" class="flex flex-col gap-3">
