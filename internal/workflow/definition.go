@@ -114,6 +114,57 @@ type Element struct {
 
 	// Line is the line of the element in its file, for error messages.
 	Line int `yaml:"-"`
+
+	// The compiled expressions (expr.go).
+	input  evaluator
+	output map[string]evaluator
+	until  *condition
+}
+
+// EvalInput evaluates the input mapping of a service task or call activity.
+func (e *Element) EvalInput(env Env) (map[string]any, error) {
+	if e.input == nil {
+		return map[string]any{}, nil
+	}
+	v, err := e.input(env)
+	if err != nil {
+		return nil, fmt.Errorf("%s: input: %w", e.ID, err)
+	}
+	return v.(map[string]any), nil
+}
+
+// EvalOutput evaluates the output mapping with the result of an action or a called
+// workflow; it returns the instance variables to set.
+func (e *Element) EvalOutput(env Env, result any) (map[string]any, error) {
+	out := make(map[string]any, len(e.output))
+	if len(e.output) == 0 {
+		return out, nil
+	}
+	withResult := make(Env, len(env)+1)
+	for k, v := range env {
+		withResult[k] = v
+	}
+	withResult[VarResult] = result
+	for name, ev := range e.output {
+		v, err := ev(withResult)
+		if err != nil {
+			return nil, fmt.Errorf("%s: output %s: %w", e.ID, name, err)
+		}
+		out[name] = v
+	}
+	return out, nil
+}
+
+// EvalUntil evaluates the condition that ends a polling timer.
+func (e *Element) EvalUntil(env Env) (bool, error) {
+	if e.until == nil {
+		return true, nil
+	}
+	ok, err := e.until.Eval(env)
+	if err != nil {
+		return false, fmt.Errorf("%s: until: %w", e.ID, err)
+	}
+	return ok, nil
 }
 
 // Flow is an outgoing flow of an exclusive gateway: taken if When is true; the Default
@@ -122,6 +173,17 @@ type Flow struct {
 	To      string `yaml:"to"`
 	When    string `yaml:"when"`
 	Default bool   `yaml:"default"`
+
+	when *condition
+}
+
+// Taken evaluates the condition of the flow; the default flow is never taken by its
+// condition.
+func (f *Flow) Taken(env Env) (bool, error) {
+	if f.when == nil {
+		return false, nil
+	}
+	return f.when.Eval(env)
 }
 
 // Text is a text in several languages: {en: ..., de: ...}. A plain string is English.

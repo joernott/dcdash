@@ -131,7 +131,73 @@ func (d *Definition) validate() error {
 	if len(p) == 0 {
 		d.validateGraph(&p)
 	}
+	if len(p) == 0 {
+		d.compileExpressions(&p)
+	}
 	return errors.Join(p...)
+}
+
+// compileExpressions checks the names of the output variables and compiles all
+// expressions. Expressions may only use the reserved names and the variables set by an
+// output mapping, until forms define their fields (Sprint 25): with a form, any name is
+// accepted.
+func (d *Definition) compileExpressions(p *problems) {
+	c := compiler{}
+	for i := range d.Elements {
+		e := &d.Elements[i]
+		if e.Form != "" {
+			c.open = true
+		}
+		for name := range e.Output {
+			if err := validVarName(name); err != nil {
+				p.add(e, "output %s: %v", name, err)
+			} else if !slices.Contains(c.known, name) {
+				c.known = append(c.known, name)
+			}
+		}
+	}
+	if len(*p) > 0 {
+		return
+	}
+	for i := range d.Elements {
+		e := &d.Elements[i]
+		if e.Input != nil {
+			ev, err := c.value(map[string]any(e.Input), false)
+			if err != nil {
+				p.add(e, "input: %v", err)
+			}
+			e.input = ev
+		}
+		for name, src := range e.Output {
+			ev, err := c.template(src, true)
+			if err != nil {
+				p.add(e, "output %s: %v", name, err)
+				continue
+			}
+			if e.output == nil {
+				e.output = map[string]evaluator{}
+			}
+			e.output[name] = ev
+		}
+		if e.Until != "" {
+			cond, err := c.condition(e.Until)
+			if err != nil {
+				p.add(e, "until: %v", err)
+			}
+			e.until = cond
+		}
+		for j := range e.Flows {
+			f := &e.Flows[j]
+			if f.When == "" {
+				continue
+			}
+			cond, err := c.condition(f.When)
+			if err != nil {
+				p.add(e, "flows[%d].when: %v", j, err)
+			}
+			f.when = cond
+		}
+	}
 }
 
 // validate checks the fields of an element by its type.

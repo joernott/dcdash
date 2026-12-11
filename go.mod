@@ -6,6 +6,7 @@ require (
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/bodgit/tsig v1.3.1
 	github.com/cloudflare/cloudflare-go/v6 v6.10.0
+	github.com/expr-lang/expr v1.18.2
 	github.com/go-acme/lego/v5 v5.10.0
 	github.com/go-git/go-git/v5 v5.19.4
 	github.com/go-ldap/ldap/v3 v3.4.15

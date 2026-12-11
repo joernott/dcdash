@@ -982,7 +982,9 @@ changed decision amends the sprints.
   (no external URLs), license in the third-party notices; check accessibility (axe) of
   every element in both themes
 - [ ] **25.2** Form definitions in `/etc/dcdash/forms` (YAML/JSON, Vueform schema), allowed
-  elements and validation rules, labels per language, loader, `validate`
+  elements and validation rules, labels per language, loader, `validate`; the form fields
+  become known variables, so that expressions in workflows with forms are checked for
+  unknown names too (until then they accept any name, 24.4)
 - [ ] **25.3** User tasks: a form per task for the user who started the instance, variables
   from the form (secret fields encrypted), default values from expressions
 - [ ] **25.4** Server-side validation of the submitted data with the rules of the form
