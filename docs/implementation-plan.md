@@ -58,6 +58,7 @@ These apply to every task:
 | 24 | `sprint/24-workflow-engine` | Workflow engine: BPMN subset in YAML/JSON, action registry, persistent instances | v0.11.0 | planning |
 | 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | planned |
 | 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view, **v0.11.0** | v0.11.0 | planned |
+| 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events, **v0.12.0** | v0.12.0 | planned |
 
 ---
 
@@ -830,7 +831,7 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
 
 ---
 
-## Workflows — design draft (Sprints 24–26)
+## Workflows — design draft (Sprints 24–27)
 
 dcdash connects several systems in one task, for example the creation of a guest with its
 NetBox entry, DHCP reservations and DNS records. Today this is hard-coded: the creation job
@@ -838,7 +839,7 @@ NetBox entry, DHCP reservations and DNS records. Today this is hard-coded: the c
 Workflows replace this with processes that an administrator defines in YAML or JSON files,
 using the actions that dcdash offers, and forms (Vueform) that ask the user for input.
 
-Decisions marked **(proposed)** are what Sprints 24–26 assume; **(decided)** ones were
+Decisions marked **(proposed)** are what Sprints 24–27 assume; **(decided)** ones were
 agreed with the user. The open questions below are to be decided before work starts. A
 changed decision amends the sprints.
 
@@ -851,9 +852,12 @@ changed decision amends the sprints.
 - **Elements in the first version (proposed):** start and end event; service task (calls an
   action); user task (shows a form); exclusive gateway (conditions) and parallel gateway
   (fork and join); timer intermediate event (wait, or poll until a condition holds); error
-  boundary event on tasks; compensation (undo actions of completed tasks when a later task
-  fails, for example delete the DNS record when the DHCP reservation fails); call activity
-  (one workflow uses another).
+  boundary event on tasks; compensation; call activity (one workflow uses another).
+- **Compensation (decided, W7):** the designer decides. An action may offer an undo action
+  (delete the DNS record it created, ...), and a task may name its compensation. It runs only
+  where the designer places it, with an error boundary event and a compensation throw
+  event (BPMN semantics: completed tasks are compensated in reverse order). Nothing is
+  undone implicitly; a failure without an error path stops the instance with an incident.
 - **Expressions (proposed):** `expr-lang/expr` (MIT) for conditions and input/output
   mappings, for example `${form.hostname + "." + vars.zone}`. Sandboxed: no functions other
   than a fixed set, a limit on run time and size.
@@ -884,6 +888,30 @@ changed decision amends the sprints.
   the button is shown if the user may start the workflow, and the context becomes the
   start variables. The hard-coded "Create" button and the creation wizard are removed and
   replaced by the shipped `create-guest` workflow in the slot `proxmox.cluster.toolbar`.
+- **Triggers (decided, W3):** besides the manual start (workflows page, UI slots): schedules,
+  API calls (webhooks) and dcdash events (Sprint 27).
+- **Service identity (proposed):** a workflow started by a schedule, a webhook or an event
+  has no user. Its definition names a `run_as` role from the configuration; the actor in the
+  audit log is `workflow:<name>` with the source `system` (like the scheduled backups,
+  19.6). Such workflows cannot contain user tasks, because user tasks belong to the starter
+  (W4); `validate` rejects them.
+- **API tokens (proposed):** dcdash has none yet. Tokens are created by `root` (web
+  interface and CLI), bound to one role, stored hashed, with an expiry and a list of the
+  workflows they may start; every use is audited. Webhooks from systems that sign instead
+  of sending a token (NetBox webhooks) are checked with an HMAC secret.
+- **Events (proposed):** every state change already writes an audit entry with structured
+  data; the events are these audit entries after their action succeeded (`proxmox.guest.delete`,
+  `dns.record.create`, `switch.port.update`, `netbox.*`, ...). A workflow subscribes with the
+  action name and an optional condition. Events caused by a workflow carry its instance ID;
+  a depth limit stops loops.
+- **Diagram (decided, W6):** read-only, drawn by dcdash as SVG like the switch graph (22.1),
+  for a definition and with the live state of an instance. No BPMN XML.
+- **Data sources (decided, W8):** forms can select from Proxmox (clusters, nodes, templates,
+  ISOs, storages, bridges and VLANs, free VMIDs), NetBox (VLANs, prefixes, free IP
+  addresses, sites, tenants, devices), DNS zones, DHCP servers and subnets, directory OUs and
+  groups, projects, switches with their ports and port configuration, firewalls and their
+  aliases. Use case: onboarding new hardware, which finds the device's switch port, sets
+  its VLAN and adds its IP addresses to firewall aliases depending on its purpose.
 - **Persistence (proposed):** instances, tokens, variables and history in SQLite; secret
   variables (passwords from forms) encrypted like the other secrets (3.2) and never shown
   in the history or the audit log. After a restart, waiting instances resume; a service
@@ -904,19 +932,16 @@ changed decision amends the sprints.
 
 - ~~**W1 Actions**~~ decided 2026-12-11: curated registry.
 - ~~**W2 Definitions**~~ decided 2026-12-11: files only.
-- **W3 Triggers:** start by hand only — or also on a schedule, by API call (webhook), or by
-  dcdash events (for example "guest deleted" starts a cleanup workflow)?
+- ~~**W3 Triggers**~~ decided 2026-12-11: schedules, API/webhooks and dcdash events.
 - ~~**W4 Assignment**~~ decided 2026-12-11: the starter only.
 - ~~**W5 Creation wizard**~~ decided 2026-12-11: replaced by `create-guest`; workflows page
   and UI slots.
-- **W6 Diagram:** a read-only diagram of the workflow and the instance's state, drawn like
-  the switch graph (22.1) — is that enough, or is BPMN XML export/import needed to use a
-  modeler such as Camunda Modeler?
-- **W7 Compensation:** undo completed actions automatically when a workflow fails, ask the
-  user, or leave it to the workflow designer?
-- **W8 Dynamic form fields:** which data sources must forms offer for selections
-  (clusters, nodes, templates, storages, bridges/VLANs, free IP addresses from NetBox, DNS
-  zones, DHCP subnets, directory OUs, projects)?
+- ~~**W6 Diagram**~~ decided 2026-12-11: read-only SVG diagram.
+- ~~**W7 Compensation**~~ decided 2026-12-11: the designer decides.
+- ~~**W8 Data sources**~~ decided 2026-12-11: all modules, including switch ports and
+  firewall aliases.
+- **W9 Service identity, API tokens, events:** confirm the proposals above (`run_as` role,
+  no user tasks in triggered workflows, tokens managed by `root`, audit entries as events).
 
 ## Sprint 24 — Workflow engine
 
@@ -930,13 +955,15 @@ changed decision amends the sprints.
 - [ ] **24.5** Action registry: interface (ID, schemas, permission, audit, compensation,
   idempotency, progress), and the first actions: Proxmox guest create, start, stop, delete;
   DNS record create and delete; DHCP reservation create and delete; NetBox write-back of a
-  guest. The existing handlers call the same code
+  guest; switch port configuration (VLANs, description, enable) and MAC search; firewall
+  alias entries add and remove. The existing handlers call the same code
 - [ ] **24.6** Engine: tokens, service tasks, exclusive and parallel gateways, end events,
   error boundary events, timer events, call activities; limits (instances per user, run
   time, loops)
 - [ ] **24.7** Persistence: SQLite migrations for instances, tokens, variables (secrets
   encrypted), history; resume after restart; incidents with retry and cancel
-- [ ] **24.8** Compensation as decided in W7
+- [ ] **24.8** Compensation: undo actions in the registry, compensation of tasks, error
+  boundary events and compensation throw events (W7)
 - [ ] **24.9** API: list definitions, start, list and show instances (history, variables
   without secrets), cancel, retry; permissions and audit; OpenAPI
 - [ ] **24.10** Web interface: "Workflows" page in the navigation with every workflow the user
@@ -959,7 +986,8 @@ changed decision amends the sprints.
 - [ ] **25.4** Server-side validation of the submitted data with the rules of the form
 - [ ] **25.5** Data sources for selections (W8): an API that returns the options with the
   user's permissions, usable from Vueform's `items`; dependent fields (for example the
-  nodes of the chosen cluster)
+  nodes of the chosen cluster, the ports of the chosen switch). Sources: Proxmox, NetBox,
+  DNS, DHCP, directories, projects, switches and ports, firewalls and aliases
 - [ ] **25.6** "My open tasks" on the workflows page: the forms waiting for the user, to
   continue an instance after the browser was closed
 - [ ] **25.7** Start forms: a workflow can open with a form instead of the generated one
@@ -980,10 +1008,31 @@ changed decision amends the sprints.
   NetBox, projects, start) with compensation, in the slot `proxmox.cluster.toolbar`. Remove
   the static "Create" button, the creation wizard and the hard-coded creation job (the
   actions of 24.5 stay); packages install the shipped workflows like `config.d`
-- [ ] **26.3** Further example workflows, for example "delete a guest with its DNS, DHCP and
-  NetBox entries" and "new project: AD group, NetBox tag, VLAN"
-- [ ] **26.4** Diagram of a workflow and of an instance's state as decided in W6
+- [ ] **26.3** Further example workflows: "onboard new hardware" (find the switch port by MAC,
+  set its VLAN by purpose, DHCP reservation, DNS, add the addresses to firewall aliases,
+  NetBox), "delete a guest with its DNS, DHCP and NetBox entries", "new project: AD group,
+  NetBox tag, VLAN"
+- [ ] **26.4** Read-only diagram (SVG, layout like 22.1) of a workflow and of an instance's
+  state (W6); list view as accessible alternative
 - [ ] **26.5** Remaining actions of the registry (all modules)
-- [ ] **26.6** Triggers as decided in W3
-- [ ] **26.7** Manual test of `create-guest` against the real Proxmox, NetBox, Kea and bind9;
+- [ ] **26.6** Manual test of `create-guest` against the real Proxmox, NetBox, Kea and bind9;
   documentation, `CHANGELOG.md`, dependency updates, tag `v0.11.0`
+
+## Sprint 27 — Workflow triggers, release v0.12.0
+
+- [ ] **27.1** Service identity: `run_as` role in workflow definitions, actor
+  `workflow:<name>` with the source `system`; `validate` rejects user tasks in workflows
+  with non-manual triggers (W9)
+- [ ] **27.2** Schedules: cron expressions with time zone, no overlapping runs unless allowed,
+  next and last run on the workflows page
+- [ ] **27.3** API tokens: create (by `root`, web interface and `dcdash token` CLI), bound to a
+  role and to the workflows they may start, stored hashed, expiry, revoke, audit of every use;
+  `POST /api/v1/workflows/{name}/start` with a bearer token, input checked against the input
+  schema
+- [ ] **27.4** Webhooks: per-workflow endpoints with an HMAC secret (for example NetBox
+  webhooks), mapping of the payload to start variables by expressions
+- [ ] **27.5** Events: audit entries of successful actions published to subscribed
+  workflows, with conditions; instance ID in events caused by workflows, depth limit
+- [ ] **27.6** Permissions and audit, tests (schedules, tokens, webhook signatures, event
+  loops), OpenAPI, documentation (`workflows.md`, security, configuration)
+- [ ] **27.7** `CHANGELOG.md`, dependency updates, tag `v0.12.0`
