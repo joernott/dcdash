@@ -6,7 +6,6 @@
 package workflow
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/joernott/dcdash/internal/config"
+	"github.com/joernott/dcdash/internal/workflow/form"
 )
 
 // Element types: the BPMN element names (ADR 0011, "Elements").
@@ -63,6 +63,10 @@ type Definition struct {
 	// joins); boundaries are the boundary events of each task, in file order.
 	incoming   map[string]int
 	boundaries map[string][]string
+	// forms are the forms of the start event and the user tasks (CheckForms); defaults
+	// the default values of the user task forms by element ID and field.
+	forms    map[string]*form.Form
+	defaults map[string]map[string]evaluator
 }
 
 // Content returns the file content of the definition.
@@ -236,56 +240,7 @@ func (f *Flow) Taken(env Env) (bool, error) {
 }
 
 // Text is a text in several languages: {en: ..., de: ...}. A plain string is English.
-type Text map[string]string
-
-// Languages of texts; English is required, the others fall back to it.
-var languages = []string{"en", "de"}
-
-// UnmarshalYAML accepts a string or a mapping of languages.
-func (t *Text) UnmarshalYAML(n *yaml.Node) error {
-	if n.Kind == yaml.ScalarNode {
-		*t = Text{"en": n.Value}
-		return nil
-	}
-	m := map[string]string{}
-	if err := n.Decode(&m); err != nil {
-		return err
-	}
-	*t = m
-	return nil
-}
-
-// In returns the text in a language, or the English one.
-func (t Text) In(lang string) string {
-	if s, ok := t[lang]; ok && s != "" {
-		return s
-	}
-	return t["en"]
-}
-
-// maxTextLength limits titles, names and descriptions.
-const maxTextLength = 500
-
-func (t Text) validate(required bool) error {
-	if len(t) == 0 {
-		if required {
-			return errors.New("required")
-		}
-		return nil
-	}
-	for lang, s := range t {
-		if !slices.Contains(languages, lang) {
-			return fmt.Errorf("unknown language %q (en, de)", lang)
-		}
-		if len(s) > maxTextLength {
-			return fmt.Errorf("%s: at most %d characters", lang, maxTextLength)
-		}
-	}
-	if t["en"] == "" {
-		return errors.New("the English text (en) is required")
-	}
-	return nil
-}
+type Text = form.Text
 
 // Targets are element IDs: one as a string, or a list.
 type Targets []string

@@ -24,6 +24,8 @@ export interface FormElement {
   info?: Text
   description?: Text
   placeholder?: Text
+  /** The text next to a checkbox or toggle. */
+  text?: Text
   default?: unknown
   rules?: string[]
   items?: Record<string, Text> | FormItem[] | ItemSource
@@ -102,7 +104,7 @@ export function toVueform(
   const schema: Record<string, VueformElement> = {}
   for (const [name, el] of Object.entries(form.elements)) {
     const out: VueformElement = { type: el.type }
-    for (const key of ['label', 'info', 'description', 'placeholder', 'content'] as const) {
+    for (const key of ['label', 'info', 'description', 'placeholder', 'text', 'content'] as const) {
       const v = text(el[key], locale)
       if (v !== undefined) out[key] = v
     }

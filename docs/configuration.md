@@ -561,13 +561,14 @@ Projects group objects with a tag, the project name. See [projects.md](projects.
 
 Workflows are processes that combine the actions of dcdash, defined in files. The file
 format, the elements and the actions are described in [workflows.md](workflows.md), the design
-in [ADR 0011](adr/0011-workflow-engine.md). Secret start variables are encrypted with
-`security.encryption_key`.
+in [ADR 0011](adr/0011-workflow-engine.md) and [ADR 0012](adr/0012-workflow-forms.md) (forms).
+Secret start variables and secret form fields are encrypted with `security.encryption_key`.
 
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `workflows.dir` | string | `/etc/dcdash/workflows` | Directory with one file `<name>.yaml` or `<name>.json` per workflow. A missing directory means no workflows. Invalid files are skipped and shown on the overview page; `dcdash workflow validate` checks them. |
-| `workflows.reload_interval` | duration | `1m` | How often the directory is read again. `0` reads it only at startup. Must not be negative. Running workflows keep the version they started with. |
+| `workflows.forms_dir` | string | `/etc/dcdash/forms` | Directory with one file `<name>.yaml` or `<name>.json` per form of a start event or user task. A missing directory means no forms; workflows that use one are invalid. |
+| `workflows.reload_interval` | duration | `1m` | How often the directories of workflows and forms are read again. `0` reads them only at startup. Must not be negative. Running workflows keep the version (with its forms) they started with. |
 | `workflows.max_instances` | int | `200` | Instances that haven't ended (running, waiting or with an incident), in total; starting another one is refused. |
 | `workflows.max_instances_per_user` | int | `10` | The same per user who started them; at most `max_instances`. |
 | `workflows.max_steps` | int | `1000` | Elements an instance may enter, against endless loops; then the instance gets an incident. At least `10`. |

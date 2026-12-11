@@ -94,10 +94,10 @@ func (p *problems) add(e *Element, format string, args ...any) {
 // validate checks a parsed definition and indexes its elements. It reports all problems.
 func (d *Definition) validate() error {
 	var p problems
-	if err := d.Title.validate(true); err != nil {
+	if err := d.Title.Validate(true); err != nil {
 		p.add(nil, "title: %v", err)
 	}
-	if err := d.Description.validate(false); err != nil {
+	if err := d.Description.Validate(false); err != nil {
 		p.add(nil, "description: %v", err)
 	}
 	if d.Input != nil {
@@ -132,20 +132,20 @@ func (d *Definition) validate() error {
 		d.validateGraph(&p)
 	}
 	if len(p) == 0 {
-		d.compileExpressions(&p)
+		d.compileExpressions(&p, nil)
 	}
 	return errors.Join(p...)
 }
 
 // compileExpressions checks the names of the output variables and compiles all
-// expressions. Expressions may only use the reserved names and the variables set by an
-// output mapping, until forms define their fields (Sprint 25): with a form, any name is
-// accepted.
-func (d *Definition) compileExpressions(p *problems) {
-	c := compiler{}
+// expressions. Expressions may only use the reserved names, the variables set by an output
+// mapping and the fields of the forms of user tasks. Without the forms (fields is nil), a
+// definition that uses forms accepts any name; CheckForms compiles it again with them.
+func (d *Definition) compileExpressions(p *problems, fields []string) compiler {
+	c := compiler{known: slices.Clone(fields)}
 	for i := range d.Elements {
 		e := &d.Elements[i]
-		if e.Form != "" {
+		if e.Form != "" && fields == nil {
 			c.open = true
 		}
 		for name := range e.Output {
@@ -157,7 +157,7 @@ func (d *Definition) compileExpressions(p *problems) {
 		}
 	}
 	if len(*p) > 0 {
-		return
+		return c
 	}
 	for i := range d.Elements {
 		e := &d.Elements[i]
@@ -198,6 +198,7 @@ func (d *Definition) compileExpressions(p *problems) {
 			f.when = cond
 		}
 	}
+	return c
 }
 
 // validate checks the fields of an element by its type.
@@ -217,7 +218,7 @@ func (e *Element) validate(p *problems) {
 			p.add(e, "%s: not allowed on a %s", f, e.Type)
 		}
 	}
-	if err := e.Name.validate(false); err != nil {
+	if err := e.Name.Validate(false); err != nil {
 		p.add(e, "name: %v", err)
 	}
 	if e.Type != TypeParallelGateway && len(e.Next) > 1 {

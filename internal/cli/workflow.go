@@ -4,7 +4,9 @@ package cli
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 
 	"github.com/spf13/cobra"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/joernott/dcdash/internal/proxmox"
 	"github.com/joernott/dcdash/internal/switches"
 	"github.com/joernott/dcdash/internal/workflow"
+	"github.com/joernott/dcdash/internal/workflow/form"
 )
 
 func newWorkflowCommand(configPath *string) *cobra.Command {
@@ -24,23 +27,43 @@ func newWorkflowCommand(configPath *string) *cobra.Command {
 		Use:   "workflow",
 		Short: "Workflow utilities",
 	}
-	cmd.AddCommand(&cobra.Command{
+	var formsDir string
+	validate := &cobra.Command{
 		Use:   "validate [file or directory...]",
-		Short: "Check workflow files (default: the directory of workflows.dir)",
-		Long: "Check workflow files without a running dcdash. Without arguments, the files in the\n" +
-			"directory workflows.dir of the configuration are checked. Workflows called by a\n" +
+		Short: "Check workflow and form files (default: the directories of the configuration)",
+		Long: "Check workflow files and their forms without a running dcdash. Without arguments,\n" +
+			"the files in the directories workflows.dir and workflows.forms_dir of the\n" +
+			"configuration are checked. With arguments, the forms are read from --forms; without\n" +
+			"it, the workflows are checked without their forms. Workflows called by a\n" +
 			"callActivity are looked up among the checked files; when single files are given,\n" +
 			"a missing one is only a warning.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			paths, onlyDirs, err := workflowPaths(*configPath, args)
+			paths, onlyDirs, configForms, err := workflowPaths(*configPath, args)
 			if err != nil {
 				return err
 			}
+			if formsDir == "" {
+				formsDir = configForms
+			}
+			out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
 			defs, errs := workflow.LoadFiles(paths)
+			if formsDir != "" {
+				forms, formErrs := form.Load(formsDir)
+				errs = append(errs, formErrs...)
+				names := slices.Sorted(maps.Keys(forms))
+				for _, name := range names {
+					f := forms[name]
+					fmt.Fprintf(out, "%s: form %q with %d fields is valid\n", f.File, f.Name, len(f.Fields()))
+				}
+				var formCheckErrs []error
+				defs, formCheckErrs = workflow.CheckForms(defs, forms)
+				errs = append(errs, formCheckErrs...)
+			} else if slices.ContainsFunc(defs, usesForms) {
+				fmt.Fprintln(errOut, "Warning: forms not checked; give their directory with --forms")
+			}
 			defs, actionErrs := workflow.CheckActions(defs, actionSpecs())
 			errs = append(errs, actionErrs...)
 			_, callErrs := workflow.CheckCalls(defs, false)
-			out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
 			for _, err := range errs {
 				fmt.Fprintln(errOut, "Error:", err)
 			}
@@ -58,14 +81,16 @@ func newWorkflowCommand(configPath *string) *cobra.Command {
 				if onlyDirs {
 					n += len(callErrs)
 				}
-				return fmt.Errorf("%d invalid workflow files", n)
+				return fmt.Errorf("%d invalid workflow or form files", n)
 			}
 			if len(paths) == 0 {
 				fmt.Fprintln(out, "no workflow files found")
 			}
 			return nil
 		},
-	})
+	}
+	validate.Flags().StringVar(&formsDir, "forms", "", "directory of the forms (default with arguments: none)")
+	cmd.AddCommand(validate)
 	return cmd
 }
 
@@ -83,20 +108,21 @@ func actionSpecs() action.Specs {
 }
 
 // workflowPaths returns the files to check: those of the arguments (directories are
-// listed), or of workflows.dir. onlyDirs is false if a single file was given.
-func workflowPaths(configPath string, args []string) (paths []string, onlyDirs bool, err error) {
+// listed), or of workflows.dir with workflows.forms_dir as formsDir. onlyDirs is false if a
+// single file was given.
+func workflowPaths(configPath string, args []string) (paths []string, onlyDirs bool, formsDir string, err error) {
 	if len(args) == 0 {
 		cfg, _, err := config.Load(configPath)
 		if err != nil {
-			return nil, false, err
+			return nil, false, "", err
 		}
-		args = []string{cfg.Workflows.Dir}
+		args, formsDir = []string{cfg.Workflows.Dir}, cfg.Workflows.FormsDir
 	}
 	onlyDirs = true
 	for _, a := range args {
 		info, err := os.Stat(a)
 		if err != nil {
-			return nil, false, err
+			return nil, false, "", err
 		}
 		if !info.IsDir() {
 			paths, onlyDirs = append(paths, a), false
@@ -104,9 +130,14 @@ func workflowPaths(configPath string, args []string) (paths []string, onlyDirs b
 		}
 		files, err := workflow.Files(a)
 		if err != nil {
-			return nil, false, err
+			return nil, false, "", err
 		}
 		paths = append(paths, files...)
 	}
-	return paths, onlyDirs, nil
+	return paths, onlyDirs, formsDir, nil
+}
+
+// usesForms reports whether a workflow has a form on its start event or a user task.
+func usesForms(d *workflow.Definition) bool {
+	return slices.ContainsFunc(d.Elements, func(e workflow.Element) bool { return e.Form != "" })
 }

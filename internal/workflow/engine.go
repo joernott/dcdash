@@ -1137,7 +1137,7 @@ func (e *Engine) version(ctx context.Context, hash string) (*Definition, error) 
 		e.versions[hash] = d
 		return d, nil
 	}
-	d, err := Parse(name, content)
+	d, err := ParseVersion(name, content)
 	if err != nil {
 		return nil, err
 	}

@@ -1026,7 +1026,7 @@ changed decision amends the sprints.
   every element in both themes
   - [ ] **25.1.1** The axe check of every element in both themes runs in the browser tests
     with a start form that has all of them (25.9): forms are shown from 25.7 on
-- [ ] **25.2** Form definitions in `/etc/dcdash/forms` (YAML/JSON, Vueform schema), allowed
+- [x] **25.2** Form definitions in `/etc/dcdash/forms` (YAML/JSON, Vueform schema), allowed
   elements and validation rules, labels per language, loader, `validate`; the form fields
   become known variables, so that expressions in workflows with forms are checked for
   unknown names too (until then they accept any name, 24.4)

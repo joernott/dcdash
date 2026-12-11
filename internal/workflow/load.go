@@ -20,6 +20,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/joernott/dcdash/internal/action"
+	"github.com/joernott/dcdash/internal/workflow/form"
 )
 
 // maxFileSize limits a workflow file.
@@ -34,10 +35,11 @@ var namePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`)
 // ValidName reports whether s is a valid workflow name.
 func ValidName(s string) bool { return namePattern.MatchString(s) }
 
-// Load reads the workflow files of dir. Invalid files are skipped and returned as errors,
-// also files that use an action that cat doesn't know or call a workflow that doesn't
-// exist. A missing directory is no error.
-func Load(dir string, cat action.Catalog) ([]*Definition, []error) {
+// Load reads the workflow files of dir and the forms of formsDir. Invalid files are
+// skipped and returned as errors, also workflows that use a form that doesn't exist, an
+// action that cat doesn't know or call a workflow that doesn't exist. A missing directory
+// is no error.
+func Load(dir, formsDir string, cat action.Catalog) ([]*Definition, []error) {
 	paths, err := Files(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -46,9 +48,11 @@ func Load(dir string, cat action.Catalog) ([]*Definition, []error) {
 		return nil, []error{fmt.Errorf("workflows: %w", err)}
 	}
 	defs, errs := LoadFiles(paths)
+	forms, formErrs := form.Load(formsDir)
+	defs, checkErrs := CheckForms(defs, forms)
 	defs, actionErrs := CheckActions(defs, cat)
 	defs, callErrs := CheckCalls(defs, true)
-	return defs, append(append(errs, actionErrs...), callErrs...)
+	return defs, slices.Concat(errs, formErrs, checkErrs, actionErrs, callErrs)
 }
 
 // CheckActions checks the actions of the service tasks against a catalog: they must exist,

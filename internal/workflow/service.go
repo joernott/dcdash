@@ -39,7 +39,7 @@ func New(cfg config.Workflows, actions action.Catalog, log zerolog.Logger) *Serv
 // Reload reads the workflow files again. Running instances keep the version they started
 // with; new ones use the reloaded definitions.
 func (s *Service) Reload() {
-	defs, errs := Load(s.cfg.Dir, s.actions)
+	defs, errs := Load(s.cfg.Dir, s.cfg.FormsDir, s.actions)
 	msgs := make([]string, 0, len(errs))
 	for _, err := range errs {
 		msgs = append(msgs, err.Error())

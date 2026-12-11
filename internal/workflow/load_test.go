@@ -50,7 +50,7 @@ func TestLoad(t *testing.T) {
 		"notes.txt":     "not read",
 		"sub/c.yaml":    minimal,
 	})
-	defs, errs := Load(dir, action.Specs{})
+	defs, errs := Load(dir, filepath.Join(dir, "forms"), action.Specs{})
 	var names []string
 	for _, d := range defs {
 		names = append(names, d.Name)
@@ -75,7 +75,7 @@ func TestLoad(t *testing.T) {
 }
 
 func TestLoadMissingDirectory(t *testing.T) {
-	defs, errs := Load(filepath.Join(t.TempDir(), "none"), action.Specs{})
+	defs, errs := Load(filepath.Join(t.TempDir(), "none"), "", action.Specs{})
 	if defs != nil || errs != nil {
 		t.Errorf("got %v, %v", defs, errs)
 	}
