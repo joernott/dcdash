@@ -1,0 +1,807 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package workflow
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/rs/zerolog"
+
+	"github.com/joernott/dcdash/internal/action"
+	"github.com/joernott/dcdash/internal/audit"
+	"github.com/joernott/dcdash/internal/config"
+	"github.com/joernott/dcdash/internal/rbac"
+	"github.com/joernott/dcdash/internal/store"
+)
+
+// fakeClock is the engine's clock in the tests.
+type fakeClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *fakeClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *fakeClock) Add(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = c.t.Add(d)
+}
+
+// testActions are the actions of the tests.
+type testActions struct {
+	mu sync.Mutex
+	// fails makes the next runs of test.item.fail fail with the code.
+	fails []string
+	count int
+	// release ends the blocking actions.
+	release chan struct{}
+	calls   map[string]int
+	reg     *action.Registry
+}
+
+type itemIn struct {
+	Value any    `json:"value,omitempty"`
+	Name  string `json:"name,omitempty"`
+	Code  string `json:"code,omitempty"`
+}
+
+type itemOut struct {
+	Value any `json:"value"`
+	N     int `json:"n"`
+}
+
+func newTestActions() *testActions {
+	ta := &testActions{release: make(chan struct{}), calls: map[string]int{}, reg: action.NewRegistry()}
+	bind := func(id string, idempotent bool, undo string, run func(ctx context.Context, rc action.RunContext, in itemIn) (itemOut, error)) action.Action {
+		return action.Bind(action.Spec{ID: id, Description: id, Input: itemIn{}, Output: itemOut{}, Idempotent: idempotent, Undo: undo},
+			func(ctx context.Context, rc action.RunContext, in itemIn) (itemOut, error) {
+				ta.mu.Lock()
+				ta.calls[id]++
+				ta.mu.Unlock()
+				if rc.Subject == nil || rc.Audit.Details["workflowInstance"] == nil {
+					return itemOut{}, errors.New("no subject or instance")
+				}
+				return run(ctx, rc, in)
+			})
+	}
+	echo := func(_ context.Context, _ action.RunContext, in itemIn) (itemOut, error) {
+		return itemOut{Value: in.Value}, nil
+	}
+	block := func(ctx context.Context, rc action.RunContext, in itemIn) (itemOut, error) {
+		rc.Report("blocking")
+		select {
+		case <-ctx.Done():
+			return itemOut{}, ctx.Err()
+		case <-ta.release:
+			return itemOut{Value: in.Value}, nil
+		}
+	}
+	create := action.WithUndo(bind("test.item.create", false, "test.item.delete", echo), func(in itemIn, out itemOut) (any, error) {
+		return itemIn{Name: in.Name}, nil
+	})
+	ta.reg.Register(
+		bind("test.item.echo", true, "", echo),
+		bind("test.item.fail", true, "", func(_ context.Context, _ action.RunContext, in itemIn) (itemOut, error) {
+			ta.mu.Lock()
+			defer ta.mu.Unlock()
+			if len(ta.fails) > 0 {
+				code := ta.fails[0]
+				ta.fails = ta.fails[1:]
+				return itemOut{}, action.Errorf(code, "failed with %s", code)
+			}
+			return itemOut{Value: "ok"}, nil
+		}),
+		bind("test.item.count", true, "", func(context.Context, action.RunContext, itemIn) (itemOut, error) {
+			ta.mu.Lock()
+			defer ta.mu.Unlock()
+			ta.count++
+			return itemOut{N: ta.count}, nil
+		}),
+		bind("test.item.block", false, "", block),
+		bind("test.item.wait", true, "", block),
+		create,
+		bind("test.item.delete", true, "", echo),
+	)
+	return ta
+}
+
+func (ta *testActions) failNext(codes ...string) {
+	ta.mu.Lock()
+	defer ta.mu.Unlock()
+	ta.fails = append(ta.fails, codes...)
+}
+
+func (ta *testActions) called(id string) int {
+	ta.mu.Lock()
+	defer ta.mu.Unlock()
+	return ta.calls[id]
+}
+
+// testDefs are the loaded workflows of the tests.
+type testDefs map[string]*Definition
+
+func (d testDefs) Get(name string) (*Definition, bool) {
+	def, ok := d[name]
+	return def, ok
+}
+
+// testIdentity gives every starter all permissions, or fails with err.
+type testIdentity struct {
+	mu  sync.Mutex
+	err error
+}
+
+func (i *testIdentity) Subject(_ context.Context, s Starter) (*rbac.Subject, error) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	if i.err != nil {
+		return nil, i.err
+	}
+	set, _ := rbac.ParseSet([]string{"*:*:*:admin"})
+	return &rbac.Subject{Username: s.Username, Permissions: set}, nil
+}
+
+type testEnv struct {
+	e        *Engine
+	store    *MemoryStore
+	acts     *testActions
+	clock    *fakeClock
+	defs     testDefs
+	identity *testIdentity
+	audit    *audit.Log
+}
+
+var testStarter = Starter{Username: "alice", DisplayName: "Alice", Source: "ldap"}
+
+func testConfig() config.Workflows {
+	return config.Workflows{MaxInstances: 5, MaxInstancesPerUser: 3, MaxSteps: 50, MaxLifetime: config.Duration(24 * time.Hour),
+		Retention: config.Duration(48 * time.Hour)}
+}
+
+// newTestEnv parses the workflows, given as name and YAML.
+func newTestEnv(t *testing.T, workflows ...string) *testEnv {
+	t.Helper()
+	env := &testEnv{store: NewMemoryStore(), acts: newTestActions(), clock: &fakeClock{t: time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC)},
+		defs: testDefs{}, identity: &testIdentity{}}
+	for i := 0; i < len(workflows); i += 2 {
+		d, err := Parse(workflows[i], []byte(workflows[i+1]))
+		if err != nil {
+			t.Fatalf("%s: %v", workflows[i], err)
+		}
+		env.defs[d.Name] = d
+	}
+	st, err := store.Open(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	env.audit = audit.New(st.DB(), zerolog.Nop())
+	env.e = env.newEngine()
+	t.Cleanup(env.stop)
+	return env
+}
+
+func (env *testEnv) newEngine() *Engine {
+	e := NewEngine(testConfig(), env.defs, env.acts.reg, env.identity, env.store, env.audit, zerolog.Nop())
+	e.now, e.retryDelay, e.identityDelay = env.clock.Now, time.Second, time.Minute
+	return e
+}
+
+// stop stops the engine like Run does when dcdash shuts down.
+func (env *testEnv) stop() {
+	env.e.mu.Lock()
+	env.e.closing = true
+	env.e.mu.Unlock()
+	env.e.stop()
+	env.e.wg.Wait()
+}
+
+func (env *testEnv) start(t *testing.T, name string, input map[string]any) Instance {
+	t.Helper()
+	inst, err := env.e.Start(context.Background(), StartRequest{Workflow: name, Input: input, Starter: testStarter,
+		Audit: audit.Entry{Actor: "alice", ActorSource: "ldap", ClientIP: "192.0.2.1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env.settle()
+	return inst
+}
+
+// blocking are the actions that run until the test releases them.
+var blocking = map[string]bool{"test.item.wait": true, "test.item.block": true}
+
+// settle waits until no action runs except the blocking ones.
+func (env *testEnv) settle() {
+	for range 400 {
+		if env.quiet() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	panic("the engine didn't settle")
+}
+
+func (env *testEnv) quiet() bool {
+	e := env.e
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, r := range e.runs {
+		for _, t := range r.tokens {
+			if t.State == TokenRunning && !blocking[r.def.byID[t.Element].Action] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// advance moves the clock and fires what is due.
+func (env *testEnv) advance(d time.Duration) {
+	env.clock.Add(d)
+	env.e.Tick()
+	env.settle()
+}
+
+func (env *testEnv) get(t *testing.T, id string) Snapshot {
+	t.Helper()
+	s, err := env.e.Get(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// path returns the history of an instance as element:event.
+func (env *testEnv) path(t *testing.T, id string) string {
+	t.Helper()
+	h, err := env.store.History(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, x := range h {
+		s := x.Element + ":" + x.Event
+		if x.Code != "" {
+			s += "(" + x.Code + ")"
+		}
+		out = append(out, s)
+	}
+	return strings.Join(out, " ")
+}
+
+func (env *testEnv) audited(t *testing.T, act string) []audit.Entry {
+	t.Helper()
+	l, err := env.audit.Query(context.Background(), audit.Filter{Action: act})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func wantState(t *testing.T, s Snapshot, state string) {
+	t.Helper()
+	if s.Instance.State != state {
+		t.Fatalf("state %s, want %s: tokens %+v", s.Instance.State, state, s.Tokens)
+	}
+}
+
+const wfSequence = `
+title: Sequence
+input:
+  type: object
+  required: [name]
+  properties:
+    name: {type: string}
+elements:
+  - {id: start, type: startEvent, next: echo}
+  - id: echo
+    type: serviceTask
+    action: test.item.echo
+    input: {value: "host-${input.name}"}
+    output: {host: "${result.value}"}
+    next: check
+  - id: check
+    type: exclusiveGateway
+    flows:
+      - {when: 'host == "host-a"', to: a}
+      - {to: other, default: true}
+  - {id: a, type: endEvent}
+  - {id: other, type: endEvent}
+`
+
+func TestSequence(t *testing.T) {
+	env := newTestEnv(t, "seq", wfSequence)
+	inst := env.start(t, "seq", map[string]any{"name": "a"})
+	s := env.get(t, inst.ID)
+	wantState(t, s, StateCompleted)
+	if s.Instance.Vars["host"] != "host-a" || s.Instance.Steps != 4 || s.Instance.Ended.IsZero() {
+		t.Errorf("%+v", s.Instance)
+	}
+	if p := env.path(t, inst.ID); p != "start:entered echo:entered echo:completed check:entered a:entered a:completed" {
+		t.Errorf("path %s", p)
+	}
+	if l := env.audited(t, AuditStart); len(l) != 1 || l[0].ClientIP != "192.0.2.1" || l[0].Details["workflowInstance"] != inst.ID ||
+		l[0].Target != "seq/"+inst.ID {
+		t.Errorf("start audit %+v", l)
+	}
+	if l := env.audited(t, AuditEnd); len(l) != 1 || l[0].Result != audit.ResultSuccess || l[0].Actor != "alice" {
+		t.Errorf("end audit %+v", l)
+	}
+	// The default flow, and the stored version.
+	inst = env.start(t, "seq", map[string]any{"name": "b"})
+	if p := env.path(t, inst.ID); !strings.HasSuffix(p, "other:completed") {
+		t.Errorf("default flow: %s", p)
+	}
+	if name, content, err := env.store.Definition(context.Background(), inst.Version); err != nil || name != "seq" || string(content) != wfSequence {
+		t.Errorf("stored version: %s %v", name, err)
+	}
+
+	// Invalid input and unknown workflows are refused.
+	_, err := env.e.Start(context.Background(), StartRequest{Workflow: "seq", Input: map[string]any{"name": 3}, Starter: testStarter})
+	var ie *InputError
+	if !errors.As(err, &ie) {
+		t.Errorf("invalid input: %v", err)
+	}
+	if _, err := env.e.Start(context.Background(), StartRequest{Workflow: "nope", Starter: testStarter}); !errors.Is(err, ErrUnknownWorkflow) {
+		t.Errorf("unknown: %v", err)
+	}
+}
+
+const wfParallel = `
+title: Parallel
+elements:
+  - {id: start, type: startEvent, next: fork}
+  - {id: fork, type: parallelGateway, next: [one, two]}
+  - {id: one, type: serviceTask, action: test.item.echo, input: {value: 1}, output: {left: "${result.value}"}, next: join}
+  - {id: two, type: serviceTask, action: test.item.echo, input: {value: 2}, output: {right: "${result.value}"}, next: join}
+  - {id: join, type: parallelGateway, next: sum}
+  - {id: sum, type: serviceTask, action: test.item.echo, input: {value: "${left + right}"}, output: {total: "${result.value}"}, next: end}
+  - {id: end, type: endEvent}
+`
+
+func TestParallel(t *testing.T) {
+	env := newTestEnv(t, "par", wfParallel)
+	inst := env.start(t, "par", nil)
+	s := env.get(t, inst.ID)
+	wantState(t, s, StateCompleted)
+	if s.Instance.Vars["total"] != 3 {
+		t.Errorf("vars %+v", s.Instance.Vars)
+	}
+	if p := env.path(t, inst.ID); strings.Count(p, "join:entered") != 2 || strings.Count(p, "join:completed") != 1 ||
+		strings.Count(p, "sum:entered") != 1 {
+		t.Errorf("path %s", p)
+	}
+}
+
+const wfErrors = `
+title: Errors
+elements:
+  - {id: start, type: startEvent, next: task}
+  - {id: task, type: serviceTask, action: test.item.fail, retries: 2, output: {outcome: "${result.value}"}, next: end}
+  - {id: on-conflict, type: boundaryEvent, attached_to: task, event: error, error_code: conflict, next: conflict}
+  - {id: conflict, type: endEvent}
+  - {id: end, type: endEvent}
+`
+
+func TestErrorsRetriesAndIncidents(t *testing.T) {
+	env := newTestEnv(t, "err", wfErrors)
+
+	// A caught error takes the boundary event.
+	env.acts.failNext(action.ErrConflict)
+	inst := env.start(t, "err", nil)
+	wantState(t, env.get(t, inst.ID), StateCompleted)
+	if p := env.path(t, inst.ID); !strings.Contains(p, "task:failed(conflict) on-conflict:entered conflict:entered") {
+		t.Errorf("caught: %s", p)
+	}
+
+	// Retries with a doubling delay, then success.
+	env.acts.failNext(action.ErrUnavailable, action.ErrBackend)
+	inst = env.start(t, "err", nil)
+	s := env.get(t, inst.ID)
+	if s.Tokens[0].State != TokenWaiting || !s.Tokens[0].Due.Equal(env.clock.Now().Add(time.Second)) {
+		t.Fatalf("first retry: %+v", s.Tokens)
+	}
+	env.advance(time.Second)
+	if s := env.get(t, inst.ID); s.Tokens[0].Attempt != 2 || !s.Tokens[0].Due.Equal(env.clock.Now().Add(2*time.Second)) {
+		t.Fatalf("second retry: %+v", s.Tokens)
+	}
+	env.advance(2 * time.Second)
+	wantState(t, env.get(t, inst.ID), StateCompleted)
+
+	// Uncaught errors and exhausted retries are incidents; a retry runs the action again.
+	env.acts.failNext(action.ErrForbidden)
+	inst = env.start(t, "err", nil)
+	s = env.get(t, inst.ID)
+	wantState(t, s, StateIncident)
+	if s.Tokens[0].Error == nil || s.Tokens[0].Error.Code != action.ErrForbidden {
+		t.Errorf("incident: %+v", s.Tokens[0])
+	}
+	if l := env.audited(t, AuditIncident); len(l) != 1 || l[0].Details["code"] != action.ErrForbidden || l[0].Details["element"] != "task" {
+		t.Errorf("incident audit %+v", l)
+	}
+	if err := env.e.Retry(context.Background(), inst.ID, audit.Entry{Actor: "admin", ActorSource: "local"}); err != nil {
+		t.Fatal(err)
+	}
+	env.settle()
+	wantState(t, env.get(t, inst.ID), StateCompleted)
+	if l := env.audited(t, AuditRetry); len(l) != 1 || l[0].Actor != "admin" || l[0].Details["workflowInstance"] != inst.ID {
+		t.Errorf("retry audit %+v", l)
+	}
+	if err := env.e.Retry(context.Background(), inst.ID, audit.Entry{}); !errors.Is(err, ErrEnded) {
+		t.Errorf("retry ended: %v", err)
+	}
+	if err := env.e.Retry(context.Background(), "nope", audit.Entry{}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("retry unknown: %v", err)
+	}
+	env.acts.failNext(action.ErrUnavailable, action.ErrUnavailable, action.ErrUnavailable)
+	inst = env.start(t, "err", nil)
+	env.advance(time.Second)
+	env.advance(2 * time.Second)
+	if s := env.get(t, inst.ID); s.Instance.State != StateIncident || s.Tokens[0].Error.Code != action.ErrUnavailable {
+		t.Errorf("exhausted: %+v", s.Tokens)
+	}
+	if err := env.e.Cancel(context.Background(), inst.ID, audit.Entry{Actor: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	if s := env.get(t, inst.ID); s.Instance.State != StateCanceled || len(s.Tokens) != 0 {
+		t.Errorf("canceled: %+v", s)
+	}
+	if err := env.e.Retry(context.Background(), env.start(t, "err", nil).ID, audit.Entry{}); !errors.Is(err, ErrNoIncident) && !errors.Is(err, ErrEnded) {
+		t.Errorf("no incident: %v", err)
+	}
+}
+
+const wfPoll = `
+title: Poll
+elements:
+  - {id: start, type: startEvent, next: wait-up}
+  - id: wait-up
+    type: serviceTask
+    action: test.item.count
+    poll: {until: result.n >= 3, every: 10s, timeout: 25s}
+    output: {n: "${result.n}"}
+    next: end
+  - {id: slow, type: boundaryEvent, attached_to: wait-up, event: error, error_code: timeout, next: late}
+  - {id: late, type: endEvent}
+  - {id: end, type: endEvent}
+`
+
+func TestEnginePoll(t *testing.T) {
+	env := newTestEnv(t, "poll", wfPoll)
+	inst := env.start(t, "poll", nil)
+	if s := env.get(t, inst.ID); s.Tokens[0].State != TokenWaiting {
+		t.Fatalf("%+v", s.Tokens)
+	}
+	env.advance(5 * time.Second) // not due yet
+	if n := env.acts.called("test.item.count"); n != 1 {
+		t.Errorf("%d runs", n)
+	}
+	env.advance(5 * time.Second)
+	env.advance(10 * time.Second)
+	s := env.get(t, inst.ID)
+	wantState(t, s, StateCompleted)
+	if s.Instance.Vars["n"] != 3 || !strings.HasSuffix(env.path(t, inst.ID), "end:completed") {
+		t.Errorf("%+v %s", s.Instance.Vars, env.path(t, inst.ID))
+	}
+
+	// The timeout is an error with the code timeout.
+	env.acts.count = -10
+	inst = env.start(t, "poll", nil)
+	for range 3 {
+		env.advance(10 * time.Second)
+	}
+	if p := env.path(t, inst.ID); !strings.Contains(p, "wait-up:failed(timeout) slow:entered late:entered") {
+		t.Errorf("timeout: %s", p)
+	}
+}
+
+const wfTimers = `
+title: Timers
+elements:
+  - {id: start, type: startEvent, next: pause}
+  - {id: pause, type: intermediateTimerEvent, wait: 5m, next: work}
+  - {id: work, type: serviceTask, action: test.item.wait, next: end}
+  - {id: too-long, type: boundaryEvent, attached_to: work, event: timer, after: 1h, next: aborted}
+  - {id: aborted, type: endEvent}
+  - {id: end, type: endEvent}
+`
+
+func TestTimers(t *testing.T) {
+	env := newTestEnv(t, "timers", wfTimers)
+	inst := env.start(t, "timers", nil)
+	env.advance(4 * time.Minute)
+	if s := env.get(t, inst.ID); s.Tokens[0].Element != "pause" {
+		t.Fatalf("%+v", s.Tokens)
+	}
+	env.advance(time.Minute)
+	if s := env.get(t, inst.ID); s.Tokens[0].Element != "work" || s.Tokens[0].State != TokenRunning {
+		t.Fatalf("%+v", s.Tokens)
+	}
+	// The running action reports its progress.
+	waitFor(t, func() bool { return env.get(t, inst.ID).Tokens[0].Progress == "blocking" })
+	// The timer boundary event interrupts the task.
+	env.advance(time.Hour)
+	s := env.get(t, inst.ID)
+	wantState(t, s, StateCompleted)
+	if p := env.path(t, inst.ID); !strings.Contains(p, "work:interrupted too-long:entered aborted:entered") {
+		t.Errorf("path %s", p)
+	}
+}
+
+func waitFor(t *testing.T, cond func() bool) {
+	t.Helper()
+	for range 200 {
+		if cond() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("condition not reached")
+}
+
+const wfChild = `
+title: Child
+input: {type: object, properties: {n: {type: integer}}}
+elements:
+  - {id: start, type: startEvent, next: double}
+  - {id: double, type: serviceTask, action: test.item.echo, input: {value: "${input.n * 2}"}, output: {doubled: "${result.value}"}, next: end}
+  - {id: end, type: endEvent}
+`
+
+const wfParent = `
+title: Parent
+elements:
+  - {id: start, type: startEvent, next: call}
+  - {id: call, type: callActivity, workflow: child, input: {n: 21}, output: {answer: "${result.doubled}"}, next: end}
+  - {id: end, type: endEvent}
+`
+
+const wfBlockingChild = `
+title: Blocking child
+elements:
+  - {id: start, type: startEvent, next: block}
+  - {id: block, type: serviceTask, action: test.item.wait, next: end}
+  - {id: end, type: endEvent}
+`
+
+const wfCaller = `
+title: Caller
+elements:
+  - {id: start, type: startEvent, next: call}
+  - {id: call, type: callActivity, workflow: blocking, timeout: 10m, next: end}
+  - {id: end, type: endEvent}
+`
+
+func TestCallActivity(t *testing.T) {
+	env := newTestEnv(t, "child", wfChild, "parent", wfParent, "blocking", wfBlockingChild, "caller", wfCaller)
+	inst := env.start(t, "parent", nil)
+	s := env.get(t, inst.ID)
+	wantState(t, s, StateCompleted)
+	if s.Instance.Vars["answer"] != 42 {
+		t.Errorf("vars %+v", s.Instance.Vars)
+	}
+	children, _ := env.store.List(context.Background(), Filter{Workflow: "child"})
+	if len(children) != 1 || children[0].Parent != inst.ID || children[0].State != StateCompleted || children[0].Starter != testStarter {
+		t.Errorf("children %+v", children)
+	}
+
+	// A canceled child is an error of the call activity.
+	inst = env.start(t, "caller", nil)
+	s = env.get(t, inst.ID)
+	child := s.Tokens[0].Child
+	if s.Tokens[0].State != TokenCalling || child == "" {
+		t.Fatalf("%+v", s.Tokens)
+	}
+	if err := env.e.Cancel(context.Background(), child, audit.Entry{Actor: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	env.settle()
+	if s := env.get(t, inst.ID); s.Instance.State != StateIncident || s.Tokens[0].Error.Code != CodeCanceled {
+		t.Errorf("canceled child: %+v", s.Tokens)
+	}
+	// The timeout of the call activity cancels the child.
+	inst = env.start(t, "caller", nil)
+	child = env.get(t, inst.ID).Tokens[0].Child
+	env.advance(10 * time.Minute)
+	if s := env.get(t, inst.ID); s.Instance.State != StateIncident || s.Tokens[0].Error.Code != ErrorTimeout {
+		t.Errorf("timeout: %+v", s.Tokens)
+	}
+	if s := env.get(t, child); s.Instance.State != StateCanceled {
+		t.Errorf("child: %+v", s.Instance)
+	}
+	// Canceling the parent cancels its children.
+	inst = env.start(t, "caller", nil)
+	child = env.get(t, inst.ID).Tokens[0].Child
+	if err := env.e.Cancel(context.Background(), inst.ID, audit.Entry{Actor: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	env.settle()
+	if s := env.get(t, child); s.Instance.State != StateCanceled {
+		t.Errorf("child of canceled parent: %+v", s.Instance)
+	}
+}
+
+const wfLoop = `
+title: Loop
+elements:
+  - {id: start, type: startEvent, next: again}
+  - {id: again, type: exclusiveGateway, flows: [{when: "true", to: again2}]}
+  - {id: again2, type: exclusiveGateway, flows: [{when: "true", to: again}, {to: end, default: true}]}
+  - {id: end, type: endEvent}
+`
+
+const wfSpecial = `
+title: Special
+elements:
+  - {id: start, type: startEvent, next: fork}
+  - {id: fork, type: parallelGateway, next: [wait, stop]}
+  - {id: wait, type: serviceTask, action: test.item.wait, next: end}
+  - {id: stop, type: endEvent, terminate: true}
+  - {id: end, type: endEvent}
+`
+
+const wfUnknown = `
+title: Unknown
+elements:
+  - {id: start, type: startEvent, next: task}
+  - {id: task, type: serviceTask, action: test.item.missing, next: gw}
+  - {id: gw, type: exclusiveGateway, flows: [{when: "input.x > 1", to: end}]}
+  - {id: end, type: endEvent}
+`
+
+func TestLimits(t *testing.T) {
+	env := newTestEnv(t, "loop", wfLoop, "special", wfSpecial, "unknown", wfUnknown, "timers", wfTimers)
+
+	// The step limit stops endless loops; a retry allows the steps again.
+	inst := env.start(t, "loop", nil)
+	s := env.get(t, inst.ID)
+	if s.Instance.State != StateIncident || s.Tokens[0].Error.Code != CodeStepLimit || s.Instance.Steps != 51 {
+		t.Fatalf("%+v %+v", s.Instance, s.Tokens)
+	}
+	_ = env.e.Retry(context.Background(), inst.ID, audit.Entry{})
+	if s := env.get(t, inst.ID); s.Tokens[0].Error.Code != CodeStepLimit {
+		t.Errorf("after retry: %+v", s.Tokens)
+	}
+	_ = env.e.Cancel(context.Background(), inst.ID, audit.Entry{})
+
+	// A terminate end event ends all tokens and cancels running actions.
+	inst = env.start(t, "special", nil)
+	if s := env.get(t, inst.ID); s.Instance.State != StateCompleted || len(s.Tokens) != 0 {
+		t.Errorf("terminate: %+v", s)
+	}
+
+	// Unknown actions are incidents; a gateway expression error too.
+	inst = env.start(t, "unknown", nil)
+	if s := env.get(t, inst.ID); s.Tokens[0].Error.Code != CodeUnknownAction {
+		t.Errorf("unknown action: %+v", s.Tokens)
+	}
+	_ = env.e.Cancel(context.Background(), inst.ID, audit.Entry{})
+
+	// Running instances per user (3) and in total (5).
+	for range 3 {
+		env.start(t, "timers", nil)
+	}
+	if _, err := env.e.Start(context.Background(), StartRequest{Workflow: "timers", Starter: testStarter}); !errors.Is(err, ErrLimit) {
+		t.Errorf("per user: %v", err)
+	}
+	for i := range 2 {
+		if _, err := env.e.Start(context.Background(), StartRequest{Workflow: "timers", Starter: Starter{Username: fmt.Sprint("u", i)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := env.e.Start(context.Background(), StartRequest{Workflow: "timers", Starter: Starter{Username: "bob"}}); !errors.Is(err, ErrLimit) {
+		t.Errorf("total: %v", err)
+	}
+
+	// The lifetime limit stops the waiting tokens; a retry continues them.
+	env.advance(24 * time.Hour)
+	active, _ := env.store.List(context.Background(), Filter{Workflow: "timers", Active: true})
+	s = env.get(t, active[0].ID)
+	if s.Instance.State != StateIncident || s.Tokens[0].Error.Code != CodeLifetime || s.Tokens[0].Suspended != TokenWaiting {
+		t.Fatalf("lifetime: %+v", s.Tokens)
+	}
+	if err := env.e.Retry(context.Background(), s.Instance.ID, audit.Entry{}); err != nil {
+		t.Fatal(err)
+	}
+	env.advance(0)
+	if s := env.get(t, s.Instance.ID); s.Tokens[0].State != TokenRunning || !s.Instance.Deadline.After(env.clock.Now()) {
+		t.Errorf("after retry: %+v %v", s.Tokens, s.Instance.Deadline)
+	}
+}
+
+const wfResume = `
+title: Resume
+elements:
+  - {id: start, type: startEvent, next: fork}
+  - {id: fork, type: parallelGateway, next: [safe, unsafe]}
+  - {id: safe, type: serviceTask, action: test.item.wait, next: join}
+  - {id: unsafe, type: serviceTask, action: test.item.block, next: join}
+  - {id: join, type: parallelGateway, next: end}
+  - {id: end, type: endEvent}
+`
+
+func TestResume(t *testing.T) {
+	env := newTestEnv(t, "resume", wfResume)
+	inst := env.start(t, "resume", nil)
+	waitFor(t, func() bool { return env.acts.called("test.item.wait") == 1 && env.acts.called("test.item.block") == 1 })
+	// dcdash stops: the actions are canceled, the tokens stay running in the store.
+	env.stop()
+	s, _ := env.store.Get(context.Background(), inst.ID)
+	if s.Tokens[0].State != TokenRunning || s.Tokens[1].State != TokenRunning {
+		t.Fatalf("stored: %+v", s.Tokens)
+	}
+
+	// The definition file changed meanwhile: the instance keeps its version.
+	changed, err := Parse("resume", []byte(strings.Replace(wfResume, "title: Resume", "title: Resume 2", 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	env.defs["resume"] = changed
+	env.e = env.newEngine()
+	if err := env.e.Resume(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	env.settle()
+	s = env.get(t, inst.ID)
+	byElement := map[string]Token{}
+	for _, tok := range s.Tokens {
+		byElement[tok.Element] = tok
+	}
+	if byElement["safe"].State != TokenRunning || byElement["unsafe"].State != TokenIncident || byElement["unsafe"].Error.Code != CodeInterrupted {
+		t.Fatalf("resumed: %+v", s.Tokens)
+	}
+	waitFor(t, func() bool { return env.acts.called("test.item.wait") == 2 }) // the idempotent action runs again
+	// The incident is retried; both actions end.
+	if err := env.e.Retry(context.Background(), inst.ID, audit.Entry{}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return env.acts.called("test.item.block") == 2 })
+	close(env.acts.release)
+	waitFor(t, func() bool { return env.get(t, inst.ID).Instance.State == StateCompleted })
+}
+
+func TestIdentity(t *testing.T) {
+	env := newTestEnv(t, "seq", wfSequence)
+	env.identity.err = ErrIdentityUnavailable
+	inst := env.start(t, "seq", map[string]any{"name": "a"})
+	if s := env.get(t, inst.ID); s.Tokens[0].State != TokenWaiting {
+		t.Fatalf("%+v", s.Tokens)
+	}
+	env.identity.mu.Lock()
+	env.identity.err = nil
+	env.identity.mu.Unlock()
+	env.advance(time.Minute)
+	wantState(t, env.get(t, inst.ID), StateCompleted)
+
+	// A user who may no longer act gets a forbidden incident.
+	env.identity.err = errors.New("the user doesn't exist")
+	inst = env.start(t, "seq", map[string]any{"name": "a"})
+	if s := env.get(t, inst.ID); s.Tokens[0].Error == nil || s.Tokens[0].Error.Code != action.ErrForbidden {
+		t.Errorf("%+v", s.Tokens)
+	}
+}
+
+func TestPrune(t *testing.T) {
+	env := newTestEnv(t, "seq", wfSequence)
+	inst := env.start(t, "seq", map[string]any{"name": "a"})
+	if n, _ := env.store.Prune(context.Background(), env.clock.Now()); n != 0 {
+		t.Errorf("pruned %d", n)
+	}
+	if n, _ := env.store.Prune(context.Background(), env.clock.Now().Add(time.Second)); n != 1 {
+		t.Errorf("pruned %d", n)
+	}
+	if _, err := env.e.Get(context.Background(), inst.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("get: %v", err)
+	}
+}

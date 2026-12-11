@@ -180,7 +180,7 @@ func Parse(name string, data []byte) (*Definition, error) {
 	}
 	setLines(d, data)
 	sum := sha256.Sum256(data)
-	d.Name, d.Hash = name, hex.EncodeToString(sum[:])
+	d.Name, d.Hash, d.content = name, hex.EncodeToString(sum[:]), bytes.Clone(data)
 	if err := d.validate(); err != nil {
 		return nil, err
 	}

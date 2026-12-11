@@ -428,6 +428,7 @@ func (d *Definition) validateGraph(p *problems) {
 	if len(*p) > 0 || start == nil {
 		return
 	}
+	d.incoming, d.boundaries = incoming, boundary
 
 	// Every element is reachable from the start event (boundary events through their task)
 	// and has a path to an end event. Compensation tasks are run by compensation instead.

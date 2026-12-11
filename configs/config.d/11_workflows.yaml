@@ -11,3 +11,11 @@
 workflows:
   dir: /etc/dcdash/workflows
   reload_interval: 1m
+  # Limits of the engine: instances that haven't ended (in total and per user who started
+  # them), elements an instance may enter, how long it may run, how long ended instances
+  # are kept.
+  max_instances: 200
+  max_instances_per_user: 10
+  max_steps: 1000
+  max_lifetime: 720h
+  retention: 2160h

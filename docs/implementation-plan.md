@@ -980,9 +980,11 @@ changed decision amends the sprints.
     `proxmox.guest.create` (returns when the creation job has ended, with the MAC addresses
     of the guest; without reservations and records, which workflows add with the DHCP and
     DNS actions). Action specs name their secret input fields (`password`)
-- [ ] **24.6** Engine: tokens, service tasks, exclusive and parallel gateways, end events,
+- [x] **24.6** Engine: tokens, service tasks, exclusive and parallel gateways, end events,
   error boundary events, timer events, call activities; limits (instances per user, run
-  time, loops)
+  time, loops). The engine works on a `Store` interface (in memory for the tests, SQLite in
+  24.7); retries apply to the codes `unavailable`, `backend` and `timeout` with a doubling
+  delay; user tasks are an incident `not_supported` until Sprint 25, throw events until 24.8
 - [ ] **24.7** Persistence: SQLite migrations for instances, tokens, variables (secrets
   encrypted), history; resume after restart; incidents with retry and cancel
 - [ ] **24.8** Compensation: undo actions in the registry, compensation of tasks, error

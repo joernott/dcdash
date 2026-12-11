@@ -55,7 +55,16 @@ type Definition struct {
 
 	inputSchema *jsonschema.Schema
 	byID        map[string]*Element
+	// content is the file content, stored with the instances that use this version.
+	content []byte
+	// incoming counts the flows into each element (a parallel gateway with more than one
+	// joins); boundaries are the boundary events of each task, in file order.
+	incoming   map[string]int
+	boundaries map[string][]string
 }
+
+// Content returns the file content of the definition.
+func (d *Definition) Content() []byte { return d.content }
 
 // Element returns an element by its ID.
 func (d *Definition) Element(id string) (*Element, bool) {

@@ -566,6 +566,11 @@ Workflows are processes that combine the actions of dcdash, defined in files. Se
 |---|---|---|---|
 | `workflows.dir` | string | `/etc/dcdash/workflows` | Directory with one file `<name>.yaml` or `<name>.json` per workflow. A missing directory means no workflows. Invalid files are skipped and shown on the overview page; `dcdash workflow validate` checks them. |
 | `workflows.reload_interval` | duration | `1m` | How often the directory is read again. `0` reads it only at startup. Must not be negative. Running workflows keep the version they started with. |
+| `workflows.max_instances` | int | `200` | Instances that haven't ended (running, waiting or with an incident), in total; starting another one is refused. |
+| `workflows.max_instances_per_user` | int | `10` | The same per user who started them; at most `max_instances`. |
+| `workflows.max_steps` | int | `1000` | Elements an instance may enter, against endless loops; then the instance gets an incident. At least `10`. |
+| `workflows.max_lifetime` | duration | `720h` (30 days) | How long an instance may run; then it gets an incident, and a retry allows the same time again. At least `1h`. |
+| `workflows.retention` | duration | `2160h` (90 days) | How long ended instances and their history are kept; the audit log keeps its own entries. At least `24h`. |
 
 ## status
 
