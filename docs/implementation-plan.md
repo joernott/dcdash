@@ -1021,9 +1021,11 @@ changed decision amends the sprints.
 
 ## Sprint 25 — Workflow forms (Vueform)
 
-- [ ] **25.1** Vueform integration: package, Tailwind theme with dark mode, en/de, bundled
+- [x] **25.1** Vueform integration: package, Tailwind theme with dark mode, en/de, bundled
   (no external URLs), license in the third-party notices; check accessibility (axe) of
   every element in both themes
+  - [ ] **25.1.1** The axe check of every element in both themes runs in the browser tests
+    with a start form that has all of them (25.9): forms are shown from 25.7 on
 - [ ] **25.2** Form definitions in `/etc/dcdash/forms` (YAML/JSON, Vueform schema), allowed
   elements and validation rules, labels per language, loader, `validate`; the form fields
   become known variables, so that expressions in workflows with forms are checked for

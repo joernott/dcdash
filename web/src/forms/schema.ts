@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Forms of workflows (ADR 0012): dcdash's subset of the Vueform schema and its translation
+// into the schema Vueform renders.
+
+/** A text in one language, or in English and German. */
+export type Text = string | { en?: string; de?: string }
+
+export interface FormItem {
+  value: string | number | boolean
+  label: Text
+}
+
+/** Options loaded from a data source; params name other fields of the form. */
+export interface ItemSource {
+  source: string
+  params?: Record<string, string>
+}
+
+export type Condition = [string, unknown] | [string, string, unknown?]
+
+export interface FormElement {
+  type: string
+  label?: Text
+  info?: Text
+  description?: Text
+  placeholder?: Text
+  default?: unknown
+  rules?: string[]
+  items?: Record<string, Text> | FormItem[] | ItemSource
+  'input-type'?: string
+  conditions?: Condition[]
+  columns?: unknown
+  disabled?: boolean
+  secret?: boolean
+  content?: Text
+  tag?: string
+}
+
+export interface FormDefinition {
+  title?: Text
+  description?: Text
+  elements: Record<string, FormElement>
+}
+
+/** Loads the options of a data source for the current values of its parameters. */
+export type ItemLoader = (
+  source: string,
+  params: Record<string, unknown>,
+) => Promise<{ value: unknown; label: string }[]>
+
+/** An element of Vueform's schema. */
+export type VueformElement = { type: string } & Record<string, unknown>
+
+/** The text in the given language, else English, else any. */
+export function text(t: Text | undefined, locale: string): string | undefined {
+  if (t === undefined || typeof t === 'string') return t
+  const lang = locale.split('-')[0] as 'en' | 'de'
+  return t[lang] ?? t.en ?? Object.values(t).find((v) => v !== undefined)
+}
+
+function isSource(items: FormElement['items']): items is ItemSource {
+  return !!items && !Array.isArray(items) && typeof (items as ItemSource).source === 'string'
+}
+
+/** A rule in Vueform's form: regular expressions get the slashes Vueform strips again. */
+export function vueformRule(rule: string): string {
+  const m = /^(regex|not_regex):(.*)$/s.exec(rule)
+  return m ? `${m[1]}:/${m[2]}/` : rule
+}
+
+/**
+ * The rules in Vueform's form. A field without `required` may stay empty: it gets
+ * `nullable`, so that its other rules only check a value that was entered (the server does
+ * the same).
+ */
+export function rules(rs: string[]): string[] {
+  const out = rs.map(vueformRule)
+  if (!rs.includes('required') && !rs.includes('nullable')) out.unshift('nullable')
+  return out
+}
+
+function conditions(cs: Condition[]): unknown[] {
+  return cs.map((c) => {
+    if (c.length === 3 || (c.length === 2 && (c[1] === 'empty' || c[1] === 'not_empty'))) {
+      const [field, op, value] = c as [string, string, unknown?]
+      const vop = op === '=' ? '==' : op
+      return value === undefined ? [field, vop] : [field, vop, value]
+    }
+    return [c[0], '==', c[1]]
+  })
+}
+
+/**
+ * The Vueform schema of a form in the given language. Options from data sources are
+ * loaded with load and loaded again when a field they depend on changes.
+ */
+export function toVueform(
+  form: FormDefinition,
+  locale: string,
+  load?: ItemLoader,
+): Record<string, VueformElement> {
+  const schema: Record<string, VueformElement> = {}
+  for (const [name, el] of Object.entries(form.elements)) {
+    const out: VueformElement = { type: el.type }
+    for (const key of ['label', 'info', 'description', 'placeholder', 'content'] as const) {
+      const v = text(el[key], locale)
+      if (v !== undefined) out[key] = v
+    }
+    if (el.default !== undefined) out.default = el.default
+    if (el.rules?.length) out.rules = rules(el.rules)
+    if (el['input-type']) out.inputType = el['input-type']
+    if (el.conditions?.length) out.conditions = conditions(el.conditions)
+    if (el.columns !== undefined) out.columns = el.columns
+    if (el.disabled) out.disabled = true
+    if (el.tag) out.tag = el.tag
+    if (el.type === 'date') {
+      out.valueFormat = 'YYYY-MM-DD'
+      out.loadFormat = 'YYYY-MM-DD'
+      out.displayFormat = locale.startsWith('de') ? 'DD.MM.YYYY' : 'YYYY-MM-DD'
+    }
+    if (el.type === 'text' && el.secret && !el['input-type']) out.inputType = 'password'
+    if (el.type === 'select' || el.type === 'multiselect' || el.type === 'tags') {
+      out.search = true
+      out.native = false
+    }
+    if (isSource(el.items)) {
+      const { source, params = {} } = el.items
+      out.items = async (el$: {
+        form$: { el$: (n: string) => { value: unknown } | undefined }
+      }) => {
+        if (!load) return []
+        const values: Record<string, unknown> = {}
+        for (const [param, field] of Object.entries(params)) {
+          const v = el$.form$.el$(field)?.value
+          if (v === undefined || v === null || v === '') return []
+          values[param] = v
+        }
+        return load(source, values)
+      }
+      out.resolveOnLoad = true
+    } else if (Array.isArray(el.items)) {
+      out.items = el.items.map((i) => ({
+        value: i.value,
+        label: text(i.label, locale) ?? String(i.value),
+      }))
+    } else if (el.items) {
+      out.items = Object.entries(el.items).map(([value, label]) => ({
+        value,
+        label: text(label, locale) ?? value,
+      }))
+    }
+    schema[name] = out
+  }
+  return schema
+}
+
+/** The fields whose options depend on other fields: field name -> the fields it depends on. */
+export function sourceDependencies(form: FormDefinition): Record<string, string[]> {
+  const deps: Record<string, string[]> = {}
+  for (const [name, el] of Object.entries(form.elements)) {
+    if (isSource(el.items) && el.items.params) deps[name] = Object.values(el.items.params)
+  }
+  return deps
+}

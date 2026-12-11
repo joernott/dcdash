@@ -1754,5 +1754,14 @@
       "canceled": "Abgebrochen",
       "compensated": "Rückgängig gemacht"
     }
+  },
+  "forms": {
+    "loading": "Formular wird geladen …",
+    "loadFailed": "Das Formular konnte nicht geladen werden. Laden Sie die Seite neu, um es erneut zu versuchen.",
+    "rules": {
+      "mac": ":attribute muss eine MAC-Adresse sein.",
+      "cidr": ":attribute muss ein Netz in CIDR-Schreibweise sein (192.0.2.0/24).",
+      "hostname": ":attribute muss ein Hostname sein."
+    }
   }
 }

@@ -1754,5 +1754,14 @@
       "canceled": "Canceled",
       "compensated": "Undone"
     }
+  },
+  "forms": {
+    "loading": "Loading the form …",
+    "loadFailed": "The form could not be loaded. Reload the page to try again.",
+    "rules": {
+      "mac": "The :attribute must be a MAC address.",
+      "cidr": "The :attribute must be a network in CIDR notation (192.0.2.0/24).",
+      "hostname": "The :attribute must be a host name."
+    }
   }
 }
