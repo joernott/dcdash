@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/dhcp/kea"
@@ -327,24 +328,62 @@ func (s *Service) handleCreateReservation(w http.ResponseWriter, r *http.Request
 	if !s.netbox.CheckAddressProjects(w, r, req.IPAddresses, req.Projects) {
 		return
 	}
-	tgt := target(q.name, subnetName(q.subnets, res.SubnetID))
-	details := reservationDetails(res)
-	b, err := s.writeTarget(r.Context(), q)
-	if err == nil {
-		details["server"] = b.Name()
-		err = b.AddReservation(r.Context(), res)
-	}
+	b, nb, err := s.createReservation(r.Context(), netbox.Base(r), q, res, req.Projects)
 	if err != nil {
-		details["error"] = err.Error()
-		s.audit.RecordRequest(r, "dhcp.reservation.create", tgt, audit.ResultFailure, details)
 		writeChangeError(w, r, err)
 		return
 	}
-	s.audit.RecordRequest(r, "dhcp.reservation.create", tgt, audit.ResultSuccess, details)
-	nr := nbReservation(q.name, res)
-	nr.Projects = req.Projects
-	nb := s.netbox.SyncReservation(r.Context(), netbox.Base(r), tgt, nr, nil)
 	s.respondReservation(w, r, q, b, res, http.StatusCreated, nb)
+}
+
+// Audit actions of reservation changes.
+const (
+	AuditReservationCreate = "dhcp.reservation.create"
+	AuditReservationDelete = "dhcp.reservation.delete"
+)
+
+// createReservation adds a checked reservation on the server that stores reservations,
+// writes the audit entry with the actor of base and updates NetBox. It is shared by the
+// API, the creation of guests and the workflow actions.
+func (s *Service) createReservation(ctx context.Context, base audit.Entry, q request, res kea.Reservation, projects *[]string) (Backend, *netbox.Result, error) {
+	tgt := target(q.name, subnetName(q.subnets, res.SubnetID))
+	details := reservationDetails(res)
+	b, err := s.writeTarget(ctx, q)
+	if err == nil {
+		details["server"] = b.Name()
+		err = b.AddReservation(ctx, res)
+	}
+	if err != nil {
+		details["error"] = err.Error()
+		s.audit.RecordFor(ctx, base, AuditReservationCreate, tgt, audit.ResultFailure, details)
+		return nil, nil, err
+	}
+	s.audit.RecordFor(ctx, base, AuditReservationCreate, tgt, audit.ResultSuccess, details)
+	nr := nbReservation(q.name, res)
+	nr.Projects = projects
+	return b, s.netbox.SyncReservation(ctx, netboxBase(base), tgt, nr, nil), nil
+}
+
+// deleteReservation deletes a stored reservation of b, writes the audit entry with the
+// actor of base and updates NetBox.
+func (s *Service) deleteReservation(ctx context.Context, base audit.Entry, q request, b Backend, cur kea.Reservation) (*netbox.Result, error) {
+	typ, id := cur.Identifier()
+	tgt := target(q.name, subnetName(q.subnets, cur.SubnetID))
+	details := reservationDetails(cur)
+	details["server"] = b.Name()
+	if _, err := b.DeleteReservation(ctx, cur.SubnetID, typ, id); err != nil {
+		details["error"] = err.Error()
+		s.audit.RecordFor(ctx, base, AuditReservationDelete, tgt, audit.ResultFailure, details)
+		return nil, err
+	}
+	s.audit.RecordFor(ctx, base, AuditReservationDelete, tgt, audit.ResultSuccess, details)
+	return s.netbox.DeleteReservation(ctx, netboxBase(base), tgt, nbReservation(q.name, cur)), nil
+}
+
+// netboxBase is base for the NetBox write-back, which sets its own action.
+func netboxBase(base audit.Entry) audit.Entry {
+	base.Time, base.Action = time.Time{}, ""
+	return base
 }
 
 // respondReservation answers with the stored reservation as Kea returns it.
@@ -454,18 +493,12 @@ func (s *Service) handleDeleteReservation(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	typ, id := cur.Identifier()
-	tgt := target(q.name, subnetName(q.subnets, cur.SubnetID))
-	details := reservationDetails(cur)
-	details["server"] = b.Name()
-	if _, err := b.DeleteReservation(r.Context(), cur.SubnetID, typ, id); err != nil {
-		details["error"] = err.Error()
-		s.audit.RecordRequest(r, "dhcp.reservation.delete", tgt, audit.ResultFailure, details)
+	nb, err := s.deleteReservation(r.Context(), netbox.Base(r), q, b, cur)
+	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	s.audit.RecordRequest(r, "dhcp.reservation.delete", tgt, audit.ResultSuccess, details)
-	if nb := s.netbox.DeleteReservation(r.Context(), netbox.Base(r), tgt, nbReservation(q.name, cur)); nb != nil {
+	if nb != nil {
 		httpx.WriteJSON(w, http.StatusOK, DeleteResult{NetBox: nb})
 		return
 	}

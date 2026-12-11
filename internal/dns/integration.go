@@ -65,7 +65,7 @@ func (r *PlannedRecord) create(ctx context.Context, base audit.Entry) (Record, *
 	if err != nil {
 		d := recordDetails(r.rec, "")
 		d["error"] = err.Error()
-		r.s.auditRecord(ctx, base, AuditRecordCreate, r.Target, audit.ResultFailure, d)
+		r.s.audit.RecordFor(ctx, base, AuditRecordCreate, r.Target, audit.ResultFailure, d)
 		return Record{}, nil, err
 	}
 	return r.s.createRecord(ctx, base, r.p, r.zone, r.rec, set.Version, nil)

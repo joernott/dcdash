@@ -27,10 +27,10 @@ func (s *Service) createRecord(ctx context.Context, base audit.Entry, p Provider
 	if err != nil {
 		d := recordDetails(rec, "")
 		d["error"] = err.Error()
-		s.auditRecord(ctx, base, AuditRecordCreate, target, audit.ResultFailure, d)
+		s.audit.RecordFor(ctx, base, AuditRecordCreate, target, audit.ResultFailure, d)
 		return Record{}, nil, err
 	}
-	s.auditRecord(ctx, base, AuditRecordCreate, target, audit.ResultSuccess, recordDetails(created, created.ID))
+	s.audit.RecordFor(ctx, base, AuditRecordCreate, target, audit.ResultSuccess, recordDetails(created, created.ID))
 	return created, s.recordChanged(ctx, netboxBase(base), target, created, nil, projects), nil
 }
 
@@ -45,10 +45,10 @@ func (s *Service) deleteRecord(ctx context.Context, base audit.Entry, p Provider
 	}
 	if err := p.DeleteRecord(ctx, zone, id, version); err != nil {
 		details["error"] = err.Error()
-		s.auditRecord(ctx, base, AuditRecordDelete, target, audit.ResultFailure, details)
+		s.audit.RecordFor(ctx, base, AuditRecordDelete, target, audit.ResultFailure, details)
 		return old, found, nil, err
 	}
-	s.auditRecord(ctx, base, AuditRecordDelete, target, audit.ResultSuccess, details)
+	s.audit.RecordFor(ctx, base, AuditRecordDelete, target, audit.ResultSuccess, details)
 	if found {
 		nb = s.recordDeleted(ctx, netboxBase(base), target, old)
 	}
@@ -67,20 +67,6 @@ func (s *Service) findRecord(ctx context.Context, p Provider, zone, id string) (
 		return Record{}, false
 	}
 	return rs.Records[i], true
-}
-
-// auditRecord writes an audit entry with the actor and the details of base.
-func (s *Service) auditRecord(ctx context.Context, base audit.Entry, action, target, result string, details map[string]any) {
-	e := base
-	e.Action, e.Target, e.Result = action, target, result
-	e.Details = make(map[string]any, len(base.Details)+len(details))
-	for k, v := range base.Details {
-		e.Details[k] = v
-	}
-	for k, v := range details {
-		e.Details[k] = v
-	}
-	_ = s.audit.Record(context.WithoutCancel(ctx), e)
 }
 
 // netboxBase is base for the NetBox write-back, which sets its own action.

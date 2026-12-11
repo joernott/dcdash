@@ -219,3 +219,22 @@ func TestQueryAPI(t *testing.T) {
 }
 
 func jsonInt(n int64) string { b, _ := json.Marshal(n); return string(b) }
+
+func TestRecordFor(t *testing.T) {
+	l := newLog(t)
+	ctx := context.Background()
+	base := Entry{Actor: "jo", ActorSource: "ldap", ClientIP: "192.0.2.9", Details: map[string]any{"workflowInstance": "wf-1", "name": "base"}}
+	l.RecordFor(ctx, base, "dns.record.create", "cf/example.org", ResultSuccess, map[string]any{"name": "www"})
+	got, err := l.Query(ctx, Filter{Action: "dns.record.create"})
+	if err != nil || len(got) != 1 {
+		t.Fatalf("query: %v %v", got, err)
+	}
+	e := got[0]
+	if e.Actor != "jo" || e.ActorSource != "ldap" || e.ClientIP != "192.0.2.9" || e.Target != "cf/example.org" ||
+		e.Result != ResultSuccess || e.Details["workflowInstance"] != "wf-1" || e.Details["name"] != "www" {
+		t.Errorf("entry %+v", e)
+	}
+	if base.Details["name"] != "base" || base.Action != "" {
+		t.Error("RecordFor changed the base")
+	}
+}

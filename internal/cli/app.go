@@ -277,6 +277,9 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	if dnsSvc != nil {
 		actions.Register(dnsSvc.Actions()...)
 	}
+	if dhcpSvc != nil {
+		actions.Register(dhcpSvc.Actions()...)
+	}
 	workflows := workflow.New(cfg.Workflows, actions, log)
 	a.runners = append(a.runners, workflows.Run)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)

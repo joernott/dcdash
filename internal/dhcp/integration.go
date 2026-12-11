@@ -5,7 +5,6 @@ package dhcp
 import (
 	"context"
 	"fmt"
-	"maps"
 	"time"
 
 	"github.com/joernott/dcdash/internal/audit"
@@ -29,30 +28,38 @@ type PlannedReservation struct {
 // PlanReservation checks that subj may add the reservation to the server's
 // subnet and that it is valid. A missing permission is an *rbac.DeniedError.
 func (s *Service) PlanReservation(ctx context.Context, subj *rbac.Subject, server string, req ReservationRequest) (*PlannedReservation, error) {
-	srv, ok := s.servers[server]
-	if !ok {
-		return nil, invalid("unknown DHCP server %q", server)
-	}
-	info, subnets, err := s.state(ctx, srv, false)
+	q, err := s.request(ctx, subj, server)
 	if err != nil {
-		return nil, fmt.Errorf("DHCP server %s: %w", server, err)
+		return nil, err
 	}
-	q := request{srv: srv, name: server, subj: subj, info: info, subnets: subnets}
-	res, known := resource(subnets, req.SubnetID)
+	res, known := resource(q.subnets, req.SubnetID)
 	if !known {
 		return nil, invalid("unknown subnet %d", req.SubnetID)
 	}
 	if perm := rbac.P(Module, server, res, rbac.ActionWrite); !subj.Can(perm) {
 		return nil, &rbac.DeniedError{Permission: perm}
 	}
-	if !info.Capabilities.ReservationWrite && len(s.partners(server)) == 0 {
+	if !q.info.Capabilities.ReservationWrite && len(s.partners(server)) == 0 {
 		return nil, errNoHostDatabase
 	}
 	r, err := q.reservation(req)
 	if err != nil {
 		return nil, err
 	}
-	return &PlannedReservation{s: s, q: q, res: r, Target: target(server, subnetName(subnets, r.SubnetID))}, nil
+	return &PlannedReservation{s: s, q: q, res: r, Target: target(server, subnetName(q.subnets, r.SubnetID))}, nil
+}
+
+// request reads the state of a server for a change by subj outside of an HTTP request.
+func (s *Service) request(ctx context.Context, subj *rbac.Subject, server string) (request, error) {
+	srv, ok := s.servers[server]
+	if !ok {
+		return request{}, invalid("unknown DHCP server %q", server)
+	}
+	info, subnets, err := s.state(ctx, srv, false)
+	if err != nil {
+		return request{}, fmt.Errorf("DHCP server %s: %w", server, err)
+	}
+	return request{srv: srv, name: server, subj: subj, info: info, subnets: subnets}, nil
 }
 
 // Family returns "v4" or "v6" for a known server, "" otherwise.
@@ -78,22 +85,7 @@ func (p *PlannedReservation) Describe() string {
 // Create adds the reservation and records it in the audit log as
 // dhcp.reservation.create, with the actor of entry.
 func (p *PlannedReservation) Create(ctx context.Context, entry audit.Entry) error {
-	details := maps.Clone(reservationDetails(p.res))
-	b, err := p.s.writeTarget(ctx, p.q)
-	if err == nil {
-		details["server"] = b.Name()
-		err = b.AddReservation(ctx, p.res)
-	}
-	entry.Action, entry.Target, entry.Details, entry.Result = "dhcp.reservation.create", p.Target, details, audit.ResultSuccess
-	if err != nil {
-		details["error"] = err.Error()
-		entry.Result = audit.ResultFailure
-	}
-	_ = p.s.audit.Record(ctx, entry)
-	if err == nil {
-		base := entry
-		base.Time, base.Action = time.Time{}, ""
-		p.s.netbox.SyncReservation(ctx, base, p.Target, nbReservation(p.q.name, p.res), nil)
-	}
+	entry.Time = time.Time{}
+	_, _, err := p.s.createReservation(ctx, entry, p.q, p.res, nil)
 	return err
 }

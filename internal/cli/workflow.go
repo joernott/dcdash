@@ -10,6 +10,7 @@ import (
 
 	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/config"
+	"github.com/joernott/dcdash/internal/dhcp"
 	"github.com/joernott/dcdash/internal/dns"
 	"github.com/joernott/dcdash/internal/workflow"
 )
@@ -68,6 +69,7 @@ func newWorkflowCommand(configPath *string) *cobra.Command {
 func actionSpecs() action.Specs {
 	var specs action.Specs
 	specs = append(specs, dns.ActionSpecs()...)
+	specs = append(specs, dhcp.ActionSpecs()...)
 	action.SortSpecs(specs)
 	return specs
 }

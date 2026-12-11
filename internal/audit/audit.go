@@ -155,6 +155,21 @@ func (l *Log) RecordRequest(r *http.Request, action, target, result string, deta
 	_ = l.Record(r.Context(), e)
 }
 
+// RecordFor writes an entry with the actor, source, client IP and details of base, e.g.
+// the base of a workflow action (task 24.5); details are added to those of base.
+func (l *Log) RecordFor(ctx context.Context, base Entry, action, target, result string, details map[string]any) {
+	e := base
+	e.Action, e.Target, e.Result = action, target, result
+	e.Details = make(map[string]any, len(base.Details)+len(details))
+	for k, v := range base.Details {
+		e.Details[k] = v
+	}
+	for k, v := range details {
+		e.Details[k] = v
+	}
+	_ = l.Record(context.WithoutCancel(ctx), e)
+}
+
 // Filter selects entries. Empty fields do not filter.
 type Filter struct {
 	// Actor matches the actor exactly, ignoring case.
