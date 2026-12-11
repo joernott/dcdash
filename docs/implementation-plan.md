@@ -1008,8 +1008,12 @@ changed decision amends the sprints.
   - Field labels and hints are the `title` and `description` of the schema properties
     (strings, as JSON Schema requires); bilingual labels come with the forms (Sprint 25).
     The instance page reloads every 3 s until the instance ends.
-- [ ] **24.11** Tests: engine unit tests (every element, restart, compensation), actions
+- [x] **24.11** Tests: engine unit tests (every element, restart, compensation), actions
   against the existing fakes (pvefake, Kea, bind9, nbfake), e2e test of a workflow
+  - Engine tests run with the memory and the SQLite store; the DNS actions also run against
+    bind9 (`TestBindRecordActions`, integration); `zz-workflows.spec.ts` starts the
+    workflow `e2e-dns` of `server.sh`, follows it to its end, and cancels one with an
+    incident.
 - [ ] **24.12** Documentation: `docs/workflows.md` (notation, elements, expressions, every
   action with its inputs and outputs, examples), configuration, permission reference
 

@@ -851,7 +851,7 @@ func TestEngineWithSQLStore(t *testing.T) {
 	for name, test := range map[string]func(*testing.T){
 		"sequence": TestSequence, "parallel": TestParallel, "errors": TestErrorsRetriesAndIncidents, "poll": TestEnginePoll,
 		"timers": TestTimers, "call": TestCallActivity, "limits": TestLimits, "resume": TestResume, "identity": TestIdentity,
-		"prune": TestPrune, "compensation": TestCompensation, "secrets": TestSecretInputs,
+		"prune": TestPrune, "compensation": TestCompensation, "secrets": TestSecretInputs, "user task": TestUserTaskNotSupported,
 	} {
 		t.Run(name, test)
 	}
@@ -999,4 +999,35 @@ func TestSecretInputs(t *testing.T) {
 			t.Errorf("stored after the end: %s %q", input, sealed)
 		}
 	}
+}
+
+const wfUserTask = `
+title: User task
+elements:
+  - {id: start, type: startEvent, next: approve}
+  - {id: approve, type: userTask, form: approval, next: end}
+  - {id: end, type: endEvent}
+`
+
+// TestUserTaskNotSupported: user tasks come with the forms (Sprint 25); until then the
+// token stops with an incident that a retry doesn't resolve.
+func TestUserTaskNotSupported(t *testing.T) {
+	env := newTestEnv(t, "user", wfUserTask)
+	inst := env.start(t, "user", nil)
+	s := env.get(t, inst.ID)
+	wantState(t, s, StateIncident)
+	if s.Tokens[0].Element != "approve" || s.Tokens[0].Error == nil || s.Tokens[0].Error.Code != CodeNotSupported {
+		t.Fatalf("tokens %+v", s.Tokens)
+	}
+	if err := env.e.Retry(context.Background(), inst.ID, audit.Entry{}); err != nil {
+		t.Fatal(err)
+	}
+	env.settle()
+	if s := env.get(t, inst.ID); s.Instance.State != StateIncident || s.Tokens[0].Error.Code != CodeNotSupported {
+		t.Errorf("after retry: %+v", s.Tokens)
+	}
+	if err := env.e.Cancel(context.Background(), inst.ID, audit.Entry{}); err != nil {
+		t.Fatal(err)
+	}
+	wantState(t, env.get(t, inst.ID), StateCanceled)
 }
