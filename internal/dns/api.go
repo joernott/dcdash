@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"slices"
 
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/hlog"
@@ -332,17 +331,12 @@ func (s *Service) handleCreateRecord(w http.ResponseWriter, r *http.Request) {
 	if !s.netbox.CheckAddressProjects(w, r, req.projectAddrs(), req.Projects) {
 		return
 	}
-	rec, err := p.CreateRecord(r.Context(), zone, req.record(), req.Version)
+	rec, nb, err := s.createRecord(r.Context(), netbox.Base(r), p, zone, req.record(), req.Version, req.Projects)
 	if err != nil {
-		d := recordDetails(req.record(), "")
-		d["error"] = err.Error()
-		s.audit.RecordRequest(r, "dns.record.create", recordTarget(p, zone), audit.ResultFailure, d)
 		writeError(w, r, err)
 		return
 	}
-	s.audit.RecordRequest(r, "dns.record.create", recordTarget(p, zone), audit.ResultSuccess, recordDetails(rec, rec.ID))
-	httpx.WriteJSON(w, http.StatusCreated, RecordResult{Record: rec,
-		NetBox: s.recordChanged(r.Context(), netbox.Base(r), recordTarget(p, zone), rec, nil, req.Projects)})
+	httpx.WriteJSON(w, http.StatusCreated, RecordResult{Record: rec, NetBox: nb})
 }
 
 func (s *Service) handleUpdateRecord(w http.ResponseWriter, r *http.Request) {
@@ -359,7 +353,7 @@ func (s *Service) handleUpdateRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	// Looked up first so the audit entry shows the previous values.
-	prev, hasPrev := s.findRecord(r, p, zone, id)
+	prev, hasPrev := s.findRecord(r.Context(), p, zone, id)
 	rec, err := p.UpdateRecord(r.Context(), zone, id, req.record(), req.Version)
 	if err != nil {
 		d := recordDetails(req.record(), id)
@@ -387,41 +381,14 @@ func (s *Service) handleDeleteRecord(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	id := r.PathValue("id")
-	version := r.URL.Query().Get("version")
-	// The record is looked up first so the audit entry shows what was
-	// deleted.
-	details := map[string]any{"id": id}
-	old, found := s.findRecord(r, p, zone, id)
-	if found {
-		details = recordDetails(old, id)
-	}
-	if err := p.DeleteRecord(r.Context(), zone, id, version); err != nil {
-		details["error"] = err.Error()
-		s.audit.RecordRequest(r, "dns.record.delete", recordTarget(p, zone), audit.ResultFailure, details)
+	_, _, nb, err := s.deleteRecord(r.Context(), netbox.Base(r), p, zone, r.PathValue("id"), r.URL.Query().Get("version"))
+	if err != nil {
 		writeError(w, r, err)
 		return
 	}
-	s.audit.RecordRequest(r, "dns.record.delete", recordTarget(p, zone), audit.ResultSuccess, details)
-	if found {
-		if nb := s.recordDeleted(r.Context(), netbox.Base(r), recordTarget(p, zone), old); nb != nil {
-			httpx.WriteJSON(w, http.StatusOK, DeleteResult{NetBox: nb})
-			return
-		}
+	if nb != nil {
+		httpx.WriteJSON(w, http.StatusOK, DeleteResult{NetBox: nb})
+		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-// findRecord looks up a record by ID for the audit log; false if it can't be
-// found (the change itself then reports the error).
-func (s *Service) findRecord(r *http.Request, p Provider, zone, id string) (Record, bool) {
-	rs, err := p.Records(r.Context(), zone)
-	if err != nil {
-		return Record{}, false
-	}
-	i := slices.IndexFunc(rs.Records, func(x Record) bool { return x.ID == id })
-	if i < 0 {
-		return Record{}, false
-	}
-	return rs.Records[i], true
 }

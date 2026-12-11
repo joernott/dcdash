@@ -112,6 +112,12 @@ func (s *Service) finish(ctx context.Context, base audit.Entry, target string, d
 		e.Action = AuditSync
 	}
 	e.Target, e.Result = target, audit.ResultSuccess
+	// The details of the base, e.g. the workflow instance, are kept.
+	for k, v := range base.Details {
+		if _, ok := details[k]; !ok {
+			details[k] = v
+		}
+	}
 	e.Details = details
 	res := &Result{Status: StatusOK}
 	if err != nil {

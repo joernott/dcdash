@@ -966,7 +966,7 @@ changed decision amends the sprints.
   - [x] **24.5.2** Package `action`: specs (ID, input and output types, idempotent, undo),
     binding to the modules, strict input decoding, error codes, registry; the loader and
     `validate` reject unknown actions and polls of actions that aren't idempotent
-  - [ ] **24.5.3** DNS: `dns.record.create` (undo `dns.record.delete`), `dns.record.delete`
+  - [x] **24.5.3** DNS: `dns.record.create` (undo `dns.record.delete`), `dns.record.delete`
   - [ ] **24.5.4** DHCP: `dhcp.reservation.create` (undo `dhcp.reservation.delete`),
     `dhcp.reservation.delete`
   - [ ] **24.5.5** Switches: `switch.mac.find`, `switch.port.get`, `switch.port.configure`

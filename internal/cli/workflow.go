@@ -10,6 +10,7 @@ import (
 
 	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/config"
+	"github.com/joernott/dcdash/internal/dns"
 	"github.com/joernott/dcdash/internal/workflow"
 )
 
@@ -66,6 +67,7 @@ func newWorkflowCommand(configPath *string) *cobra.Command {
 // actionSpecs are the actions of all modules, whether they are configured or not.
 func actionSpecs() action.Specs {
 	var specs action.Specs
+	specs = append(specs, dns.ActionSpecs()...)
 	action.SortSpecs(specs)
 	return specs
 }

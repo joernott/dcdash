@@ -211,7 +211,7 @@ func (r *Registry) Register(actions ...Action) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, a := range actions {
-		if err := a.Spec.check(); err != nil {
+		if err := a.check(); err != nil {
 			panic(err)
 		}
 		if _, dup := r.actions[a.ID]; dup {

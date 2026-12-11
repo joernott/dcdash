@@ -74,7 +74,7 @@ func TestRunErrors(t *testing.T) {
 	create, _ := testActions(t)
 	ctx := context.Background()
 	for name, in := range map[string]any{
-		"unknown field": map[string]any{"zone": "z", "name": "n", "colour": "red"},
+		"unknown field": map[string]any{"zone": "z", "name": "n", "extra": "red"},
 		"wrong type":    map[string]any{"zone": "z", "name": "n", "ttl": "long"},
 		"not JSON":      func() {},
 		"own check":     map[string]any{"zone": "z"},

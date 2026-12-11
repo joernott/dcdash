@@ -272,7 +272,11 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		projects.SetGroupSource(dirSvc)
 	}
 	// Workflow definitions (task 24.3, ADR 0011) and the actions they can use (24.5).
+	// The modules register their actions before the workflows are loaded.
 	actions := action.NewRegistry()
+	if dnsSvc != nil {
+		actions.Register(dnsSvc.Actions()...)
+	}
 	workflows := workflow.New(cfg.Workflows, actions, log)
 	a.runners = append(a.runners, workflows.Run)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
