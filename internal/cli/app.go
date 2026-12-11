@@ -288,6 +288,9 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	if firewallSvc != nil {
 		actions.Register(firewallSvc.Actions()...)
 	}
+	if nb != nil {
+		actions.Register(nb.Actions()...)
+	}
 	workflows := workflow.New(cfg.Workflows, actions, log)
 	a.runners = append(a.runners, workflows.Run)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)

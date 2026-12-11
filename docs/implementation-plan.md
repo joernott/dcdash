@@ -974,7 +974,8 @@ changed decision amends the sprints.
   - [x] **24.5.6** Firewalls: `firewall.alias.add` (undo `firewall.alias.remove`),
     `firewall.alias.remove`: entries of an existing alias; the undo removes only the
     entries the alias didn't have
-  - [ ] **24.5.7** NetBox: `netbox.guest.sync` (write-back of a guest)
+  - [x] **24.5.7** NetBox: `netbox.guest.sync` (write-back of a guest; needs write on the
+    guest or `netbox:<name>:sync:write`)
   - [ ] **24.5.8** Proxmox: `proxmox.guest.start`, `proxmox.guest.stop`, `proxmox.guest.delete`,
     `proxmox.guest.create` (returns when the creation job has ended)
 - [ ] **24.6** Engine: tokens, service tasks, exclusive and parallel gateways, end events,
