@@ -472,21 +472,30 @@ func (s *Service) handleUpdateAlias(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusConflict, "alias_read_only", "aliases of type "+old.Type+" are changed in OPNsense")
 		return
 	}
-	tgt := x.backend.Name() + "/" + AliasResource(old.Name)
-	details := map[string]any{"name": req.Name, "type": req.Type, "content": req.Content, "enabled": req.Enabled,
-		"previous": map[string]any{"name": old.Name, "type": old.Type, "content": old.Content, "enabled": old.Enabled}}
-	err := x.backend.SetAlias(r.Context(), req.alias(old.UUID))
-	if err == nil {
-		err = x.backend.ApplyAliases(r.Context())
-	}
-	if err != nil {
-		details["error"] = err.Error()
-		s.audit.RecordRequest(r, AuditAliasUpdate, tgt, audit.ResultFailure, details)
+	if err := s.updateAlias(r.Context(), audit.FromRequest(r, "", "", ""), x, old, req); err != nil {
 		s.writeError(w, r, err)
 		return
 	}
-	s.audit.RecordRequest(r, AuditAliasUpdate, tgt, audit.ResultSuccess, details)
 	httpx.WriteJSON(w, http.StatusOK, AliasView{Alias: req.alias(old.UUID), CanWrite: true, Editable: true})
+}
+
+// updateAlias replaces the alias old with req and applies the aliases; the caller holds
+// x.writeMu and checked the permissions and req.
+func (s *Service) updateAlias(ctx context.Context, base audit.Entry, x *fw, old opnsense.Alias, req AliasRequest) error {
+	tgt := x.backend.Name() + "/" + AliasResource(old.Name)
+	details := map[string]any{"name": req.Name, "type": req.Type, "content": req.Content, "enabled": req.Enabled,
+		"previous": map[string]any{"name": old.Name, "type": old.Type, "content": old.Content, "enabled": old.Enabled}}
+	err := x.backend.SetAlias(ctx, req.alias(old.UUID))
+	if err == nil {
+		err = x.backend.ApplyAliases(ctx)
+	}
+	if err != nil {
+		details["error"] = err.Error()
+		s.audit.RecordFor(ctx, base, AuditAliasUpdate, tgt, audit.ResultFailure, details)
+		return err
+	}
+	s.audit.RecordFor(ctx, base, AuditAliasUpdate, tgt, audit.ResultSuccess, details)
+	return nil
 }
 
 func (s *Service) handleDeleteAlias(w http.ResponseWriter, r *http.Request) {

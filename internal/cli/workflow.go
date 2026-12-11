@@ -12,6 +12,7 @@ import (
 	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/dhcp"
 	"github.com/joernott/dcdash/internal/dns"
+	"github.com/joernott/dcdash/internal/firewalls"
 	"github.com/joernott/dcdash/internal/switches"
 	"github.com/joernott/dcdash/internal/workflow"
 )
@@ -72,6 +73,7 @@ func actionSpecs() action.Specs {
 	specs = append(specs, dns.ActionSpecs()...)
 	specs = append(specs, dhcp.ActionSpecs()...)
 	specs = append(specs, switches.ActionSpecs()...)
+	specs = append(specs, firewalls.ActionSpecs()...)
 	action.SortSpecs(specs)
 	return specs
 }

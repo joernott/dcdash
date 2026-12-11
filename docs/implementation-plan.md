@@ -971,8 +971,9 @@ changed decision amends the sprints.
     `dhcp.reservation.delete`
   - [x] **24.5.5** Switches: `switch.mac.find`, `switch.port.get`, `switch.port.configure`
     (undo: the changed settings of the port before the change)
-  - [ ] **24.5.6** Firewalls: `firewall.alias.add` (undo `firewall.alias.remove`),
-    `firewall.alias.remove`
+  - [x] **24.5.6** Firewalls: `firewall.alias.add` (undo `firewall.alias.remove`),
+    `firewall.alias.remove`: entries of an existing alias; the undo removes only the
+    entries the alias didn't have
   - [ ] **24.5.7** NetBox: `netbox.guest.sync` (write-back of a guest)
   - [ ] **24.5.8** Proxmox: `proxmox.guest.start`, `proxmox.guest.stop`, `proxmox.guest.delete`,
     `proxmox.guest.create` (returns when the creation job has ended)

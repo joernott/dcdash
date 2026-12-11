@@ -145,6 +145,7 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		return nil, err
 	}
 	backupRepos := map[string]*backup.Repo{}
+	var firewallSvc *firewalls.Service
 	if len(cfg.Firewalls) > 0 {
 		fwSvc, err := firewalls.NewService(cfg.Firewalls, auditLog, log)
 		if err != nil {
@@ -160,6 +161,7 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		backupJobs = append(backupJobs, fwSvc.BackupJob())
 		a.statusChecks = append(a.statusChecks, fwSvc.StatusChecks()...)
 		a.routes = append(a.routes, fwSvc.Register)
+		firewallSvc = fwSvc
 	}
 	var dirSvc *directories.Service
 	if len(cfg.Directories) > 0 {
@@ -282,6 +284,9 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	}
 	if switchSvc != nil {
 		actions.Register(switchSvc.Actions()...)
+	}
+	if firewallSvc != nil {
+		actions.Register(firewallSvc.Actions()...)
 	}
 	workflows := workflow.New(cfg.Workflows, actions, log)
 	a.runners = append(a.runners, workflows.Run)
