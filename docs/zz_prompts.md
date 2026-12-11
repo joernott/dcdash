@@ -740,3 +740,13 @@ Also, for the dependency tree of switches, implement the following changes:
 Also add a button to download the graph as PNG image and a button to show the graph in full screen mode
 
 yes, merge and push, then create the release
+
+## 2026-12-11 — Sprint 24 (Workflow engine, planning)
+
+dcdash is a data center dashboard application I am currently developing. At the moment, it supports managing a couple of different services in one UI. Please read the existing codumentation to learn about the rules I defined so far.
+
+One core feature of dcdash is integrating various applications into one workflow, e.g. when creating a VM, we can add it to Netbox, set UP a DHCP reservation and DNS records. However, this has been hard coded into the application. I would like to integrate a workflow engine that allows for creating BPMN workflows defined by yaml or json files that can use all the actions, dcdash offers to the user.
+
+As many of the functions require input from the user, I would like to integrate Vueform to allow the workflow designer to create custom  forms that can be included in the workflow to ask the user for the required information.
+
+Please plan those features in the implementation plan and refine them with me

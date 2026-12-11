@@ -55,6 +55,9 @@ These apply to every task:
 | 21 | `sprint/21-switch-ui-console` | Switch overview spacing; unsaved configuration indicator; text input for the Proxmox console; NetBox VMID lookup check; templates on the NetBox page; switch dependency tree | v0.8.0 | done |
 | 22 | `sprint/22-switch-tree-graph` | Switch dependency tree as a graph; encrypted backups; switch overview layout | v0.9.0 | done |
 | 23 | `sprint/23-bind-key-files` | BIND key files for TSIG; key material as secrets; graph display modes, full screen and PNG | v0.10.0 | done |
+| 24 | `sprint/24-workflow-engine` | Workflow engine: BPMN subset in YAML/JSON, action registry, persistent instances | v0.11.0 | planning |
+| 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, task inbox | v0.11.0 | planned |
+| 26 | `sprint/26-workflow-migration` | Guest creation as a shipped workflow, diagram view, **v0.11.0** | v0.11.0 | planned |
 
 ---
 
@@ -824,3 +827,149 @@ UI/SSH/RDP buttons next to its name. The tables take the colors of the overview 
   the size, scaled down for very large graphs)
 - [x] **23.5** Dependency updates before the release: lego 5.10.0, GoReleaser 2.20.6, jsdom
   31.1.0, vue-i18n 11.4.28 (TypeScript 7 held back: vue-tsc does not support it yet)
+
+---
+
+## Workflows — design draft (Sprints 24–26)
+
+dcdash connects several systems in one task, for example the creation of a guest with its
+NetBox entry, DHCP reservations and DNS records. Today this is hard-coded: the creation job
+(`internal/proxmox/jobs.go`, 10.7.1, 11.14, 12.3.1) is a fixed list of steps, kept in memory.
+Workflows replace this with processes that an administrator defines in YAML or JSON files,
+using the actions that dcdash offers, and forms (Vueform) that ask the user for input.
+
+Decisions marked **(proposed)** are what Sprints 24–26 assume; the open questions W1–W8
+below are to be decided before work starts. A changed decision amends the sprints.
+
+### Proposed decisions
+
+- **Engine (proposed):** an engine of our own in `internal/workflow` for a BPMN 2.0 subset,
+  with the BPMN element names and semantics but a YAML/JSON notation. Reasons: the embeddable
+  Go engine (`nitram509/lib-bpmn-engine`) is beta, works in memory only and reads BPMN XML;
+  external engines (Camunda/Zeebe, Temporal) break the single-binary deployment.
+- **Elements in the first version (proposed):** start and end event; service task (calls an
+  action); user task (shows a form); exclusive gateway (conditions) and parallel gateway
+  (fork and join); timer intermediate event (wait, or poll until a condition holds); error
+  boundary event on tasks; compensation (undo actions of completed tasks when a later task
+  fails, for example delete the DNS record when the DHCP reservation fails); call activity
+  (one workflow uses another).
+- **Expressions (proposed):** `expr-lang/expr` (MIT) for conditions and input/output
+  mappings, for example `${form.hostname + "." + vars.zone}`. Sandboxed: no functions other
+  than a fixed set, a limit on run time and size.
+- **Definitions (proposed):** one file per workflow in `/etc/dcdash/workflows` and one per
+  form in `/etc/dcdash/forms` (like the project files, 12.8), reloaded on change, versioned:
+  a running instance keeps the version it was started with. A published JSON Schema lets
+  editors validate the files; `dcdash workflow validate` checks them (actions exist,
+  references resolve, expressions compile, every path reaches an end).
+- **Actions (proposed):** a registry in which every module registers its actions with an ID
+  (`proxmox.guest.create`, `dns.record.create`, `dhcp.reservation.create`, `netbox.vm.sync`,
+  ...), input and output schema, required permission, audit action and an optional
+  compensating action. The HTTP handlers and the engine call the same action code, so the
+  permission check and the audit entry happen in one place. Long-running actions (Proxmox
+  tasks) report progress and are awaited by the engine.
+- **Identity (proposed):** an instance runs as the user who started it. Every action checks
+  that user's permissions when it runs (with the roles from the last login); a user task
+  can be assigned to other users or roles (approval), whose completion does not grant the
+  starter more rights.
+- **Persistence (proposed):** instances, tokens, variables and history in SQLite; secret
+  variables (passwords from forms) encrypted like the other secrets (3.2) and never shown
+  in the history or the audit log. After a restart, waiting instances resume; a service
+  task that was running is retried only if its action is marked idempotent, otherwise the
+  instance stops with an incident that an administrator retries or cancels.
+- **Forms (proposed):** Vueform (MIT) with its JSON schema, written in YAML. Vueform Builder
+  (the drag-and-drop designer) is a commercial product and is not used; a preview page
+  shows a form while it is written. Labels and messages per language (`{en: ..., de: ...}`),
+  a Tailwind theme with dark mode, bundled into the binary (15.8). The backend validates
+  every submitted form again (the browser's validation is not trusted).
+- **Permissions (proposed):** `workflow:<name>:definition:read` (see it), `:instance:operate`
+  (start it, see own instances), `:instance:admin` (see and cancel all instances, retry
+  incidents); `workflow:*:task:write` for assigned tasks. Audit: `workflow.start`,
+  `workflow.task.complete`, `workflow.cancel`, `workflow.incident.retry`; the actions write
+  their own entries with the instance ID.
+
+### Open questions
+
+- **W1 Actions:** a curated registry (above; every action written once, starting with the
+  ones the creation wizard uses) — or generic access to every operation of
+  `api/openapi.yaml` by its `operationId`, dispatched internally as the user? The generic
+  way covers all 141 operations at once, but they are request-shaped, return before
+  Proxmox tasks finish and have no compensation.
+- **W2 Definitions:** files only (versioned in git, like the configuration) — or also
+  edited in the web interface and stored in the database?
+- **W3 Triggers:** start by hand only — or also on a schedule, by API call (webhook), or by
+  dcdash events (for example "guest deleted" starts a cleanup workflow)?
+- **W4 Assignment:** do user tasks go to other users or roles (approvals, four-eyes
+  principle)? If yes: notifications (dcdash sends no e-mail yet) or only an inbox?
+- **W5 Creation wizard:** replace it with a shipped workflow `create-guest` (Sprint 26) —
+  or keep it next to workflows?
+- **W6 Diagram:** a read-only diagram of the workflow and the instance's state, drawn like
+  the switch graph (22.1) — is that enough, or is BPMN XML export/import needed to use a
+  modeler such as Camunda Modeler?
+- **W7 Compensation:** undo completed actions automatically when a workflow fails, ask the
+  user, or leave it to the workflow designer?
+- **W8 Dynamic form fields:** which data sources must forms offer for selections
+  (clusters, nodes, templates, storages, bridges/VLANs, free IP addresses from NetBox, DNS
+  zones, DHCP subnets, directory OUs, projects)?
+
+## Sprint 24 — Workflow engine
+
+- [ ] **24.1** Refine the design draft with the user: decide W1–W8, amend Sprints 24–26
+- [ ] **24.2** ADR 0011: workflow engine, notation, expressions, persistence, identity
+- [ ] **24.3** Definition format: YAML/JSON model of the BPMN subset, JSON Schema, loader for
+  `/etc/dcdash/workflows` with reload and versions, configuration (`workflows` section),
+  `dcdash workflow validate`
+- [ ] **24.4** Expressions with `expr-lang/expr`: variables, input and output mappings,
+  conditions, a fixed set of functions, limits
+- [ ] **24.5** Action registry: interface (ID, schemas, permission, audit, compensation,
+  idempotency, progress), and the first actions: Proxmox guest create, start, stop, delete;
+  DNS record create and delete; DHCP reservation create and delete; NetBox write-back of a
+  guest. The existing handlers call the same code
+- [ ] **24.6** Engine: tokens, service tasks, exclusive and parallel gateways, end events,
+  error boundary events, timer events, call activities; limits (instances per user, run
+  time, loops)
+- [ ] **24.7** Persistence: SQLite migrations for instances, tokens, variables (secrets
+  encrypted), history; resume after restart; incidents with retry and cancel
+- [ ] **24.8** Compensation as decided in W7
+- [ ] **24.9** API: list definitions, start, list and show instances (history, variables
+  without secrets), cancel, retry; permissions and audit; OpenAPI
+- [ ] **24.10** Web interface: "Workflows" in the navigation, list of workflows, start
+  (without forms: start variables as a simple form generated from the input schema),
+  instance list and detail with the steps; en/de, light and dark mode
+- [ ] **24.11** Tests: engine unit tests (every element, restart, compensation), actions
+  against the existing fakes (pvefake, Kea, bind9, nbfake), e2e test of a workflow
+- [ ] **24.12** Documentation: `docs/workflows.md` (notation, elements, expressions, every
+  action with its inputs and outputs, examples), configuration, permission reference
+
+## Sprint 25 — Workflow forms (Vueform)
+
+- [ ] **25.1** Vueform integration: package, Tailwind theme with dark mode, en/de, bundled
+  (no external URLs), license in the third-party notices; check accessibility (axe) of
+  every element in both themes
+- [ ] **25.2** Form definitions in `/etc/dcdash/forms` (YAML/JSON, Vueform schema), allowed
+  elements and validation rules, labels per language, loader, `validate`
+- [ ] **25.3** User tasks: a form per task, variables from the form (secret fields
+  encrypted), default values from expressions, assignment as decided in W4
+- [ ] **25.4** Server-side validation of the submitted data with the rules of the form
+- [ ] **25.5** Data sources for selections (W8): an API that returns the options with the
+  user's permissions, usable from Vueform's `items`; dependent fields (for example the
+  nodes of the chosen cluster)
+- [ ] **25.6** Task inbox: "My tasks" with the waiting user tasks, a counter in the top bar
+- [ ] **25.7** Start forms: a workflow can open with a form instead of the generated one
+  (24.10)
+- [ ] **25.8** Form preview for designers (permission `workflow:*:definition:read`)
+- [ ] **25.9** Tests (validation in Go and in the browser, data sources, e2e of a workflow
+  with forms) and documentation
+
+## Sprint 26 — Guest creation as a workflow, diagram, release v0.11.0
+
+- [ ] **26.1** Shipped workflow `create-guest` with its forms in
+  `configs/workflows` and `configs/forms`: the steps of the creation wizard (guest,
+  network and login, DHCP, DNS, NetBox, projects, start), with compensation; what happens
+  to the wizard as decided in W5
+- [ ] **26.2** Further example workflows, for example "delete a guest with its DNS, DHCP and
+  NetBox entries" and "new project: AD group, NetBox tag, VLAN"
+- [ ] **26.3** Diagram of a workflow and of an instance's state as decided in W6
+- [ ] **26.4** Remaining actions of the registry (all modules), as decided in W1
+- [ ] **26.5** Triggers as decided in W3
+- [ ] **26.6** Manual test of `create-guest` against the real Proxmox, NetBox, Kea and bind9;
+  documentation, `CHANGELOG.md`, dependency updates, tag `v0.11.0`
