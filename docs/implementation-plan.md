@@ -969,7 +969,8 @@ changed decision amends the sprints.
   - [x] **24.5.3** DNS: `dns.record.create` (undo `dns.record.delete`), `dns.record.delete`
   - [x] **24.5.4** DHCP: `dhcp.reservation.create` (undo `dhcp.reservation.delete`),
     `dhcp.reservation.delete`
-  - [ ] **24.5.5** Switches: `switch.mac.find`, `switch.port.get`, `switch.port.configure`
+  - [x] **24.5.5** Switches: `switch.mac.find`, `switch.port.get`, `switch.port.configure`
+    (undo: the changed settings of the port before the change)
   - [ ] **24.5.6** Firewalls: `firewall.alias.add` (undo `firewall.alias.remove`),
     `firewall.alias.remove`
   - [ ] **24.5.7** NetBox: `netbox.guest.sync` (write-back of a guest)

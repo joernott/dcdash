@@ -280,6 +280,9 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	if dhcpSvc != nil {
 		actions.Register(dhcpSvc.Actions()...)
 	}
+	if switchSvc != nil {
+		actions.Register(switchSvc.Actions()...)
+	}
 	workflows := workflow.New(cfg.Workflows, actions, log)
 	a.runners = append(a.runners, workflows.Run)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)

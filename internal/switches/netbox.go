@@ -4,8 +4,8 @@ package switches
 
 import (
 	"context"
-	"net/http"
 
+	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/netbox"
 	"github.com/joernott/dcdash/internal/switches/aoscx"
 )
@@ -40,20 +40,20 @@ func (s *Service) netboxPorts(ctx context.Context, x *sw) (map[string]*PortNetBo
 }
 
 // netboxPort writes a changed port to NetBox.
-func (s *Service) netboxPort(ctx context.Context, r *http.Request, x *sw, p aoscx.Port) *NetBoxResult {
+func (s *Service) netboxPort(ctx context.Context, base audit.Entry, x *sw, p aoscx.Port) *NetBoxResult {
 	if !s.netboxEnabled(x) {
 		return nil
 	}
-	return s.nb.SyncSwitchPort(ctx, netbox.Base(r), x.device, netbox.SwitchPort{Name: p.Name, Description: p.Description,
+	return s.nb.SyncSwitchPort(ctx, base, x.device, netbox.SwitchPort{Name: p.Name, Description: p.Description,
 		Enabled: p.Enabled, Mode: p.Mode, VLAN: p.VLAN, TrunkVLANs: p.TrunkVLANs, AllVLANs: p.AllVLANs})
 }
 
 // netboxVLAN writes a created, renamed or deleted VLAN to NetBox.
-func (s *Service) netboxVLAN(ctx context.Context, r *http.Request, x *sw, id int, name string, deleted bool) *NetBoxResult {
+func (s *Service) netboxVLAN(ctx context.Context, base audit.Entry, x *sw, id int, name string, deleted bool) *NetBoxResult {
 	if !s.netboxEnabled(x) {
 		return nil
 	}
-	return s.nb.SyncSwitchVLAN(ctx, netbox.Base(r), id, name, deleted)
+	return s.nb.SyncSwitchVLAN(ctx, base, id, name, deleted)
 }
 
 // NetBoxSwitches returns the switches with their NetBox device, model and serial number, for

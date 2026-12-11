@@ -764,3 +764,5 @@ yes, accept the ADR and start with the next tasks in the sprint
 As we're on a different computer now, use the doenerstag dev vm (192.168.178.103), if you need access to a linux environment. The same rules as for the other projects uising it, apply: You can use your ssh key to access it and your user has passwordless sudo. You can install whatever is needed there.
 
 Please make the change to the ADR and continue with 24.5
+
+yes, continue with all the rest of the tasks in sprint 24 until you need feedback from me
