@@ -5,6 +5,7 @@ package workflow
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sort"
 	"sync"
@@ -77,8 +78,11 @@ type Instance struct {
 	State       string         `json:"state"`
 	Starter     Starter        `json:"starter"`
 	Input       map[string]any `json:"input"`
-	Vars        map[string]any `json:"vars"`
-	Context     map[string]any `json:"context,omitempty"`
+	// Secret are the start variables that are secret: the SQL store encrypts them, and
+	// they are replaced by SecretValue when the instance ends.
+	Secret  []string       `json:"secret,omitempty"`
+	Vars    map[string]any `json:"vars"`
+	Context map[string]any `json:"context,omitempty"`
 	// Steps counts the elements entered, against the step limit.
 	Steps   int       `json:"steps"`
 	Started time.Time `json:"started"`
@@ -188,6 +192,24 @@ type Store interface {
 	History(ctx context.Context, id string) ([]HistoryEntry, error)
 	// Prune deletes the instances that ended before t, with their history.
 	Prune(ctx context.Context, before time.Time) (int, error)
+}
+
+// SecretValue is shown and stored in place of a secret value.
+const SecretValue = "[secret]"
+
+// redact returns the start variables of an instance with the secret ones replaced by
+// SecretValue.
+func redact(inst Instance) map[string]any {
+	if len(inst.Secret) == 0 {
+		return inst.Input
+	}
+	out := maps.Clone(inst.Input)
+	for _, f := range inst.Secret {
+		if _, ok := out[f]; ok {
+			out[f] = SecretValue
+		}
+	}
+	return out
 }
 
 // ErrNotFound is an unknown instance or definition version.
@@ -316,6 +338,7 @@ func cloneSnapshot(s Snapshot) Snapshot {
 	out := s
 	out.Instance.Input = cloneMap(s.Instance.Input)
 	out.Instance.Vars = cloneMap(s.Instance.Vars)
+	out.Instance.Secret = slices.Clone(s.Instance.Secret)
 	out.Instance.Context = cloneMap(s.Instance.Context)
 	out.Tokens = make([]Token, len(s.Tokens))
 	for i, t := range s.Tokens {

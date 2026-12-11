@@ -1,0 +1,293 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package workflow
+
+import (
+	"bytes"
+	"cmp"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+
+	"github.com/joernott/dcdash/internal/action"
+	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/rbac"
+	"github.com/joernott/dcdash/internal/session"
+)
+
+func (d testDefs) Definitions() []*Definition {
+	out := make([]*Definition, 0, len(d))
+	for _, def := range d {
+		out = append(out, def)
+	}
+	slices.SortFunc(out, func(a, b *Definition) int { return cmp.Compare(a.Name, b.Name) })
+	return out
+}
+
+const wfAPI = `
+title: {en: Create user, de: Benutzer anlegen}
+input:
+  type: object
+  required: [name]
+  properties:
+    name: {type: string}
+    password: {type: string, writeOnly: true}
+elements:
+  - {id: start, type: startEvent, next: task}
+  - {id: task, type: serviceTask, action: test.item.fail, next: end}
+  - {id: end, type: endEvent}
+`
+
+var apiUsers = map[string][]string{
+	"alice": {"workflow:user:instance:operate"},
+	"bob":   {"workflow:user:instance:operate", "workflow:other:definition:read"},
+	"carol": {"workflow:*:instance:admin", "workflow:*:definition:read"},
+	"dave":  {"workflow:user:definition:read"},
+	"eve":   {"dns:*:*:read"},
+}
+
+type apiTest struct {
+	*testEnv
+	srv *httptest.Server
+}
+
+func newAPITest(t *testing.T) *apiTest {
+	t.Helper()
+	env := newTestEnv(t, "user", wfAPI, "other", wfSequence)
+	mux := http.NewServeMux()
+	NewAPI(env.defs, env.e).Register(mux)
+	authz := auth.NewAuthorizer(rbac.NewResolver("", nil), env.audit)
+	inject := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user := r.Header.Get("X-Test-User")
+		if perms, ok := apiUsers[user]; ok {
+			set, _ := rbac.ParseSet(perms)
+			ctx := session.WithSession(r.Context(), &session.Session{ID: "sess-" + user, Username: user, DisplayName: "User " + user,
+				Source: "ldap", Stage: session.StageAuthenticated})
+			r = r.WithContext(auth.WithSubject(ctx, &rbac.Subject{Username: user, Permissions: set}))
+		}
+		mux.ServeHTTP(w, r)
+	})
+	srv := httptest.NewServer(authz.Middleware(inject))
+	t.Cleanup(srv.Close)
+	return &apiTest{testEnv: env, srv: srv}
+}
+
+// do sends a request and returns the status and the error code, decoding a success into out.
+func (a *apiTest) do(t *testing.T, user, method, path string, body, out any) (int, string) {
+	t.Helper()
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, a.srv.URL+path, rd)
+	req.Header.Set("X-Test-User", user)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	data, _ := io.ReadAll(res.Body)
+	if res.StatusCode >= 300 {
+		var eb struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		_ = json.Unmarshal(data, &eb)
+		return res.StatusCode, eb.Error.Code
+	}
+	if out != nil && len(data) > 0 {
+		if err := json.Unmarshal(data, out); err != nil {
+			t.Fatalf("%s %s: %v: %s", method, path, err, data)
+		}
+	}
+	return res.StatusCode, ""
+}
+
+func TestAPIDefinitions(t *testing.T) {
+	a := newAPITest(t)
+	names := func(user string) []string {
+		var l []DefinitionInfo
+		if st, code := a.do(t, user, "GET", "/api/v1/workflows", nil, &l); st != http.StatusOK {
+			t.Fatalf("%s: %d %s", user, st, code)
+		}
+		var out []string
+		for _, d := range l {
+			out = append(out, d.Name)
+		}
+		return out
+	}
+	for user, want := range map[string][]string{"alice": {"user"}, "bob": {"other", "user"}, "carol": {"other", "user"},
+		"dave": {"user"}, "eve": nil} {
+		if got := names(user); !slices.Equal(got, want) {
+			t.Errorf("%s sees %v, want %v", user, got, want)
+		}
+	}
+	if st, _ := a.do(t, "nobody", "GET", "/api/v1/workflows", nil, nil); st != http.StatusUnauthorized {
+		t.Errorf("anonymous: %d", st)
+	}
+
+	// The file content only with definition:read.
+	var d DefinitionDetail
+	a.do(t, "alice", "GET", "/api/v1/workflows/user", nil, &d)
+	if !d.CanStart || d.CanRead || d.Content != "" || d.Title.In("de") != "Benutzer anlegen" || d.Input == nil {
+		t.Errorf("alice: %+v", d)
+	}
+	d = DefinitionDetail{}
+	a.do(t, "dave", "GET", "/api/v1/workflows/user", nil, &d)
+	if d.CanStart || !d.CanRead || d.Content == "" || d.Version == "" {
+		t.Errorf("dave: %+v", d)
+	}
+	for _, c := range []struct{ user, path string }{{"eve", "/api/v1/workflows/user"}, {"alice", "/api/v1/workflows/other"},
+		{"carol", "/api/v1/workflows/missing"}} {
+		if st, _ := a.do(t, c.user, "GET", c.path, nil, nil); st != http.StatusNotFound {
+			t.Errorf("%s %s: %d", c.user, c.path, st)
+		}
+	}
+}
+
+func TestAPIInstances(t *testing.T) {
+	a := newAPITest(t)
+	start := func(user string, input map[string]any) (Instance, int, string) {
+		var inst Instance
+		st, code := a.do(t, user, "POST", "/api/v1/workflows/user/instances", StartBody{Input: input}, &inst)
+		a.settle()
+		return inst, st, code
+	}
+
+	// Starting needs operate; invalid input is 400.
+	if _, st, _ := start("dave", map[string]any{"name": "x"}); st != http.StatusForbidden {
+		t.Errorf("dave starts: %d", st)
+	}
+	if _, st, _ := start("eve", map[string]any{"name": "x"}); st != http.StatusNotFound {
+		t.Errorf("eve starts: %d", st)
+	}
+	if _, st, code := start("alice", map[string]any{}); st != http.StatusBadRequest || code != "invalid_input" {
+		t.Errorf("invalid input: %d %s", st, code)
+	}
+
+	// The instance runs as alice; the secret start variable isn't shown.
+	a.acts.failNext(action.ErrForbidden)
+	inst, st, _ := start("alice", map[string]any{"name": "x", "password": "geheim"})
+	if st != http.StatusCreated || inst.Starter != (Starter{Username: "alice", DisplayName: "User alice", Source: "ldap"}) ||
+		inst.Input["password"] != SecretValue || inst.Input["name"] != "x" {
+		t.Fatalf("start: %d %+v", st, inst)
+	}
+	if l := a.audited(t, AuditStart); len(l) != 1 || l[0].Actor != "alice" || l[0].ClientIP == "" {
+		t.Errorf("start audit: %+v", l)
+	}
+	path := "/api/v1/workflow-instances/" + inst.ID
+	var detail InstanceDetail
+	a.do(t, "alice", "GET", path, nil, &detail)
+	if detail.Instance.State != StateIncident || detail.Instance.Input["password"] != SecretValue || len(detail.History) == 0 ||
+		detail.Title.In("en") != "Create user" || detail.Tokens[0].Error.Code != action.ErrForbidden {
+		t.Fatalf("detail: %+v", detail)
+	}
+	bobs, _, _ := start("bob", map[string]any{"name": "y"})
+
+	// Own instances with operate, all with admin; others don't exist.
+	list := func(user, query string) []string {
+		var l []Instance
+		if st, code := a.do(t, user, "GET", "/api/v1/workflow-instances"+query, nil, &l); st != http.StatusOK {
+			t.Fatalf("%s: %d %s", user, st, code)
+		}
+		var out []string
+		for _, i := range l {
+			if i.Vars != nil || i.Input != nil {
+				t.Errorf("list with variables: %+v", i)
+			}
+			out = append(out, i.ID)
+		}
+		slices.Sort(out)
+		return out
+	}
+	all := []string{inst.ID, bobs.ID}
+	slices.Sort(all)
+	for _, c := range []struct {
+		user, query string
+		want        []string
+	}{
+		{"alice", "", []string{inst.ID}},
+		{"bob", "", []string{bobs.ID}},
+		{"carol", "", all},
+		{"carol", "?mine=true", nil},
+		{"carol", "?active=true", []string{inst.ID}},
+		{"carol", "?workflow=other", nil},
+		{"dave", "", nil},
+	} {
+		if got := list(c.user, c.query); !slices.Equal(got, c.want) {
+			t.Errorf("%s %s: %v, want %v", c.user, c.query, got, c.want)
+		}
+	}
+	if got := list("carol", "?limit=1"); len(got) != 1 || !slices.Contains(all, got[0]) {
+		t.Errorf("limit 1: %v", got)
+	}
+	if st, _ := a.do(t, "carol", "GET", "/api/v1/workflow-instances?limit=0", nil, nil); st != http.StatusBadRequest {
+		t.Errorf("limit 0: %d", st)
+	}
+	for _, user := range []string{"bob", "dave", "eve"} {
+		if st, _ := a.do(t, user, "GET", path, nil, nil); st != http.StatusNotFound {
+			t.Errorf("%s sees alice's instance: %d", user, st)
+		}
+		if st, _ := a.do(t, user, "POST", path+"/cancel", nil, nil); st != http.StatusNotFound {
+			t.Errorf("%s cancels alice's instance: %d", user, st)
+		}
+	}
+
+	// Retry and cancel.
+	if st, code := a.do(t, "alice", "POST", "/api/v1/workflow-instances/"+bobs.ID+"/retry", nil, nil); st != http.StatusNotFound {
+		t.Errorf("retry of another's: %d %s", st, code)
+	}
+	if st, code := a.do(t, "bob", "POST", "/api/v1/workflow-instances/"+bobs.ID+"/retry", nil, nil); st != http.StatusConflict || code != "ended" {
+		t.Errorf("retry ended: %d %s", st, code)
+	}
+	if st, _ := a.do(t, "carol", "POST", path+"/retry", nil, nil); st != http.StatusNoContent {
+		t.Fatalf("retry: %d", st)
+	}
+	a.settle()
+	if l := a.audited(t, AuditRetry); len(l) != 1 || l[0].Actor != "carol" {
+		t.Errorf("retry audit: %+v", l)
+	}
+	if st, code := a.do(t, "alice", "POST", path+"/cancel", nil, nil); st != http.StatusConflict || code != "ended" {
+		t.Errorf("cancel completed: %d %s", st, code)
+	}
+
+	a.acts.failNext(action.ErrForbidden)
+	inst, _, _ = start("alice", map[string]any{"name": "z"})
+	path = "/api/v1/workflow-instances/" + inst.ID
+	if st, code := a.do(t, "alice", "POST", path+"/cancel", nil, nil); st != http.StatusNoContent {
+		t.Fatalf("cancel: %d %s", st, code)
+	}
+	detail = InstanceDetail{}
+	a.do(t, "alice", "GET", path, nil, &detail)
+	if detail.Instance.State != StateCanceled {
+		t.Errorf("canceled: %+v", detail.Instance)
+	}
+	if st, code := a.do(t, "alice", "POST", path+"/retry", nil, nil); st != http.StatusConflict || code != "ended" {
+		t.Errorf("retry canceled: %d %s", st, code)
+	}
+	if st, _ := a.do(t, "carol", "POST", "/api/v1/workflow-instances/nope/retry", nil, nil); st != http.StatusNotFound {
+		t.Errorf("retry unknown: %d", st)
+	}
+}
+
+func TestAPILimit(t *testing.T) {
+	a := newAPITest(t)
+	for i := range 4 {
+		a.acts.failNext(action.ErrForbidden)
+		var inst Instance
+		st, code := a.do(t, "alice", "POST", "/api/v1/workflows/user/instances", StartBody{Input: map[string]any{"name": "x"}}, &inst)
+		a.settle()
+		if i < 3 && st != http.StatusCreated {
+			t.Fatalf("start %d: %d %s", i, st, code)
+		}
+		if i == 3 && (st != http.StatusTooManyRequests || code != "limit") {
+			t.Errorf("over the limit: %d %s", st, code)
+		}
+	}
+}

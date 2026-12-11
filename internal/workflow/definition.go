@@ -54,7 +54,9 @@ type Definition struct {
 	Elements []Element      `yaml:"elements"`
 
 	inputSchema *jsonschema.Schema
-	byID        map[string]*Element
+	// secretInputs are the start variables the input schema marks as secret.
+	secretInputs []string
+	byID         map[string]*Element
 	// content is the file content, stored with the instances that use this version.
 	content []byte
 	// incoming counts the flows into each element (a parallel gateway with more than one
@@ -75,6 +77,24 @@ func (d *Definition) Element(id string) (*Element, bool) {
 // InputSchema returns the compiled schema of the start variables; nil if the definition
 // has none.
 func (d *Definition) InputSchema() *jsonschema.Schema { return d.inputSchema }
+
+// SecretInputs returns the start variables that the input schema marks as secret
+// (writeOnly, or format password), sorted.
+func (d *Definition) SecretInputs() []string { return d.secretInputs }
+
+// secretProperties returns the properties of a JSON Schema marked as secret, sorted.
+func secretProperties(schema map[string]any) []string {
+	props, _ := schema["properties"].(map[string]any)
+	var out []string
+	for name, p := range props {
+		s, _ := p.(map[string]any)
+		if wo, _ := s["writeOnly"].(bool); wo || s["format"] == "password" {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
 
 // Element is an element of a workflow. Which fields an element may have depends on its type
 // (see allowedFields); the sequence flows are written on their source element.

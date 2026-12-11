@@ -996,8 +996,12 @@ changed decision amends the sprints.
   tasks (or one, `task:`) in reverse order with the task's compensation task or else the
   undo action of its action; a failed compensation is an incident, the retry continues
   with the tasks left. `validate` refuses a `task:` without either
-- [ ] **24.9** API: list definitions, start, list and show instances (history, variables
+- [x] **24.9** API: list definitions, start, list and show instances (history, variables
   without secrets), cancel, retry; permissions and audit; OpenAPI
+  - [x] **24.9.1** Secret start variables (`writeOnly` or `format: password` in the input
+    schema): encrypted with the vault keyring in the database (instance ID as additional
+    data), shown as `[secret]` by the API, deleted when the instance ends. Secret form fields
+    and action outputs follow with the forms (Sprint 25).
 - [ ] **24.10** Web interface: "Workflows" page in the navigation with every workflow the user
   may start, start (without forms: start variables as a simple form generated from the
   input schema), instance list and detail with the steps; en/de, light and dark mode

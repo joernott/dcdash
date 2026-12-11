@@ -300,8 +300,9 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	// The engine (tasks 24.6, 24.7) runs the instances as their starters, with the groups
 	// they have in the directory now.
 	engine := workflow.NewEngine(cfg.Workflows, workflows, actions, workflow.NewDirectoryIdentity(directory, roles),
-		workflow.NewSQLStore(st.DB()), auditLog, log)
+		workflow.NewSQLStore(st.DB(), kr), auditLog, log)
 	a.runners = append(a.runners, engine.Run)
+	a.routes = append(a.routes, workflow.NewAPI(workflows, engine).Register)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
 	a.middleware = append(a.middleware,
 		httpx.ClientIPMiddleware(proxies), sessions.Middleware, authz.Middleware, session.CSRFExcept(auth.LoginPath, directories.ChangePasswordPath))

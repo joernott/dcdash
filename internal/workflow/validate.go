@@ -106,6 +106,7 @@ func (d *Definition) validate() error {
 			p.add(nil, "input: %v", err)
 		}
 		d.inputSchema = s
+		d.secretInputs = secretProperties(d.Input)
 	}
 	switch {
 	case len(d.Elements) == 0:

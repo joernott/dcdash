@@ -1,0 +1,342 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package workflow
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/rs/zerolog/hlog"
+
+	"github.com/joernott/dcdash/internal/audit"
+	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/httpx"
+	"github.com/joernott/dcdash/internal/rbac"
+	"github.com/joernott/dcdash/internal/session"
+)
+
+// Module is the permission module of workflows: workflow:<name>:<resource>:<action>.
+const Module = "workflow"
+
+// Permission resources.
+const (
+	ResourceDefinition = "definition"
+	ResourceInstance   = "instance"
+)
+
+// Limits of the instance list.
+const (
+	defaultListLimit = 100
+	maxListLimit     = 1000
+)
+
+// Loaded are the loaded workflows (Service).
+type Loaded interface {
+	Definitions() []*Definition
+	Get(name string) (*Definition, bool)
+}
+
+// API serves the workflows and their instances (task 24.9).
+type API struct {
+	defs   Loaded
+	engine *Engine
+}
+
+// NewAPI returns the API of the loaded workflows and the engine.
+func NewAPI(defs Loaded, engine *Engine) *API { return &API{defs: defs, engine: engine} }
+
+// Register adds the routes.
+func (a *API) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/workflows", a.handleList)
+	mux.HandleFunc("GET /api/v1/workflows/{name}", a.handleGet)
+	mux.HandleFunc("POST /api/v1/workflows/{name}/instances", a.handleStart)
+	mux.HandleFunc("GET /api/v1/workflow-instances", a.handleInstances)
+	mux.HandleFunc("GET /api/v1/workflow-instances/{id}", a.handleInstance)
+	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/retry", a.handleRetry)
+	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/cancel", a.handleCancel)
+}
+
+func perm(name, resource string, action rbac.Action) rbac.Permission {
+	return rbac.P(Module, name, resource, action)
+}
+
+// canRead reports whether the subject may see the definition of a workflow.
+func canRead(subj *rbac.Subject, name string) bool {
+	return subj.Can(perm(name, ResourceDefinition, rbac.ActionRead))
+}
+
+// canStart reports whether the subject may start a workflow.
+func canStart(subj *rbac.Subject, name string) bool {
+	return subj.Can(perm(name, ResourceInstance, rbac.ActionOperate))
+}
+
+// canSee reports whether the subject may see, retry and cancel an instance: its own with
+// operate, any with admin.
+func canSee(subj *rbac.Subject, inst Instance) bool {
+	if subj.Can(perm(inst.Workflow, ResourceInstance, rbac.ActionAdmin)) {
+		return true
+	}
+	return inst.Starter.Username == subj.Username && canStart(subj, inst.Workflow)
+}
+
+// adminOfAny reports whether the subject may see the instances of other users of some
+// workflow.
+func adminOfAny(subj *rbac.Subject) bool {
+	for _, p := range subj.Permissions {
+		// A pattern matches itself, so this asks whether p grants admin on some workflow.
+		if p.Grants(rbac.P(Module, p.Instance, ResourceInstance, rbac.ActionAdmin)) {
+			return true
+		}
+	}
+	return false
+}
+
+func subject(w http.ResponseWriter, r *http.Request) *rbac.Subject {
+	subj := auth.SubjectFromContext(r.Context())
+	if subj == nil {
+		httpx.WriteError(w, http.StatusUnauthorized, "not_authenticated", "not logged in")
+	}
+	return subj
+}
+
+// DefinitionInfo describes a workflow in the list.
+type DefinitionInfo struct {
+	Name        string `json:"name"`
+	Title       Text   `json:"title"`
+	Description Text   `json:"description,omitempty"`
+	// Version is the hash of the current file, Modified its modification time.
+	Version  string    `json:"version"`
+	Modified time.Time `json:"modified"`
+	// Input is the JSON Schema of the start variables.
+	Input    map[string]any `json:"input,omitempty"`
+	CanStart bool           `json:"canStart"`
+	CanRead  bool           `json:"canRead"`
+}
+
+// DefinitionDetail is a workflow with the content of its file (definition:read only).
+type DefinitionDetail struct {
+	DefinitionInfo
+	Content string `json:"content,omitempty"`
+}
+
+func info(subj *rbac.Subject, d *Definition) DefinitionInfo {
+	return DefinitionInfo{Name: d.Name, Title: d.Title, Description: d.Description, Version: d.Hash,
+		Modified: d.ModTime.UTC(), Input: d.Input, CanStart: canStart(subj, d.Name), CanRead: canRead(subj, d.Name)}
+}
+
+func (a *API) handleList(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	out := []DefinitionInfo{}
+	for _, d := range a.defs.Definitions() {
+		if i := info(subj, d); i.CanStart || i.CanRead {
+			out = append(out, i)
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// definition returns the workflow of the request, or writes 404 if it isn't loaded or the
+// user may neither see nor start it.
+func (a *API) definition(w http.ResponseWriter, r *http.Request, subj *rbac.Subject) (*Definition, bool) {
+	name := r.PathValue("name")
+	d, ok := a.defs.Get(name)
+	if !ok || (!canRead(subj, name) && !canStart(subj, name)) {
+		httpx.WriteError(w, http.StatusNotFound, "not_found", "workflow not found")
+		return nil, false
+	}
+	return d, true
+}
+
+func (a *API) handleGet(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	d, ok := a.definition(w, r, subj)
+	if !ok {
+		return
+	}
+	out := DefinitionDetail{DefinitionInfo: info(subj, d)}
+	if out.CanRead {
+		out.Content = string(d.Content())
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// StartBody is the body of POST /api/v1/workflows/{name}/instances.
+type StartBody struct {
+	Input map[string]any `json:"input"`
+	// Context is the page context of a UI slot (Sprint 26).
+	Context map[string]any `json:"context,omitempty"`
+}
+
+func (a *API) handleStart(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	d, ok := a.definition(w, r, subj)
+	if !ok || !auth.Check(w, r, perm(d.Name, ResourceInstance, rbac.ActionOperate)) {
+		return
+	}
+	var body StartBody
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	starter := Starter{Username: subj.Username, Source: audit.SourceAnonymous}
+	if s := session.FromContext(r.Context()); s != nil {
+		starter.DisplayName, starter.Source = s.DisplayName, s.Source
+	}
+	inst, err := a.engine.Start(r.Context(), StartRequest{Workflow: d.Name, Input: body.Input, Context: body.Context,
+		Starter: starter, Audit: audit.FromRequest(r, "", "", "")})
+	if err != nil {
+		a.writeError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, withoutSecrets(inst))
+}
+
+// writeError maps an error of the engine to a response.
+func (a *API) writeError(w http.ResponseWriter, r *http.Request, err error) {
+	var ie *InputError
+	switch {
+	case errors.As(err, &ie):
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_input", err.Error())
+	case errors.Is(err, ErrUnknownWorkflow), errors.Is(err, ErrNotFound):
+		httpx.WriteError(w, http.StatusNotFound, "not_found", "workflow instance not found")
+	case errors.Is(err, ErrLimit):
+		httpx.WriteError(w, http.StatusTooManyRequests, "limit", err.Error())
+	case errors.Is(err, ErrEnded):
+		httpx.WriteError(w, http.StatusConflict, "ended", err.Error())
+	case errors.Is(err, ErrNoIncident):
+		httpx.WriteError(w, http.StatusConflict, "no_incident", err.Error())
+	default:
+		hlog.FromRequest(r).Error().Err(err).Msg("workflow request failed")
+		httpx.WriteError(w, http.StatusInternalServerError, "internal", "internal error")
+	}
+}
+
+func (a *API) handleInstances(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	q := r.URL.Query()
+	limit := defaultListLimit
+	if s := q.Get("limit"); s != "" {
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 1 || n > maxListLimit {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "limit must be 1 to 1000")
+			return
+		}
+		limit = n
+	}
+	f := Filter{Workflow: q.Get("workflow"), Active: q.Get("active") == "true", Limit: maxListLimit}
+	if !adminOfAny(subj) || q.Get("mine") == "true" {
+		f.Starter = subj.Username
+	}
+	list, err := a.engine.List(r.Context(), f)
+	if err != nil {
+		a.writeError(w, r, err)
+		return
+	}
+	out := []Instance{}
+	for _, inst := range list {
+		if len(out) == limit {
+			break
+		}
+		if canSee(subj, inst) {
+			out = append(out, summary(inst))
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// summary drops the variables of an instance for the list.
+func summary(inst Instance) Instance {
+	inst.Input, inst.Vars, inst.Context = nil, nil, nil
+	return inst
+}
+
+// InstanceDetail is an instance with its tokens, completed tasks and history.
+type InstanceDetail struct {
+	Snapshot
+	History []HistoryEntry `json:"history"`
+	// Title is the title of the workflow version the instance runs with.
+	Title Text `json:"title,omitempty"`
+}
+
+// visible returns the snapshot of the instance of the request, or writes 404 if it doesn't
+// exist or the user may not see it.
+func (a *API) visible(w http.ResponseWriter, r *http.Request, subj *rbac.Subject) (Snapshot, bool) {
+	s, err := a.engine.Get(r.Context(), r.PathValue("id"))
+	if errors.Is(err, ErrNotFound) || (err == nil && !canSee(subj, s.Instance)) {
+		httpx.WriteError(w, http.StatusNotFound, "not_found", "workflow instance not found")
+		return Snapshot{}, false
+	}
+	if err != nil {
+		a.writeError(w, r, err)
+		return Snapshot{}, false
+	}
+	return s, true
+}
+
+func (a *API) handleInstance(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	s, ok := a.visible(w, r, subj)
+	if !ok {
+		return
+	}
+	history, err := a.engine.History(r.Context(), s.Instance.ID)
+	if err != nil {
+		a.writeError(w, r, err)
+		return
+	}
+	d, _ := a.engine.Version(r.Context(), s.Instance.Version)
+	out := InstanceDetail{Snapshot: s, History: history}
+	if d != nil {
+		out.Title = d.Title
+	}
+	out.Instance = withoutSecrets(s.Instance)
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (a *API) handleRetry(w http.ResponseWriter, r *http.Request) {
+	a.operate(w, r, a.engine.Retry)
+}
+
+func (a *API) handleCancel(w http.ResponseWriter, r *http.Request) {
+	a.operate(w, r, a.engine.Cancel)
+}
+
+func (a *API) operate(w http.ResponseWriter, r *http.Request, op func(context.Context, string, audit.Entry) error) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	s, ok := a.visible(w, r, subj)
+	if !ok {
+		return
+	}
+	if err := op(r.Context(), s.Instance.ID, audit.FromRequest(r, "", "", "")); err != nil {
+		a.writeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// withoutSecrets replaces the secret start variables of an instance by SecretValue.
+func withoutSecrets(inst Instance) Instance {
+	inst.Input = redact(inst)
+	return inst
+}

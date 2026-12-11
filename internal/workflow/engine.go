@@ -275,7 +275,7 @@ func (e *Engine) newRun(def *Definition, input, ctxVars map[string]any, starter 
 	now := e.now().UTC()
 	r := &live{def: def, cancels: map[string]context.CancelFunc{}, inst: Instance{
 		ID: newID(), Workflow: def.Name, Version: def.Hash, Parent: parent, ParentToken: parentToken, State: StateRunning,
-		Starter: starter, Input: input, Vars: map[string]any{}, Context: ctxVars, Started: now,
+		Starter: starter, Input: input, Secret: def.SecretInputs(), Vars: map[string]any{}, Context: ctxVars, Started: now,
 		Deadline: now.Add(e.cfg.MaxLifetime.D()),
 	}}
 	for i := range def.Elements {
@@ -890,6 +890,7 @@ func (e *Engine) finish(r *live, state string) {
 	}
 	r.launch = nil
 	r.inst.State, r.inst.Ended = state, e.now().UTC()
+	r.inst.Input = redact(r.inst)
 	e.commit(r)
 	delete(e.runs, r.inst.ID)
 	result := audit.ResultSuccess
@@ -1105,6 +1106,22 @@ func (e *Engine) Resume(ctx context.Context) error {
 		e.log.Info().Int("instances", len(resumed)).Msg("workflow instances resumed")
 	}
 	return nil
+}
+
+// Version returns a definition version by its hash: a loaded one, or the stored content
+// parsed again.
+func (e *Engine) Version(ctx context.Context, hash string) (*Definition, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.version(ctx, hash)
+}
+
+// List returns instances from the store, the newest first.
+func (e *Engine) List(ctx context.Context, f Filter) ([]Instance, error) { return e.store.List(ctx, f) }
+
+// History returns the history of an instance.
+func (e *Engine) History(ctx context.Context, id string) ([]HistoryEntry, error) {
+	return e.store.History(ctx, id)
 }
 
 // version returns a definition version: a loaded one, or the stored content parsed again.

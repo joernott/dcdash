@@ -3,9 +3,12 @@
 package workflow
 
 import (
+	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +21,7 @@ import (
 	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/rbac"
 	"github.com/joernott/dcdash/internal/store"
+	"github.com/joernott/dcdash/internal/vault"
 )
 
 // fakeClock is the engine's clock in the tests.
@@ -171,6 +175,8 @@ type testEnv struct {
 	defs     testDefs
 	identity *testIdentity
 	audit    *audit.Log
+	// db is the database of the SQL store, nil with the memory store.
+	db *sql.DB
 }
 
 var testStarter = Starter{Username: "alice", DisplayName: "Alice", Source: "ldap"}
@@ -178,6 +184,19 @@ var testStarter = Starter{Username: "alice", DisplayName: "Alice", Source: "ldap
 func testConfig() config.Workflows {
 	return config.Workflows{MaxInstances: 5, MaxInstancesPerUser: 3, MaxSteps: 50, MaxLifetime: config.Duration(24 * time.Hour),
 		Retention: config.Duration(48 * time.Hour)}
+}
+
+func testKeyring(t *testing.T) *vault.Keyring {
+	t.Helper()
+	raw, err := vault.ParseKey(vault.GenerateKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	kr, err := vault.New(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return kr
 }
 
 // useSQLStore runs the engine tests with the SQLite store (TestEngineWithSQLStore).
@@ -202,9 +221,9 @@ func newTestEnv(t *testing.T, workflows ...string) *testEnv {
 	t.Cleanup(func() { _ = st.Close() })
 	env.audit = audit.New(st.DB(), zerolog.Nop())
 	if useSQLStore {
-		sqlStore := NewSQLStore(st.DB())
+		sqlStore := NewSQLStore(st.DB(), testKeyring(t))
 		sqlStore.now = env.clock.Now
-		env.store = sqlStore
+		env.store, env.db = sqlStore, st.DB()
 	}
 	env.e = env.newEngine()
 	t.Cleanup(env.stop)
@@ -832,7 +851,7 @@ func TestEngineWithSQLStore(t *testing.T) {
 	for name, test := range map[string]func(*testing.T){
 		"sequence": TestSequence, "parallel": TestParallel, "errors": TestErrorsRetriesAndIncidents, "poll": TestEnginePoll,
 		"timers": TestTimers, "call": TestCallActivity, "limits": TestLimits, "resume": TestResume, "identity": TestIdentity,
-		"prune": TestPrune, "compensation": TestCompensation,
+		"prune": TestPrune, "compensation": TestCompensation, "secrets": TestSecretInputs,
 	} {
 		t.Run(name, test)
 	}
@@ -907,5 +926,77 @@ func TestCompensation(t *testing.T) {
 	wantState(t, env.get(t, inst.ID), StateCompleted)
 	if strings.Join(env.acts.deleted, ",") != "b,a" {
 		t.Errorf("after retry: %v", env.acts.deleted)
+	}
+}
+
+const wfSecret = `
+title: Secret
+input:
+  type: object
+  properties:
+    name: {type: string}
+    password: {type: string, writeOnly: true}
+    pin: {type: string, format: password}
+elements:
+  - {id: start, type: startEvent, next: use}
+  - id: use
+    type: serviceTask
+    action: test.item.wait
+    input: {value: "${input.password}"}
+    output: {got: "${result.value}"}
+    next: end
+  - {id: end, type: endEvent}
+`
+
+// TestSecretInputs: secret start variables are encrypted in the store, available after a
+// restart, and gone when the instance ends.
+func TestSecretInputs(t *testing.T) {
+	env := newTestEnv(t, "secret", wfSecret)
+	if got := env.defs["secret"].SecretInputs(); !slices.Equal(got, []string{"password", "pin"}) {
+		t.Fatalf("secret inputs %v", got)
+	}
+	inst := env.start(t, "secret", map[string]any{"name": "x", "password": "geheim"})
+	if !slices.Equal(inst.Secret, []string{"password", "pin"}) || inst.Input["password"] != "geheim" {
+		t.Fatalf("started: %+v", inst)
+	}
+	waitFor(t, func() bool { return env.acts.called("test.item.wait") == 1 })
+	raw := func() (string, []byte) {
+		var (
+			input  string
+			sealed []byte
+		)
+		if err := env.db.QueryRow(`SELECT input, secrets FROM workflow_instances WHERE id = ?`, inst.ID).Scan(&input, &sealed); err != nil {
+			t.Fatal(err)
+		}
+		return input, sealed
+	}
+	if env.db != nil {
+		input, sealed := raw()
+		if strings.Contains(input, "geheim") || !strings.Contains(input, SecretValue) || len(sealed) == 0 ||
+			bytes.Contains(sealed, []byte("geheim")) {
+			t.Fatalf("stored: %s %q", input, sealed)
+		}
+	}
+
+	// After a restart the instance has the secret again.
+	env.stop()
+	env.e = env.newEngine()
+	if err := env.e.Resume(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if s := env.get(t, inst.ID); s.Instance.Input["password"] != "geheim" || s.Instance.Input["name"] != "x" {
+		t.Fatalf("resumed: %+v", s.Instance)
+	}
+	waitFor(t, func() bool { return env.acts.called("test.item.wait") == 2 })
+	close(env.acts.release)
+	waitFor(t, func() bool { return env.get(t, inst.ID).Instance.State == StateCompleted })
+	s := env.get(t, inst.ID)
+	if s.Instance.Input["password"] != SecretValue || s.Instance.Vars["got"] != "geheim" {
+		t.Errorf("ended: %+v", s.Instance)
+	}
+	if env.db != nil {
+		if input, sealed := raw(); sealed != nil || strings.Contains(input, "geheim") {
+			t.Errorf("stored after the end: %s %q", input, sealed)
+		}
 	}
 }

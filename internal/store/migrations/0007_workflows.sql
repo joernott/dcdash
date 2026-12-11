@@ -17,7 +17,9 @@ CREATE TABLE workflow_instances (
     state        TEXT NOT NULL,              -- running, incident, completed, canceled
     starter      TEXT NOT NULL,              -- user name
     starter_info TEXT NOT NULL,              -- JSON: user name, display name, source
-    input        TEXT NOT NULL,              -- JSON object: the start variables
+    input        TEXT NOT NULL,              -- JSON object: the start variables, secret ones as "[secret]"
+    secrets      BLOB,                       -- the secret start variables (JSON object), encrypted; NULL when ended
+    secret_fields TEXT NOT NULL,             -- JSON array: the names of the secret start variables
     vars         TEXT NOT NULL,              -- JSON object: the instance variables
     context      TEXT NOT NULL,              -- JSON object: the page context
     completions  TEXT NOT NULL,              -- JSON array: the tasks that can be compensated
