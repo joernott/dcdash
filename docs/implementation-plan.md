@@ -947,7 +947,7 @@ changed decision amends the sprints.
 - [x] **24.1** Refine the design draft with the user: decide W1–W9, amend Sprints 24–27
 - [x] **24.2** ADR 0011: workflow engine, notation, expressions, persistence, identity
   ([ADR 0011](adr/0011-workflow-engine.md))
-- [ ] **24.3** Definition format: YAML/JSON model of the BPMN subset, JSON Schema, loader for
+- [x] **24.3** Definition format: YAML/JSON model of the BPMN subset, JSON Schema, loader for
   `/etc/dcdash/workflows` with reload and versions, configuration (`workflows` section),
   `dcdash workflow validate`
 - [ ] **24.4** Expressions with `expr-lang/expr`: variables, input and output mappings,
