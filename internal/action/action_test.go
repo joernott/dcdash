@@ -130,6 +130,23 @@ func TestRunContextEntry(t *testing.T) {
 	}
 }
 
+type secretIn struct {
+	createIn
+	Password string `json:"password"`
+	Key      string
+	Ignored  string `json:"-"`
+}
+
+func TestSecrets(t *testing.T) {
+	if f := jsonFields(reflect.TypeFor[secretIn]()); strings.Join(f, ",") != "zone,name,ttl,password,Key" {
+		t.Errorf("fields %v", f)
+	}
+	s := Spec{ID: "test.x.p", Description: "x", Input: secretIn{}, Secrets: []string{"password", "Key"}}
+	if err := s.check(); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestRegistry(t *testing.T) {
 	create, del := testActions(t)
 	r := NewRegistry()
@@ -159,6 +176,8 @@ func TestRegistry(t *testing.T) {
 		"bad ID":         Bind(Spec{ID: "Test", Description: "x", Input: createIn{}}, func(context.Context, RunContext, createIn) (any, error) { return nil, nil }),
 		"no description": Bind(Spec{ID: "test.x.y", Input: createIn{}}, func(context.Context, RunContext, createIn) (any, error) { return nil, nil }),
 		"input no struct": Bind(Spec{ID: "test.x.z", Description: "x", Input: "text"},
+			func(context.Context, RunContext, createIn) (any, error) { return nil, nil }),
+		"unknown secret": Bind(Spec{ID: "test.x.s", Description: "x", Input: createIn{}, Secrets: []string{"password"}},
 			func(context.Context, RunContext, createIn) (any, error) { return nil, nil }),
 	} {
 		func() {

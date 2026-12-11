@@ -385,18 +385,28 @@ func (s *Service) handleAction(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	target := c.Name() + "/" + guestResource(res.Type, res.VMID)
-	details := map[string]any{"node": res.Node, "name": res.Name}
-	upid, err := c.Action(r.Context(), res.Node, res.Type, res.VMID, action)
+	upid, err := s.powerAction(r.Context(), audit.FromRequest(r, "", "", ""), c, res, action)
 	if err != nil {
-		details["error"] = err.Error()
-		s.audit.RecordRequest(r, "proxmox.guest."+action, target, audit.ResultFailure, details)
 		upstreamError(w, r, err)
 		return
 	}
-	details["upid"] = upid
-	s.audit.RecordRequest(r, "proxmox.guest."+action, target, audit.ResultSuccess, details)
 	httpx.WriteJSON(w, http.StatusAccepted, TaskRef{UPID: upid, Node: res.Node})
+}
+
+// powerAction starts a power action (see Actions) on a guest and audits it; it returns
+// the ID of the task.
+func (s *Service) powerAction(ctx context.Context, base audit.Entry, c *Cluster, res Resource, action string) (string, error) {
+	target := c.Name() + "/" + guestResource(res.Type, res.VMID)
+	details := map[string]any{"node": res.Node, "name": res.Name}
+	upid, err := c.Action(ctx, res.Node, res.Type, res.VMID, action)
+	if err != nil {
+		details["error"] = err.Error()
+		s.audit.RecordFor(ctx, base, "proxmox.guest."+action, target, audit.ResultFailure, details)
+		return "", err
+	}
+	details["upid"] = upid
+	s.audit.RecordFor(ctx, base, "proxmox.guest."+action, target, audit.ResultSuccess, details)
+	return upid, nil
 }
 
 // Task is the response of GET .../tasks/{upid}.

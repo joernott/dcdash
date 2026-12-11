@@ -77,3 +77,25 @@ func TestWorkflowValidate(t *testing.T) {
 		t.Error("missing path accepted")
 	}
 }
+
+// TestActionSpecs checks the actions of all modules: unique IDs, and undo actions that exist
+// and can run again (an interrupted compensation is repeated).
+func TestActionSpecs(t *testing.T) {
+	specs := actionSpecs()
+	seen := map[string]bool{}
+	for _, s := range specs {
+		if seen[s.ID] {
+			t.Errorf("%s: duplicate", s.ID)
+		}
+		seen[s.ID] = true
+		if s.Undo == "" {
+			continue
+		}
+		if u, ok := specs.Spec(s.Undo); !ok || !u.Idempotent {
+			t.Errorf("%s: undo %s missing or not idempotent", s.ID, s.Undo)
+		}
+	}
+	if len(specs) < 14 {
+		t.Errorf("only %d actions", len(specs))
+	}
+}

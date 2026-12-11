@@ -14,6 +14,7 @@ import (
 	"github.com/joernott/dcdash/internal/dns"
 	"github.com/joernott/dcdash/internal/firewalls"
 	"github.com/joernott/dcdash/internal/netbox"
+	"github.com/joernott/dcdash/internal/proxmox"
 	"github.com/joernott/dcdash/internal/switches"
 	"github.com/joernott/dcdash/internal/workflow"
 )
@@ -76,6 +77,7 @@ func actionSpecs() action.Specs {
 	specs = append(specs, switches.ActionSpecs()...)
 	specs = append(specs, firewalls.ActionSpecs()...)
 	specs = append(specs, netbox.ActionSpecs()...)
+	specs = append(specs, proxmox.ActionSpecs()...)
 	action.SortSpecs(specs)
 	return specs
 }

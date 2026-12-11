@@ -161,6 +161,27 @@ func (s *jobStore) get(id string) (Job, bool) {
 	return c, true
 }
 
+// jobPoll is how often wait looks at a job.
+var jobPoll = 500 * time.Millisecond
+
+// wait waits until a job has ended and returns it.
+func (s *jobStore) wait(ctx context.Context, id string) (Job, error) {
+	for {
+		j, ok := s.get(id)
+		if !ok {
+			return Job{}, errors.New("the job is gone")
+		}
+		if j.State != JobRunning {
+			return j, nil
+		}
+		select {
+		case <-ctx.Done():
+			return j, ctx.Err()
+		case <-time.After(jobPoll):
+		}
+	}
+}
+
 func newJobID() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)

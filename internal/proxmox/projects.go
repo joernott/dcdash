@@ -63,16 +63,25 @@ func projectPermission(name string) rbac.Permission {
 // checkProjects checks that the projects exist and that the user may assign
 // objects to them. It writes the error response.
 func (s *Service) checkProjects(w http.ResponseWriter, r *http.Request, names []string) bool {
-	for _, n := range names {
-		if s.projects == nil || !s.projects.Exists(n) {
-			httpx.WriteError(w, http.StatusBadRequest, "unknown_project", fmt.Sprintf("unknown project %q", n))
-			return false
-		}
-		if !auth.Check(w, r, projectPermission(n)) {
-			return false
-		}
+	if err := s.projectsAllowed(auth.SubjectFromContext(r.Context()), names); err != nil {
+		writeRequestError(w, r, err)
+		return false
 	}
 	return true
+}
+
+// projectsAllowed checks that the projects exist and that the subject may assign objects
+// to them.
+func (s *Service) projectsAllowed(subj *rbac.Subject, names []string) error {
+	for _, n := range names {
+		if s.projects == nil || !s.projects.Exists(n) {
+			return &requestError{http.StatusBadRequest, "unknown_project", fmt.Sprintf("unknown project %q", n)}
+		}
+		if perm := projectPermission(n); subj == nil || !subj.Can(perm) {
+			return &rbac.DeniedError{Permission: perm}
+		}
+	}
+	return nil
 }
 
 // ProjectsRequest is the body of PUT .../guests/{type}/{vmid}/projects.

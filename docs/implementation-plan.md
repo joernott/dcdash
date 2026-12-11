@@ -954,7 +954,7 @@ changed decision amends the sprints.
 - [x] **24.4** Expressions with `expr-lang/expr`: variables, input and output mappings,
   conditions, a fixed set of functions, limits; the loader and `dcdash workflow validate`
   compile every expression
-- [ ] **24.5** Action registry: interface (ID, schemas, permission, audit, compensation,
+- [x] **24.5** Action registry: interface (ID, schemas, permission, audit, compensation,
   idempotency, progress), and the first actions: Proxmox guest create, start, stop, delete;
   DNS record create and delete; DHCP reservation create and delete; NetBox write-back of a
   guest; switch port configuration (VLANs, description, enable) and MAC search; firewall
@@ -976,8 +976,10 @@ changed decision amends the sprints.
     entries the alias didn't have
   - [x] **24.5.7** NetBox: `netbox.guest.sync` (write-back of a guest; needs write on the
     guest or `netbox:<name>:sync:write`)
-  - [ ] **24.5.8** Proxmox: `proxmox.guest.start`, `proxmox.guest.stop`, `proxmox.guest.delete`,
-    `proxmox.guest.create` (returns when the creation job has ended)
+  - [x] **24.5.8** Proxmox: `proxmox.guest.start`, `proxmox.guest.stop`, `proxmox.guest.delete`,
+    `proxmox.guest.create` (returns when the creation job has ended, with the MAC addresses
+    of the guest; without reservations and records, which workflows add with the DHCP and
+    DNS actions). Action specs name their secret input fields (`password`)
 - [ ] **24.6** Engine: tokens, service tasks, exclusive and parallel gateways, end events,
   error boundary events, timer events, call activities; limits (instances per user, run
   time, loops)

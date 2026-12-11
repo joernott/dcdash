@@ -38,6 +38,9 @@ type Spec struct {
 	// Undo is the ID of the action that undoes this one, if any; its input is made by
 	// Action.UndoInput from the input and the output of this action.
 	Undo string
+	// Secrets are the JSON names of top-level input fields that hold secrets (passwords,
+	// keys): the engine shows their values as [secret] and keeps them encrypted (ADR 0011).
+	Secrets []string
 }
 
 var idPattern = regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z][A-Za-z0-9]*){1,3}$`)
@@ -255,7 +258,33 @@ func (s Spec) check() error {
 	case reflect.TypeOf(s.Input) == nil || reflect.TypeOf(s.Input).Kind() != reflect.Struct:
 		return fmt.Errorf("action %s: the input must be a struct", s.ID)
 	}
+	fields := jsonFields(reflect.TypeOf(s.Input))
+	for _, f := range s.Secrets {
+		if !slices.Contains(fields, f) {
+			return fmt.Errorf("action %s: the secret %q is no input field", s.ID, f)
+		}
+	}
 	return nil
+}
+
+// jsonFields returns the JSON names of the fields of a struct type, with the fields of
+// embedded structs.
+func jsonFields(t reflect.Type) []string {
+	var out []string
+	for f := range t.Fields() {
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		switch {
+		case name == "-":
+		case f.Anonymous && name == "" && f.Type.Kind() == reflect.Struct:
+			out = append(out, jsonFields(f.Type)...)
+		case !f.IsExported():
+		case name == "":
+			out = append(out, f.Name)
+		default:
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // Catalog answers which actions exist, by their specs: the registry of a running dcdash, or
