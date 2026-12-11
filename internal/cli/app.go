@@ -12,6 +12,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/joernott/dcdash/docs"
+	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
 	"github.com/joernott/dcdash/internal/backup"
@@ -270,8 +271,9 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		// Active Directory groups of projects (task 16.9).
 		projects.SetGroupSource(dirSvc)
 	}
-	// Workflow definitions (task 24.3, ADR 0011).
-	workflows := workflow.New(cfg.Workflows, log)
+	// Workflow definitions (task 24.3, ADR 0011) and the actions they can use (24.5).
+	actions := action.NewRegistry()
+	workflows := workflow.New(cfg.Workflows, actions, log)
 	a.runners = append(a.runners, workflows.Run)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
 	a.middleware = append(a.middleware,

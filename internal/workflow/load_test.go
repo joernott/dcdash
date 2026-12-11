@@ -12,6 +12,7 @@ import (
 
 	"github.com/rs/zerolog"
 
+	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/status"
 )
@@ -49,7 +50,7 @@ func TestLoad(t *testing.T) {
 		"notes.txt":     "not read",
 		"sub/c.yaml":    minimal,
 	})
-	defs, errs := Load(dir)
+	defs, errs := Load(dir, action.Specs{})
 	var names []string
 	for _, d := range defs {
 		names = append(names, d.Name)
@@ -74,7 +75,7 @@ func TestLoad(t *testing.T) {
 }
 
 func TestLoadMissingDirectory(t *testing.T) {
-	defs, errs := Load(filepath.Join(t.TempDir(), "none"))
+	defs, errs := Load(filepath.Join(t.TempDir(), "none"), action.Specs{})
 	if defs != nil || errs != nil {
 		t.Errorf("got %v, %v", defs, errs)
 	}
@@ -94,7 +95,7 @@ func TestCheckCallsWithoutDrop(t *testing.T) {
 func TestService(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"a.yaml": minimal})
-	s := New(config.Workflows{Dir: dir}, zerolog.Nop())
+	s := New(config.Workflows{Dir: dir}, action.Specs{}, zerolog.Nop())
 	if d, ok := s.Get("a"); !ok || d.Title.In("en") != "T" {
 		t.Fatalf("a: %v %v", d, ok)
 	}
@@ -128,10 +129,47 @@ func TestService(t *testing.T) {
 }
 
 func TestServiceRunStops(t *testing.T) {
-	s := New(config.Workflows{Dir: t.TempDir(), ReloadInterval: config.Duration(1)}, zerolog.Nop())
+	s := New(config.Workflows{Dir: t.TempDir(), ReloadInterval: config.Duration(1)}, action.Specs{}, zerolog.Nop())
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := s.Run(ctx); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestCheckActions(t *testing.T) {
+	cat := action.Specs{
+		{ID: "switch.port.get", Idempotent: true},
+		{ID: "switch.port.configure"},
+	}
+	task := func(name, act, poll string) *Definition {
+		t.Helper()
+		src := "title: T\nelements:\n  - {id: start, type: startEvent, next: t}\n" +
+			"  - {id: t, type: serviceTask, action: " + act + poll + ", next: end}\n  - {id: end, type: endEvent}\n"
+		d, err := Parse(name, []byte(src))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.File = name + ".yaml"
+		return d
+	}
+	poll := ", poll: {until: result.up, every: 1s, timeout: 1m}"
+	defs, errs := CheckActions([]*Definition{
+		task("ok", "switch.port.configure", ""),
+		task("polled", "switch.port.get", poll),
+		task("unknown", "switch.port.reboot", ""),
+		task("not-idempotent", "switch.port.configure", poll),
+	}, cat)
+	if len(defs) != 2 || defs[0].Name != "ok" || defs[1].Name != "polled" {
+		t.Errorf("kept %v", defs)
+	}
+	msgs := errors.Join(errs...).Error()
+	for _, want := range []string{
+		`unknown.yaml: element "t" (line 4): action: switch.port.reboot doesn't exist`,
+		`not-idempotent.yaml: element "t" (line 4): poll: switch.port.configure can't be repeated safely`,
+	} {
+		if !strings.Contains(msgs, want) {
+			t.Errorf("errors %q lack %q", msgs, want)
+		}
 	}
 }

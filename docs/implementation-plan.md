@@ -963,7 +963,7 @@ changed decision amends the sprints.
   - [x] **24.5.1** Polling moves from the timer event to the service task (`poll` with
     `until`, `every`, `timeout`): a condition on instance variables can't change while a
     timer waits (ADR 0011 amended)
-  - [ ] **24.5.2** Package `action`: specs (ID, input and output types, idempotent, undo),
+  - [x] **24.5.2** Package `action`: specs (ID, input and output types, idempotent, undo),
     binding to the modules, strict input decoding, error codes, registry; the loader and
     `validate` reject unknown actions and polls of actions that aren't idempotent
   - [ ] **24.5.3** DNS: `dns.record.create` (undo `dns.record.delete`), `dns.record.delete`

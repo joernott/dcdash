@@ -57,6 +57,17 @@ func TestWorkflowValidate(t *testing.T) {
 		t.Errorf("directory: %q, %v", errOut, err)
 	}
 
+	// An action that no module offers.
+	task := filepath.Join(dir, "task.yaml")
+	src := "title: T\nelements:\n  - {id: start, type: startEvent, next: t}\n" +
+		"  - {id: t, type: serviceTask, action: test.nothing.do, next: end}\n  - {id: end, type: endEvent}\n"
+	if err := os.WriteFile(task, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, errOut, err := run(t, "workflow", "validate", task); err == nil || !strings.Contains(errOut, "action: test.nothing.do doesn't exist") {
+		t.Errorf("unknown action: %q, %v", errOut, err)
+	}
+
 	// An empty directory, and a path that doesn't exist.
 	empty := t.TempDir()
 	if out, _, err := run(t, "workflow", "validate", empty); err != nil || !strings.Contains(out, "no workflow files found") {

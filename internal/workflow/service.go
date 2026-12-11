@@ -13,23 +13,25 @@ import (
 
 	"github.com/rs/zerolog"
 
+	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/status"
 )
 
 // Service holds the workflow definitions and reloads them.
 type Service struct {
-	cfg config.Workflows
-	log zerolog.Logger
+	cfg     config.Workflows
+	actions action.Catalog
+	log     zerolog.Logger
 
 	mu   sync.RWMutex
 	defs []*Definition
 	errs []string
 }
 
-// New loads the workflow files.
-func New(cfg config.Workflows, log zerolog.Logger) *Service {
-	s := &Service{cfg: cfg, log: log.With().Str("component", "workflows").Logger()}
+// New loads the workflow files; actions are the actions they may use.
+func New(cfg config.Workflows, actions action.Catalog, log zerolog.Logger) *Service {
+	s := &Service{cfg: cfg, actions: actions, log: log.With().Str("component", "workflows").Logger()}
 	s.Reload()
 	return s
 }
@@ -37,7 +39,7 @@ func New(cfg config.Workflows, log zerolog.Logger) *Service {
 // Reload reads the workflow files again. Running instances keep the version they started
 // with; new ones use the reloaded definitions.
 func (s *Service) Reload() {
-	defs, errs := Load(s.cfg.Dir)
+	defs, errs := Load(s.cfg.Dir, s.actions)
 	msgs := make([]string, 0, len(errs))
 	for _, err := range errs {
 		msgs = append(msgs, err.Error())

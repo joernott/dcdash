@@ -18,6 +18,8 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"go.yaml.in/yaml/v3"
+
+	"github.com/joernott/dcdash/internal/action"
 )
 
 // maxFileSize limits a workflow file.
@@ -33,8 +35,9 @@ var namePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`)
 func ValidName(s string) bool { return namePattern.MatchString(s) }
 
 // Load reads the workflow files of dir. Invalid files are skipped and returned as errors,
-// also files that call a workflow that doesn't exist. A missing directory is no error.
-func Load(dir string) ([]*Definition, []error) {
+// also files that use an action that cat doesn't know or call a workflow that doesn't
+// exist. A missing directory is no error.
+func Load(dir string, cat action.Catalog) ([]*Definition, []error) {
 	paths, err := Files(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -43,8 +46,40 @@ func Load(dir string) ([]*Definition, []error) {
 		return nil, []error{fmt.Errorf("workflows: %w", err)}
 	}
 	defs, errs := LoadFiles(paths)
+	defs, actionErrs := CheckActions(defs, cat)
 	defs, callErrs := CheckCalls(defs, true)
-	return defs, append(errs, callErrs...)
+	return defs, append(append(errs, actionErrs...), callErrs...)
+}
+
+// CheckActions checks the actions of the service tasks against a catalog: they must exist,
+// and polled actions must be idempotent. Definitions with errors are left out.
+func CheckActions(defs []*Definition, cat action.Catalog) ([]*Definition, []error) {
+	var (
+		kept []*Definition
+		errs []error
+	)
+	for _, d := range defs {
+		var p problems
+		for i := range d.Elements {
+			e := &d.Elements[i]
+			if e.Type != TypeServiceTask {
+				continue
+			}
+			spec, ok := cat.Spec(e.Action)
+			switch {
+			case !ok:
+				p.add(e, "action: %s doesn't exist", e.Action)
+			case e.Poll != nil && !spec.Idempotent:
+				p.add(e, "poll: %s can't be repeated safely, so it can't be polled", e.Action)
+			}
+		}
+		if len(p) > 0 {
+			errs = append(errs, fmt.Errorf("%s: %w", d.File, errors.Join(p...)))
+			continue
+		}
+		kept = append(kept, d)
+	}
+	return kept, errs
 }
 
 // Files lists the workflow files of dir: *.yaml and *.json, not hidden, not in

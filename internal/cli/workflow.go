@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/workflow"
 )
@@ -30,6 +31,8 @@ func newWorkflowCommand(configPath *string) *cobra.Command {
 				return err
 			}
 			defs, errs := workflow.LoadFiles(paths)
+			defs, actionErrs := workflow.CheckActions(defs, actionSpecs())
+			errs = append(errs, actionErrs...)
 			_, callErrs := workflow.CheckCalls(defs, false)
 			out, errOut := cmd.OutOrStdout(), cmd.ErrOrStderr()
 			for _, err := range errs {
@@ -58,6 +61,13 @@ func newWorkflowCommand(configPath *string) *cobra.Command {
 		},
 	})
 	return cmd
+}
+
+// actionSpecs are the actions of all modules, whether they are configured or not.
+func actionSpecs() action.Specs {
+	var specs action.Specs
+	action.SortSpecs(specs)
+	return specs
 }
 
 // workflowPaths returns the files to check: those of the arguments (directories are
