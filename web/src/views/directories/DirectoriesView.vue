@@ -7,6 +7,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import GroupsPanel from '@/components/directories/GroupsPanel.vue'
+import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import UsersPanel from '@/components/directories/UsersPanel.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import IconButton from '@/components/ui/IconButton.vue'
@@ -96,6 +97,11 @@ onMounted(load)
           :ui="current.links.ui"
           :ssh="current.links.ssh"
           :rdp="current.links.rdp"
+        />
+        <WorkflowButtons
+          v-if="current"
+          at="directories.directory.toolbar"
+          :context="{ directory: current.name }"
         />
       </div>
       <div class="flex flex-wrap items-end gap-3">

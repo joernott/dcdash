@@ -161,8 +161,13 @@ Users can create virtual machines and containers, and delete them, in clusters w
 
 Every guest gets up to 8 network devices, each on an allowed bridge and VLAN with its own IP
 settings (cloud-init and containers). The name servers and the search domain belong to the
-first device. dcdash generates the MAC addresses (prefix `BC:24:11`) when a device is added in
-the wizard, so they are known before the guest exists; they can be changed.
+first device. dcdash generates missing MAC addresses (prefix `BC:24:11`).
+
+Guests are created by the workflow `create-guest`, which the packages install into
+`/etc/dcdash/workflows` with its form in `/etc/dcdash/forms` (since v0.11.0; it replaces the
+creation wizard). Its "Create" button is on the page of a cluster; users need
+`workflow:create-guest:instance:operate` besides the Proxmox permissions below. See
+[workflows.md](workflows.md#creating-guests) for what the form offers and how to change it.
 
 Deleting a guest requires it to be stopped and the user to type its name. dcdash deletes
 the guest with its disks and, by default, removes it from backup jobs, replication and HA.
@@ -218,35 +223,27 @@ command (see the note on ACL entries above).
 
 ### DHCP reservations and DNS records
 
-If dcdash also manages DHCP servers or DNS zones, the wizard has two more, optional steps
-after "Network and login":
-
-- **DHCP:** reservations for the MAC address of a network device, on DHCPv4 and DHCPv6
-  servers, with the static address of the device filled in. The user needs `write` on the
-  subnet (`dhcp:<server>:<prefix>:write`). DHCPv6 servers identify the guest by its MAC
-  address, so Kea needs `hw-address` in `host-reservation-identifiers` for DHCPv6.
-- **DNS:** A, AAAA and PTR records, with the guest's name and the reserved or static address
-  filled in. "Add PTR record" picks the reverse zone of the address among the zones the user
-  may change. The user needs `write` on the zone (`dns:<provider>:<zone>:write`).
-
-The steps are only shown to users who may add reservations or records. dcdash checks the
-permissions and the entries when the creation is submitted, so a mistake is reported before
-the guest is created. The job adds the entries after the guest exists and before it is
-started, one step each; they are audited as `dhcp.reservation.create` and `dns.record.create`
-like changes on the DHCP and DNS pages. If an entry fails, the following steps are skipped
-and nothing is undone.
+If dcdash also manages DHCP servers or DNS zones, the form of `create-guest` can add a DHCP
+reservation for the first network device and an A or AAAA record with an optional PTR record.
+The user needs `write` on the subnet (`dhcp:<server>:<prefix>:write`) and on the zones
+(`dns:<provider>:<zone>:write`). DHCPv6 servers identify the guest by its MAC address, so Kea
+needs `hw-address` in `host-reservation-identifiers` for DHCPv6. The entries are audited as
+`dhcp.reservation.create` and `dns.record.create` like changes on the DHCP and DNS pages. If
+one of them, or the start, fails, the workflow undoes what it has done: it deletes the
+records and the reservation, and stops and deletes the guest.
 
 ### How a creation runs
 
-dcdash runs the steps of a creation (clone, configure, grow the disk, create, start) in the
-background and shows their progress; closing the browser doesn't stop it. A user can run 3
-creations at a time, dcdash 20. If a step fails, the following steps are skipped and the steps
-that were done are not undone: check the guest in Proxmox and delete it if necessary. A
-restart of dcdash stops running creations (the Proxmox task in progress finishes on its own).
+The action `proxmox.guest.create` runs the steps of a creation (clone, configure, grow the
+disk, create, write to NetBox) one after the other; the workflow instance shows its progress,
+and closing the browser doesn't stop it. If a Proxmox step fails, the following steps are
+skipped and the instance ends as "Not created"; check the guest in Proxmox and delete it if
+necessary. The engine limits the instances per user (`workflows.max_instances_per_user`). A
+restart of dcdash interrupts a running creation: the instance gets an incident.
 
 The audit log records `proxmox.guest.create` when a creation ends, with its result, the
-settings and the Proxmox tasks (passwords are not recorded), and `proxmox.guest.delete` when a
-deletion starts.
+settings, the Proxmox tasks (passwords are not recorded) and the workflow instance, and
+`proxmox.guest.delete` when a deletion starts.
 
 ## Changing virtual machines
 

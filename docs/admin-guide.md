@@ -73,6 +73,11 @@ apply them right away, terminate the user's sessions on the Sessions page.
   reloaded when they change; no restart is needed.
 - **Configuration changes:** check them with `dcdash config validate`, then restart the
   service. Sessions survive a restart; open consoles are closed.
+- **Workflows:** files in `/etc/dcdash/workflows` and `/etc/dcdash/forms` are read again
+  every minute, no restart needed; check them first with `dcdash workflow validate`. The
+  package installs the workflow `create-guest` (the creation of Proxmox guests); the examples
+  in `/usr/share/doc/dcdash/examples` are only active once copied. Instances with an incident
+  wait on the Workflows page for a retry or a cancel (see [workflows.md](workflows.md)).
 
 ## Command line
 

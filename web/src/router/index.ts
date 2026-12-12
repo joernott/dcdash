@@ -128,12 +128,6 @@ export const routes = [
         meta: { title: 'nav.proxmox', module: 'proxmox' },
       },
       {
-        path: 'proxmox/:cluster/new',
-        name: 'proxmox-create',
-        component: () => import('@/views/proxmox/CreateGuestView.vue'),
-        meta: { title: 'proxmox.create.title', module: 'proxmox' },
-      },
-      {
         path: 'proxmox/:cluster/:type(qemu|lxc)/:vmid(\\d+)',
         name: 'proxmox-guest',
         component: () => import('@/views/proxmox/GuestView.vue'),
@@ -161,6 +155,12 @@ export const routes = [
         path: 'workflows/:name/start',
         name: 'workflow-start',
         component: () => import('@/views/workflows/StartWorkflowView.vue'),
+        meta: { title: 'nav.workflows', module: 'workflow' },
+      },
+      {
+        path: 'workflows/:name/definition',
+        name: 'workflow-definition',
+        component: () => import('@/views/workflows/WorkflowDefinitionView.vue'),
         meta: { title: 'nav.workflows', module: 'workflow' },
       },
       {

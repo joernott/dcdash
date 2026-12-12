@@ -7,6 +7,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, unwrap } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import AliasesPanel from '@/components/firewalls/AliasesPanel.vue'
+import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import HealthPanel from '@/components/firewalls/HealthPanel.vue'
 import RulesPanel from '@/components/firewalls/RulesPanel.vue'
 import VpnPanel from '@/components/firewalls/VpnPanel.vue'
@@ -108,6 +109,7 @@ onMounted(load)
             :label="current.status === 'ok' ? t('home.ok') : t('home.error')"
           />
           <LinkButtons :name="current.name" :ui="current.url" :ssh="sshUrl(current.host)" />
+          <WorkflowButtons at="firewalls.firewall.toolbar" :context="{ firewall: current.name }" />
         </template>
       </div>
       <div class="flex flex-wrap items-end gap-3">

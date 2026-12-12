@@ -112,3 +112,38 @@ func TestActionSpecs(t *testing.T) {
 		}
 	}
 }
+
+func TestFindAction(t *testing.T) {
+	env := newAPIEnv(t)
+	reg := action.NewRegistry()
+	reg.Register(env.svc.Actions()...)
+	create, _ := reg.Get("dns.record.create")
+	find, _ := reg.Get(dns.ActionRecordFind)
+	ctx := context.Background()
+	rc := runContext(t, "editor")
+	for _, c := range []string{"192.0.2.7", "192.0.2.8"} {
+		if _, err := create.Run(ctx, rc, map[string]any{"provider": "cf", "zone": "example.org", "name": "app", "type": "A", "content": c}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		input map[string]any
+		want  int
+	}{
+		{map[string]any{"provider": "cf", "zone": "example.org", "name": "app"}, 2},
+		{map[string]any{"provider": "cf", "zone": "example.org", "name": "APP.example.org.", "type": "a"}, 2},
+		{map[string]any{"provider": "cf", "zone": "example.org", "name": "app", "content": "192.0.2.8"}, 1},
+		{map[string]any{"provider": "cf", "zone": "example.org", "name": "nope"}, 0},
+	} {
+		out, err := find.Run(ctx, rc, c.input)
+		if err != nil || len(out.(dns.FindOutput).Records) != c.want {
+			t.Errorf("%v: %+v %v, want %d", c.input, out, err, c.want)
+		}
+	}
+	if _, err := find.Run(ctx, runContext(t, "other"), map[string]any{"provider": "cf", "zone": "example.org"}); action.Code(err) != action.ErrForbidden {
+		t.Errorf("without permission: %v", err)
+	}
+	if _, err := find.Run(ctx, rc, map[string]any{"provider": "nope", "zone": "example.org"}); action.Code(err) != action.ErrInvalid {
+		t.Errorf("unknown provider: %v", err)
+	}
+}

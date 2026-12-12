@@ -1,0 +1,87 @@
+# Example workflow (task 26.3, see docs/workflows.md, "Examples"): prepares a new project
+# with a directory group for its members, a NetBox tag and a VLAN on a switch. If a step
+# fails, the steps done so far are undone (the VLAN, the tag, the group). A tag or VLAN that
+# exists already with the same name is used as it is and not deleted by the undo. Copy it
+# with its form into workflows.dir and workflows.forms_dir to use it.
+title: {en: New project, de: Neues Projekt}
+description:
+  en: Creates the directory group, the NetBox tag and the VLAN of a new project
+  de: Legt die Verzeichnisgruppe, das NetBox-Tag und das VLAN eines neuen Projekts an
+
+ui:
+  - slot: directories.directory.toolbar
+    label: {en: New project, de: Neues Projekt}
+    icon: add
+
+elements:
+  - id: start
+    type: startEvent
+    form: new-project
+    next: group
+
+  - id: group
+    type: serviceTask
+    name: {en: Create the group, de: Gruppe anlegen}
+    action: directory.group.create
+    input:
+      directory: "${input.directory}"
+      ou: "${input.ou}"
+      name: '${"prj-" + input.project}'
+      description: '${input.description ?? ""}'
+      scope: global
+      security: true
+    output: {group: "${result.name}"}
+    next: with-members
+  - {id: group-failed, type: boundaryEvent, attached_to: group, event: error, next: failed}
+
+  - id: with-members
+    type: exclusiveGateway
+    flows:
+      - {when: 'trim(input.members ?? "") != ""', to: members}
+      - {to: tag, default: true}
+
+  - id: members
+    type: serviceTask
+    name: {en: Add the members, de: Mitglieder hinzufügen}
+    action: directory.group.members
+    input:
+      directory: "${input.directory}"
+      group: "${group}"
+      add: '${filter(split(trim(input.members), " "), # != "")}'
+    retries: 2
+    next: tag
+  - {id: members-failed, type: boundaryEvent, attached_to: members, event: error, next: undo}
+
+  - id: tag
+    type: serviceTask
+    name: {en: Create the NetBox tag, de: NetBox-Tag anlegen}
+    action: netbox.tag.create
+    input:
+      slug: "${input.project}"
+      name: "${input.project}"
+      color: '${input.color ?? "2196f3"}'
+      description: '${input.description ?? ""}'
+    retries: 2
+    next: with-vlan
+  - {id: tag-failed, type: boundaryEvent, attached_to: tag, event: error, next: undo}
+
+  - id: with-vlan
+    type: exclusiveGateway
+    flows:
+      - {when: "input.vlan == true", to: vlan}
+      - {to: done, default: true}
+
+  - id: vlan
+    type: serviceTask
+    name: {en: Create the VLAN, de: VLAN anlegen}
+    action: switch.vlan.create
+    input: {switch: "${input.switch}", id: "${input.vlanId}", name: '${"prj-" + input.project}'}
+    retries: 2
+    next: done
+  - {id: vlan-failed, type: boundaryEvent, attached_to: vlan, event: error, next: undo}
+
+  - {id: undo, type: intermediateThrowEvent, compensate: true, next: rolled-back}
+
+  - {id: done, type: endEvent, name: {en: Prepared, de: Vorbereitet}}
+  - {id: failed, type: endEvent, name: {en: Not prepared, de: Nicht vorbereitet}}
+  - {id: rolled-back, type: endEvent, name: {en: Undone, de: Rückgängig gemacht}}

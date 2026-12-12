@@ -1,0 +1,92 @@
+# The start form of the example workflow delete-guest (see docs/workflows.md, "Examples").
+# The button on the page of a guest fills in cluster, type and vmid.
+title: {en: Delete a guest with its records, de: Gast mit seinen Einträgen löschen}
+elements:
+  guestHeading:
+    type: static
+    tag: h2
+    content: {en: Guest, de: Gast}
+  cluster:
+    type: select
+    label: Cluster
+    items: {source: proxmox.clusters}
+    rules: [required]
+  type:
+    type: radiogroup
+    label: {en: Kind, de: Art}
+    items: {qemu: {en: Virtual machine, de: Virtuelle Maschine}, lxc: Container}
+    default: qemu
+    rules: [required]
+  vmid:
+    type: text
+    input-type: number
+    label: ID
+    rules: [required, integer, "min:100"]
+
+  dnsHeading:
+    type: static
+    tag: h2
+    content: DNS
+  dns:
+    type: toggle
+    text:
+      en: Delete the DNS records with the first label of the guest's name
+      de: DNS-Einträge mit dem ersten Teil des Gastnamens löschen
+    default: true
+  dnsProvider:
+    type: select
+    label: {en: DNS provider, de: DNS-Provider}
+    items: {source: dns.providers}
+    conditions: [[dns, true]]
+    rules: [required]
+    columns: 6
+  dnsZone:
+    type: select
+    label: {en: Zone, de: Zone}
+    items: {source: dns.zones, params: {provider: dnsProvider}}
+    conditions: [[dns, true]]
+    rules: [required]
+    columns: 6
+  ptr:
+    type: toggle
+    text: {en: Also delete the PTR records, de: Auch die PTR-Einträge löschen}
+    default: true
+    conditions: [[dns, true]]
+  ptrZone:
+    type: select
+    label: {en: Reverse zone, de: Reverse-Zone}
+    items: {source: dns.zones, params: {provider: dnsProvider}}
+    conditions: [[dns, true], [ptr, true]]
+    rules: [required]
+
+  dhcpHeading:
+    type: static
+    tag: h2
+    content: DHCP
+  dhcp:
+    type: toggle
+    text:
+      en: Delete the reservations of the guest's network devices
+      de: Reservierungen der Netzwerkgeräte des Gastes löschen
+    default: true
+  dhcpServer:
+    type: select
+    label: {en: DHCP server, de: DHCP-Server}
+    items: {source: dhcp.servers}
+    conditions: [[dhcp, true]]
+    rules: [required]
+    columns: 6
+  dhcpSubnet:
+    type: select
+    label: Subnet
+    items: {source: dhcp.subnets, params: {server: dhcpServer}}
+    conditions: [[dhcp, true]]
+    rules: [required]
+    columns: 6
+
+  confirm:
+    type: checkbox
+    text:
+      en: Delete the guest and its disks; this can't be undone
+      de: Den Gast und seine Festplatten löschen; das lässt sich nicht rückgängig machen
+    rules: [required, accepted]

@@ -4,6 +4,7 @@ package switches_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -177,5 +178,59 @@ func TestMACFindAction(t *testing.T) {
 		if _, err := find.Run(ctx, runContext(t, c.user), c.input); action.Code(err) != c.code {
 			t.Errorf("%v: %v, want %s", c.input, err, c.code)
 		}
+	}
+}
+
+func TestVLANActions(t *testing.T) {
+	ctx := context.Background()
+	e := newAPIEnv(t)
+	acts := e.actions(t)
+	create, del := acts[switches.ActionVLANCreate], acts[switches.ActionVLANDelete]
+	rc := runContext(t, "netops")
+	in := map[string]any{"switch": "sw1", "id": 4001, "name": "lab net"}
+	out, err := create.Run(ctx, rc, in)
+	if v := out.(switches.VLANOutput); err != nil || !v.Changed || !v.Saved || v.Name != "lab net" {
+		t.Fatalf("create: %+v %v", out, err)
+	}
+	// Again: nothing changes, and there is nothing to undo.
+	again, err := create.Run(ctx, rc, in)
+	if err != nil || again.(switches.VLANOutput).Changed {
+		t.Errorf("create again: %+v %v", again, err)
+	}
+	if _, err := create.UndoInput(in, again); !errors.Is(err, action.ErrNothingToUndo) {
+		t.Errorf("undo of nothing: %v", err)
+	}
+	undo, err := create.UndoInput(in, out)
+	if err != nil || undo != (switches.VLANRef{Switch: "sw1", ID: 4001}) {
+		t.Fatalf("undo: %+v %v", undo, err)
+	}
+	for _, want := range []bool{true, false} {
+		if res, err := del.Run(ctx, rc, undo); err != nil || res.(switches.VLANOutput).Changed != want {
+			t.Errorf("delete: %+v %v, want changed %v", res, err, want)
+		}
+	}
+	for _, a := range []string{switches.AuditVLANCreate, switches.AuditVLANDelete} {
+		if l, _ := e.audit.Query(ctx, audit.Filter{Action: a}); len(l) != 1 || l[0].Details["workflowInstance"] != "wf-1" {
+			t.Errorf("%s: %+v", a, l)
+		}
+	}
+	for _, c := range []struct {
+		name, user string
+		act        action.Action
+		input      map[string]any
+		code       string
+	}{
+		{"other name", "admin", create, map[string]any{"switch": "sw1", "id": 20, "name": "other"}, action.ErrConflict},
+		{"no permission", "netops", create, map[string]any{"switch": "sw1", "id": 30, "name": "x"}, action.ErrForbidden},
+		{"invalid name", "netops", create, map[string]any{"switch": "sw1", "id": 4002, "name": "a;b"}, action.ErrInvalid},
+		{"vlan 1", "admin", del, map[string]any{"switch": "sw1", "id": 1}, action.ErrInvalid},
+		{"in use", "admin", del, map[string]any{"switch": "sw1", "id": 20}, action.ErrConflict},
+		{"unknown switch", "admin", del, map[string]any{"switch": "nope", "id": 20}, action.ErrNotFound},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if _, err := c.act.Run(ctx, runContext(t, c.user), c.input); action.Code(err) != c.code {
+				t.Errorf("%v, want %s", err, c.code)
+			}
+		})
 	}
 }

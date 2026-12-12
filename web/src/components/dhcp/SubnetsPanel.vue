@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import UsageBar from '@/components/proxmox/UsageBar.vue'
+import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import {
@@ -24,9 +25,8 @@ const columns = computed(() => [
   { key: 'prefix', label: t('dhcp.subnet') },
   { key: 'pools', label: t('dhcp.pools') },
   { key: 'usage', label: t('dhcp.utilization'), class: 'w-64' },
-  ...(props.server.capabilities.leases
-    ? [{ key: 'actions', label: t('dhcp.actionsColumn'), class: 'w-px whitespace-nowrap' }]
-    : []),
+  // Leases (if the server has them) and the buttons of workflows.
+  { key: 'actions', label: t('dhcp.actionsColumn'), class: 'w-px whitespace-nowrap' },
 ])
 
 function count(n: number): string {
@@ -94,13 +94,24 @@ function count(n: number): string {
       </div>
     </template>
     <template #cell-actions="{ row }">
-      <IconButton
-        icon="leases"
-        :label="t('dhcp.showLeasesOf', { subnet: (row as DhcpSubnet).prefix })"
-        size="sm"
-        variant="secondary"
-        @click="emit('showLeases', row as DhcpSubnet)"
-      />
+      <span class="flex flex-wrap items-center gap-1">
+        <IconButton
+          v-if="server.capabilities.leases"
+          icon="leases"
+          :label="t('dhcp.showLeasesOf', { subnet: (row as DhcpSubnet).prefix })"
+          size="sm"
+          variant="secondary"
+          @click="emit('showLeases', row as DhcpSubnet)"
+        />
+        <WorkflowButtons
+          at="dhcp.subnet.actions"
+          :context="{
+            server: server.name,
+            subnet: (row as DhcpSubnet).id,
+            prefix: (row as DhcpSubnet).prefix,
+          }"
+        />
+      </span>
     </template>
   </DataTable>
 </template>

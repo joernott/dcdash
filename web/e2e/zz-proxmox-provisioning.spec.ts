@@ -1,84 +1,79 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Creating and deleting a guest against the fake Proxmox API (test/pvefake, see server.sh):
-// the wizard clones the template 9000 with cloud-init, the job is followed to the end, and the
-// new VM is stopped and deleted. bob may create and delete guests with IDs 5000-5999. Runs
-// after proxmox.spec.ts, which counts the guests.
-import { expect, test } from '@playwright/test'
+// the shipped workflow create-guest (task 26.2) clones the template 9000 with cloud-init, adds
+// a DHCP reservation and a DNS record and starts the VM, which is then stopped and deleted.
+// bob may create and delete guests with IDs 5000-5999. Runs after proxmox.spec.ts, which
+// counts the guests.
+import { expect, test, type Page } from '@playwright/test'
 
 import { expectAccessible } from './a11y'
 
+/** The selection with the label; its accessible name starts with the chosen value. */
+function select(page: Page, label: string) {
+  return page.getByRole('combobox', { name: new RegExp(`(^| )${label}$`) })
+}
+
+async function choose(page: Page, label: string, option: string | RegExp) {
+  await select(page, label).click()
+  await page.getByRole('option', { name: option }).first().click()
+}
+
 test('create a VM from a template and delete it', async ({ page }) => {
   // The longest flow of the suite: creation, hardware changes, stop and deletion.
-  test.setTimeout(60_000)
+  test.setTimeout(90_000)
   await page.goto('/')
   await page.getByLabel('User name').fill('bob')
   await page.getByLabel(/^Password$/).fill('bob-test-only')
   await page.getByRole('button', { name: 'Log in' }).click()
   await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible()
 
+  // The button of the workflow in the slot proxmox.cluster.toolbar starts it for the cluster.
   await page.goto('/proxmox/lab')
   await page.getByRole('link', { name: 'Create' }).click()
-  await expect(
-    page.getByRole('heading', { name: 'Create a virtual machine or container' }),
-  ).toBeVisible()
-  await expect(page.getByLabel('Virtual machine from a template')).toBeChecked()
-  await expectAccessible(page, 'Create guest: source')
-
+  await expect(page.getByRole('heading', { name: 'Start Create a guest' })).toBeVisible()
+  await expect(page.getByLabel('Virtual machine from a template')).toBeChecked({ timeout: 15_000 })
+  await expect(select(page, 'Cluster')).toHaveAccessibleName('lab Cluster')
+  await choose(page, 'Node', 'pve1')
+  await choose(page, 'Template', /9000/)
   await page.getByLabel('Name', { exact: true }).fill('e2e-app')
-  await page.getByRole('button', { name: 'Next' }).click()
-  await expect(page.getByLabel('CPU cores')).toHaveValue('2')
   await page.getByLabel('Disk (GiB)').fill('20')
-  await expectAccessible(page, 'Create guest: resources')
-  await page.getByRole('button', { name: 'Next' }).click()
-
+  await choose(page, 'Storage', 'local-lvm')
+  await choose(page, 'Bridge', 'vmbr0')
   await page.getByLabel('VLAN (optional)').fill('100')
-  // VLAN name and free addresses from the NetBox fake (192.0.2.1 and .2 are taken).
-  await expect(page.getByText('NetBox: servers')).toBeVisible()
-  await page.getByLabel('IPv4').selectOption('static')
-  await expect(
-    page.getByRole('button', { name: 'Use the free address 192.0.2.3/24 from NetBox' }),
-  ).toBeVisible()
-  await page.getByLabel('Address with prefix length').fill('192.0.2.50/24')
-  await page.getByRole('button', { name: 'Add network device' }).click()
-  await page.getByTestId('network-1').getByLabel('VLAN (optional)').fill('150')
+  await choose(page, 'IPv4', 'Static')
+  await page.getByLabel('IPv4 address with prefix length').first().fill('192.0.2.50/24')
+  await page.getByRole('switch', { name: 'Second network device' }).click()
+  await choose(page, 'Bridge of the second device', 'vmbr0')
+  await page.getByLabel('VLAN of the second device (optional)').fill('150')
   await page.getByLabel('Public SSH keys').fill('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE2e e2e@test')
-  await expectAccessible(page, 'Create guest: network')
-  await page.getByRole('button', { name: 'Next' }).click()
-
   // bob may add reservations in 192.0.2.0/24 of kea4 and records in the zones of cf.
-  await page.getByRole('button', { name: 'Add DHCPv4 reservation' }).click()
-  await expect(page.getByTestId('reservation-0').getByLabel('Reserved address')).toHaveValue(
-    '192.0.2.50',
-  )
-  await expectAccessible(page, 'Create guest: DHCP')
-  await page.getByRole('button', { name: 'Next' }).click()
-  await page.getByRole('button', { name: 'Add A record' }).click()
-  await expect(page.getByTestId('record-0').getByLabel('Content')).toHaveValue('192.0.2.50')
-  await expectAccessible(page, 'Create guest: DNS')
-  await page.getByRole('button', { name: 'Next' }).click()
+  await page
+    .getByRole('switch', { name: 'Reserve an address for the first network device' })
+    .click()
+  await choose(page, 'DHCP server', 'kea4')
+  await choose(page, 'Subnet', /192\.0\.2\.0\/24/)
+  await page.getByLabel('Reserved address').fill('192.0.2.50')
+  await page.getByRole('switch', { name: /^Add a DNS record for the address/ }).click()
+  await choose(page, 'DNS provider', 'cf')
+  await choose(page, 'Zone', 'example.net')
+  await expectAccessible(page, 'Create guest: form')
+  await page.getByRole('button', { name: 'Start' }).click()
 
-  await expect(page.getByText('192.0.2.50 · kea4 · net0 · e2e-app')).toBeVisible()
-  await expect(page.getByText('192.0.2.50/24')).toBeVisible()
-  await expect(page.getByText('vmbr0, VLAN 100')).toBeVisible()
-  await expect(page.getByText('vmbr0, VLAN 150')).toBeVisible()
-  await expectAccessible(page, 'Create guest: review')
-  await page.getByRole('button', { name: 'Create' }).click()
-
-  await expect(page.getByRole('heading', { name: 'e2e-app (5000)' })).toBeVisible()
-  await expect(page.getByText('Done', { exact: true }).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Create a guest', level: 1 })).toBeVisible()
+  await expect(page.getByText('Completed', { exact: true }).first()).toBeVisible({
+    timeout: 30_000,
+  })
   for (const step of [
-    'Clone the template',
-    'Apply the settings',
-    'Grow the disk',
-    'Add the DHCP reservation',
+    'Create the guest',
+    'Reserve the address',
     'Add the DNS record',
-    'Start',
+    'Start the guest',
   ])
-    await expect(page.getByText(step, { exact: true })).toBeVisible()
-  await expectAccessible(page, 'Create guest: job')
+    await expect(page.getByText(step, { exact: true }).first()).toBeVisible()
+  await expectAccessible(page, 'Create guest: instance')
   await page.screenshot({ path: '../.e2e/screenshots/proxmox-create.png', fullPage: true })
 
-  await page.getByRole('link', { name: 'Open' }).click()
+  await page.goto('/proxmox/lab/qemu/5000')
   await expect(page.getByRole('heading', { name: 'e2e-app', level: 1 })).toBeVisible()
   await page.getByRole('tab', { name: 'Configuration' }).click()
   await expect(page.getByText('ip=192.0.2.50/24')).toBeVisible()

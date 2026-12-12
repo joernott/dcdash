@@ -112,7 +112,6 @@ type CreateOutput struct {
 	VMID    int    `json:"vmid"`
 	Node    string `json:"node"`
 	Name    string `json:"name"`
-	JobID   string `json:"jobId"`
 	// Networks are the network devices with their MAC addresses, for DHCP reservations.
 	Networks []GuestNetwork `json:"networks"`
 	// NetBox is the state of the write-back step: ok, failed or missing if the cluster
@@ -158,7 +157,7 @@ var (
 
 // ActionSpecs are the actions of the module.
 func ActionSpecs() []action.Spec {
-	return []action.Spec{specGuestStart, specGuestStop, specGuestDelete, specGuestCreate}
+	return []action.Spec{specGuestStart, specGuestStop, specGuestDelete, specGuestCreate, specGuestGet}
 }
 
 // Actions returns the actions bound to the service.
@@ -179,6 +178,7 @@ func (s *Service) Actions() []action.Action {
 		}),
 		action.Bind(specGuestDelete, s.actionDelete),
 		create,
+		action.Bind(specGuestGet, s.actionGetGuest),
 	}
 }
 
@@ -311,19 +311,16 @@ func (s *Service) actionCreate(ctx context.Context, rc action.RunContext, in Cre
 		Full: in.Full, ISO: in.ISO, OSType: in.OSType, OSTemplate: in.OSTemplate, Cores: in.Cores, Memory: in.Memory,
 		Disk: in.Disk, Storage: in.Storage, Networks: in.Networks, User: in.User, Password: in.Password, SSHKeys: in.SSHKeys,
 		Start: in.Start, Description: in.Description, Tags: in.Tags, Projects: in.Projects}
-	job, err := s.createGuest(ctx, rc.Audit, rc.Subject, c, p, req)
+	job, err := s.createGuest(ctx, rc.Audit, rc.Subject, c, p, req, func(step string) {
+		rc.Report(fmt.Sprintf("%s: %s", in.Name, step))
+	})
 	if err != nil {
 		return CreateOutput{}, actionError(err)
-	}
-	rc.Report(fmt.Sprintf("creating %s (job %s)", guestResource(job.Type, job.VMID), job.ID))
-	job, err = s.jobs.wait(ctx, job.ID)
-	if err != nil {
-		return CreateOutput{}, action.Wrap(action.ErrBackend, fmt.Errorf("waiting for the creation job: %w", err))
 	}
 	if job.State == JobFailed {
 		return CreateOutput{}, action.Errorf(action.ErrBackend, "creating %s failed: %s", guestResource(job.Type, job.VMID), job.Error)
 	}
-	out := CreateOutput{Cluster: c.Name(), Type: job.Type, VMID: job.VMID, Node: job.Node, Name: job.Name, JobID: job.ID,
+	out := CreateOutput{Cluster: c.Name(), Type: job.Type, VMID: job.VMID, Node: job.Node, Name: job.Name,
 		Networks: []GuestNetwork{}}
 	for _, st := range job.Steps {
 		if st.Name == "netbox" {

@@ -63,7 +63,7 @@ the changes as `project.tags`.
 
 | Object | Where | Stored as |
 |---|---|---|
-| Virtual machine or container | Creation wizard (last step), guest page ("Change projects") | Proxmox tag `<name>`; written to the NetBox VM and the addresses on its interfaces |
+| Virtual machine or container | Form of the workflow `create-guest`, guest page ("Change projects") | Proxmox tag `<name>`; written to the NetBox VM and the addresses on its interfaces |
 | DHCP reservation | Reservation dialog | Tag on the NetBox addresses of the reservation |
 | DNS `A`/`AAAA` record | Record dialog | Tag on the NetBox address of the record |
 | VLAN, prefix, IP address, IP range, switch port, NetBox VM without guest | Project page, "Add NetBox objects" | Tag on the NetBox object |

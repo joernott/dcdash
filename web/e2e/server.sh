@@ -70,6 +70,9 @@ elements:
   - {id: end, type: endEvent}
 WORKFLOW
 mkdir -p "$DIR/forms"
+# The shipped workflows and forms (task 26.2), as the packages install them.
+cp configs/workflows/*.yaml "$DIR/workflows/"
+cp configs/forms/*.yaml "$DIR/forms/"
 cat > "$DIR/forms/e2e-forms-start.yaml" <<'FORM'
 title: {en: Register a host, de: Host registrieren}
 elements:
@@ -290,7 +293,7 @@ roles:
   - name: workflow-user
     groups: [dcdash-vm]
     require_totp: false
-    permissions: ["workflow:e2e-dns:instance:operate", "workflow:e2e-forms:instance:operate", "workflow:*:definition:read"]
+    permissions: ["workflow:e2e-dns:instance:operate", "workflow:e2e-forms:instance:operate", "workflow:create-guest:instance:operate", "workflow:*:definition:read"]
 $FULL_ROLES
 proxmox:
   clusters:

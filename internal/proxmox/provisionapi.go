@@ -239,13 +239,9 @@ type CreateRequest struct {
 	// Storage of the disk; ignored for linked clones.
 	Storage string `json:"storage,omitempty"`
 	// Networks are the network devices (net0, net1, ...). Network is the
-	// only device of requests without Networks (API of v0.1.1).
+	// only device of requests without Networks.
 	Networks []CreateNetwork `json:"networks,omitempty"`
 	Network  CreateNetwork   `json:"network"`
-	// Reservations and Records are added after the guest was created and
-	// before it is started.
-	Reservations []CreateReservation `json:"reservations,omitempty"`
-	Records      []CreateRecord      `json:"records,omitempty"`
 	// User (cloud-init only), Password and SSHKeys (one per line) are the
 	// login of a cloned VM (cloud-init) or of root in a container.
 	User        string   `json:"user,omitempty"`
@@ -820,28 +816,12 @@ func (s *Service) allocateVMID(ctx context.Context, c *Cluster, subj *rbac.Subje
 	return conflict("no_free_vmid", "no free ID that you may use")
 }
 
-func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
-	c, subj, p, ok := s.provisioning(w, r)
-	if !ok {
-		return
-	}
-	var req CreateRequest
-	if err := httpx.DecodeJSON(w, r, &req); err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", err.Error())
-		return
-	}
-	job, err := s.createGuest(r.Context(), netbox.Base(r), subj, c, p, req)
-	if err != nil {
-		writeRequestError(w, r, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusAccepted, job)
-}
-
-// createGuest checks a create request, plans the steps and starts the job; the caller
-// checked that provisioning is enabled and that the subject has admin on the cluster.
-// base is the audit base of the job's entry and of the write-backs.
-func (s *Service) createGuest(ctx context.Context, base audit.Entry, subj *rbac.Subject, c *Cluster, p config.ProxmoxProvisioning, req CreateRequest) (Job, error) {
+// createGuest checks a create request, plans the steps and runs them; the caller checked
+// that provisioning is enabled. base is the audit base of the entry and of the NetBox
+// write-back; report is told about each step. A refused request returns an error, a
+// failed step a job in the state failed.
+func (s *Service) createGuest(ctx context.Context, base audit.Entry, subj *rbac.Subject, c *Cluster, p config.ProxmoxProvisioning,
+	req CreateRequest, report func(string)) (Job, error) {
 	switch {
 	case req.Type == TypeQEMU && (req.Source == SourceTemplate || req.Source == SourceISO):
 	case req.Type == TypeLXC:
@@ -891,17 +871,9 @@ func (s *Service) createGuest(ctx context.Context, base audit.Entry, subj *rbac.
 		s.jobs.release(c.Name(), vmid)
 		return Job{}, err
 	}
-	extra, err := s.planIntegrations(ctx, base, subj, &req)
-	if err != nil {
-		s.jobs.release(c.Name(), vmid)
-		return Job{}, err
-	}
-	// The guest is written to NetBox before the reservations and records, so
-	// that they find its interfaces by MAC address.
 	if s.netbox.Applies(c.Name()) {
 		pl.steps = append(pl.steps, s.netboxStep(base, c, pl.node, req.Type, vmid))
 	}
-	pl.steps = append(pl.steps, extra...)
 	if req.Start {
 		node, typ := pl.node, req.Type
 		pl.steps = append(pl.steps, taskStep(c, "start", func(ctx context.Context) (string, error) {
@@ -921,19 +893,14 @@ func (s *Service) createGuest(ctx context.Context, base audit.Entry, subj *rbac.
 		nets = append(nets, map[string]any{"bridge": n.Bridge, "vlan": n.VLAN, "mac": n.MAC, "ipv4": n.IPv4, "ipv6": n.IPv6})
 	}
 	maps["networks"] = nets
-	maps["reservations"], maps["records"] = len(req.Reservations), len(req.Records)
 	if req.User != "" {
 		maps["user"] = req.User
 	}
 	maps["passwordSet"] = req.Password != ""
 	maps["sshKeys"] = len(slices.DeleteFunc(strings.Split(req.SSHKeys, "\n"), func(l string) bool { return strings.TrimSpace(l) == "" }))
 	entry.Details = maps
-	job, err := s.jobs.start(&Job{Cluster: c.Name(), Type: req.Type, VMID: vmid, Node: pl.node, Name: req.Name, User: subj.Username},
-		pl.steps, s.audit, entry)
-	if err != nil {
-		s.jobs.release(c.Name(), vmid)
-		return Job{}, &requestError{http.StatusTooManyRequests, "too_many_jobs", err.Error()}
-	}
+	job := Job{Cluster: c.Name(), Type: req.Type, VMID: vmid, Node: pl.node, Name: req.Name}
+	s.jobs.run(ctx, &job, pl.steps, s.audit, entry, report)
 	return job, nil
 }
 
@@ -952,20 +919,6 @@ func writeRequestError(w http.ResponseWriter, r *http.Request, err error) {
 	default:
 		upstreamError(w, r, err)
 	}
-}
-
-func (s *Service) handleJob(w http.ResponseWriter, r *http.Request) {
-	c, subj, ok := s.cluster(w, r, rbac.ActionRead)
-	if !ok {
-		return
-	}
-	j, found := s.jobs.get(r.PathValue("id"))
-	if !found || j.Cluster != c.Name() ||
-		(j.User != subj.Username && !subj.Can(rbac.P(Module, c.Name(), guestResource(j.Type, j.VMID), rbac.ActionRead))) {
-		httpx.WriteError(w, http.StatusNotFound, "not_found", "unknown job")
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, j)
 }
 
 // DeleteRequest is the body of DELETE .../guests/{type}/{vmid}.

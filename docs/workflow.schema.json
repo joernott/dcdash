@@ -15,6 +15,11 @@
       "required": ["type"],
       "properties": {"type": {"const": "object"}}
     },
+    "ui": {
+      "description": "Buttons that start the workflow on dcdash pages (slots, see workflows.md)",
+      "type": "array",
+      "items": {"$ref": "#/$defs/ui"}
+    },
     "elements": {
       "type": "array",
       "minItems": 1,
@@ -23,6 +28,17 @@
     }
   },
   "$defs": {
+    "ui": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slot", "label"],
+      "properties": {
+        "slot": {"enum": ["proxmox.cluster.toolbar", "proxmox.guest.actions", "dns.zone.toolbar", "dhcp.subnet.actions", "netbox.toolbar", "switches.switch.toolbar", "switches.port.actions", "firewalls.firewall.toolbar", "directories.directory.toolbar", "projects.project.toolbar"]},
+        "label": {"$ref": "#/$defs/text"},
+        "icon": {"enum": ["add", "backup", "close", "console", "ctrlAltDel", "delete", "download", "edit", "exitFullscreen", "file", "fit", "folder", "fullscreen", "leases", "members", "password", "power", "reboot", "refresh", "restore", "search", "send", "snapshot", "stop", "suspend", "tree", "unlock", "unsaved", "zoomIn", "zoomOut"]},
+        "when": {"type": "string", "description": "Condition on context and starter; the button is shown if it holds"}
+      }
+    },
     "text": {
       "description": "A text, or a text per language (en is required)",
       "oneOf": [

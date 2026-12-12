@@ -1,0 +1,71 @@
+# The start form of the example workflow new-project (see docs/workflows.md, "Examples").
+# The button on the page of a directory fills in the directory.
+title: {en: New project, de: Neues Projekt}
+elements:
+  project:
+    type: text
+    label: {en: Project, de: Projekt}
+    description:
+      en: Lower-case letters, digits and hyphens; the group and the VLAN are named prj-<project>.
+      de: Kleinbuchstaben, Ziffern und Bindestriche; Gruppe und VLAN heißen prj-<Projekt>.
+    rules: [required, "regex:^[a-z][a-z0-9-]{1,30}$"]
+  description:
+    type: text
+    label: {en: Description (optional), de: Beschreibung (optional)}
+
+  groupHeading:
+    type: static
+    tag: h2
+    content: {en: Group, de: Gruppe}
+  directory:
+    type: select
+    label: {en: Directory, de: Verzeichnis}
+    items: {source: directories}
+    rules: [required]
+    columns: 4
+  ou:
+    type: text
+    label: {en: Container (DN), de: Container (DN)}
+    description:
+      en: A container that dcdash manages, e.g. OU=Projects,DC=example,DC=net.
+      de: Ein Container, den dcdash verwaltet, z. B. OU=Projects,DC=example,DC=net.
+    rules: [required]
+    columns: 8
+  members:
+    type: text
+    label: {en: Members (optional), de: Mitglieder (optional)}
+    description: {en: Account names separated by spaces., de: Kontonamen durch Leerzeichen getrennt.}
+
+  netboxHeading:
+    type: static
+    tag: h2
+    content: NetBox
+  color:
+    type: text
+    label: {en: Color of the tag, de: Farbe des Tags}
+    description: {en: Six hexadecimal digits., de: Sechs Hexadezimalziffern.}
+    default: 2196f3
+    rules: [required, "regex:^[0-9a-f]{6}$"]
+
+  vlanHeading:
+    type: static
+    tag: h2
+    content: VLAN
+  vlan:
+    type: toggle
+    text: {en: Create a VLAN for the project, de: Ein VLAN für das Projekt anlegen}
+    default: true
+  switch:
+    type: select
+    label: Switch
+    items: {source: switches}
+    conditions: [[vlan, true]]
+    rules: [required]
+    columns: 6
+  vlanId:
+    type: text
+    input-type: number
+    label: {en: VLAN ID, de: VLAN-ID}
+    conditions: [[vlan, true]]
+    rules: [required, integer, "between:2,4094"]
+    columns: 6

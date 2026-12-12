@@ -136,21 +136,46 @@ func (e *provEnv) do(t *testing.T, user, method, path string, body, out any) (in
 	return res.StatusCode, ""
 }
 
-// create submits a request and waits for its job.
+// submit runs a create request on the cluster lab like proxmox.guest.create does. It
+// returns the job, or the status and code of a refused request (403 for a missing
+// permission).
+func (e *provEnv) submit(t *testing.T, user string, req CreateRequest) (Job, int, string) {
+	t.Helper()
+	set, err := rbac.ParseSet(provUsers[user])
+	if err != nil {
+		t.Fatal(err)
+	}
+	subj := &rbac.Subject{Username: user, Permissions: set}
+	c, err := e.svc.provisioningCluster(subj, "lab")
+	if err == nil {
+		p, _ := c.Provisioning()
+		var j Job
+		j, err = e.svc.createGuest(context.Background(), audit.Entry{Actor: user, ActorSource: "ldap", Details: map[string]any{}},
+			subj, c, p, req, nil)
+		if err == nil {
+			return j, http.StatusOK, ""
+		}
+	}
+	var (
+		re *requestError
+		de *rbac.DeniedError
+	)
+	switch {
+	case errors.As(err, &re):
+		return Job{}, re.status, re.code + ": " + re.message
+	case errors.As(err, &de):
+		return Job{}, http.StatusForbidden, ""
+	}
+	return Job{}, http.StatusBadGateway, err.Error()
+}
+
+// create runs a create request that must be accepted.
 func (e *provEnv) create(t *testing.T, user string, req CreateRequest) Job {
 	t.Helper()
-	var j Job
-	if st, msg := e.do(t, user, http.MethodPost, "/lab/guests", req, &j); st != http.StatusAccepted {
+	j, st, msg := e.submit(t, user, req)
+	if st != http.StatusOK {
 		t.Fatalf("create: %d %s", st, msg)
 	}
-	for range 400 {
-		if j.State != JobRunning {
-			return j
-		}
-		time.Sleep(5 * time.Millisecond)
-		e.do(t, user, http.MethodGet, "/lab/jobs/"+j.ID, nil, &j)
-	}
-	t.Fatalf("job still running: %+v", j)
 	return j
 }
 
@@ -366,7 +391,7 @@ func TestCreateValidation(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			req := base()
 			tc.mod(&req)
-			st, msg := e.do(t, tc.user, http.MethodPost, "/lab/guests", req, nil)
+			_, st, msg := e.submit(t, tc.user, req)
 			if st != tc.status || !strings.HasPrefix(msg, tc.code) {
 				t.Errorf("%d %q, want %d %q", st, msg, tc.status, tc.code)
 			}
@@ -391,16 +416,6 @@ func TestCreateFailedTask(t *testing.T) {
 	l := e.entries(t, "proxmox.guest.create")
 	if len(l) != 1 || l[0].Result != audit.ResultFailure || l[0].Details["error"] != "proxmox task failed: disk full" {
 		t.Errorf("audit: %+v", l)
-	}
-	// Other users don't see the job; users who may read the guest do.
-	if st, _ := e.do(t, "other", http.MethodGet, "/lab/jobs/"+j.ID, nil, nil); st != http.StatusForbidden {
-		t.Errorf("other: %d", st)
-	}
-	if st, _ := e.do(t, "viewer", http.MethodGet, "/lab/jobs/"+j.ID, nil, nil); st != http.StatusOK {
-		t.Errorf("viewer: %d", st)
-	}
-	if st, _ := e.do(t, "creator", http.MethodGet, "/lab/jobs/unknown", nil, nil); st != http.StatusNotFound {
-		t.Errorf("unknown: %d", st)
 	}
 }
 
@@ -450,23 +465,8 @@ func TestParseTemplate(t *testing.T) {
 	}
 }
 
-func TestJobLimits(t *testing.T) {
+func TestReservedIDs(t *testing.T) {
 	s := newJobStore()
-	now := time.Now()
-	s.now = func() time.Time { return now }
-	for i := range maxJobsPerUser {
-		s.jobs[string(rune('a'+i))] = &Job{User: "u", State: JobRunning}
-	}
-	s.jobs["old"] = &Job{User: "u", State: JobDone, Ended: now.Add(-2 * jobRetention)}
-	if err := s.admit("u"); !errors.Is(err, errTooManyJobs) {
-		t.Errorf("per user: %v", err)
-	}
-	if err := s.admit("v"); err != nil {
-		t.Errorf("other user: %v", err)
-	}
-	if _, ok := s.jobs["old"]; ok {
-		t.Error("old job not pruned")
-	}
 	if !s.reserve("lab", 1) || s.reserve("lab", 1) || !s.isReserved("lab", 1) {
 		t.Error("reserve")
 	}
@@ -556,7 +556,7 @@ func TestCreateSeveralNetworks(t *testing.T) {
 		"duplicate mac": {nets(CreateNetwork{Bridge: "vmbr0", MAC: "BC:24:11:00:00:01"}, CreateNetwork{Bridge: "vmbr0", MAC: "bc:24:11:00:00:01"}), "used twice"},
 		"second ip":     {nets(CreateNetwork{Bridge: "vmbr0"}, CreateNetwork{Bridge: "vmbr0", IPv4: "10.0.0.300/24"}), "networks[1].ipv4"},
 	} {
-		if st, msg := e.do(t, "creator", http.MethodPost, "/lab/guests", tc.req, nil); st != http.StatusBadRequest || !strings.Contains(msg, tc.want) {
+		if _, st, msg := e.submit(t, "creator", tc.req); st != http.StatusBadRequest || !strings.Contains(msg, tc.want) {
 			t.Errorf("%s: %d %q, want %q", name, st, msg, tc.want)
 		}
 	}

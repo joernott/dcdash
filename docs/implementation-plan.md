@@ -57,8 +57,8 @@ These apply to every task:
 | 23 | `sprint/23-bind-key-files` | BIND key files for TSIG; key material as secrets; graph display modes, full screen and PNG | v0.10.0 | done |
 | 24 | `sprint/24-workflow-engine` | Workflow engine: BPMN subset in YAML/JSON, action registry, persistent instances | v0.11.0 | in progress |
 | 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | in progress |
-| 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view, **v0.11.0** | v0.11.0 | planned |
-| 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events, **v0.12.0** | v0.12.0 | planned |
+| 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view | v0.11.0 | in progress |
+| 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events, manual tests, **v0.11.0** | v0.11.0 | planned |
 
 ---
 
@@ -1045,29 +1045,35 @@ changed decision amends the sprints.
 - [x] **25.9** Tests (validation in Go and in the browser, data sources, e2e of a workflow
   with forms) and documentation
 
-## Sprint 26 — Guest creation as a workflow, diagram, release v0.11.0
+## Sprint 26 — Guest creation as a workflow, diagram
 
-- [ ] **26.1** UI slots: the slot model (name, context, documented per slot), `ui` entries in
+- [x] **26.1** UI slots: the slot model (name, context, documented per slot), `ui` entries in
   workflow definitions (slot, label en/de, icon, condition), an API that returns the buttons
   of a page for the user, a `WorkflowButtons` component in the slots of the Proxmox, DNS,
   DHCP, NetBox, switch, firewall, directory and project pages; validation of slot names
   and icons in `dcdash workflow validate`
-- [ ] **26.2** Shipped workflow `create-guest` with its forms in `configs/workflows` and
+- [x] **26.2** Shipped workflow `create-guest` with its forms in `configs/workflows` and
   `configs/forms`: the steps of the creation wizard (guest, network and login, DHCP, DNS,
   NetBox, projects, start) with compensation, in the slot `proxmox.cluster.toolbar`. Remove
   the static "Create" button, the creation wizard and the hard-coded creation job (the
   actions of 24.5 stay); packages install the shipped workflows like `config.d`
-- [ ] **26.3** Further example workflows: "onboard new hardware" (find the switch port by MAC,
+- [x] **26.3** Further example workflows: "onboard new hardware" (find the switch port by MAC,
   set its VLAN by purpose, DHCP reservation, DNS, add the addresses to firewall aliases,
   NetBox), "delete a guest with its DNS, DHCP and NetBox entries", "new project: AD group,
   NetBox tag, VLAN"
-- [ ] **26.4** Read-only diagram (SVG, layout like 22.1) of a workflow and of an instance's
+- [x] **26.4** Read-only diagram (SVG, layout like 22.1) of a workflow and of an instance's
   state (W6); list view as accessible alternative
-- [ ] **26.5** Remaining actions of the registry (all modules)
-- [ ] **26.6** Manual test of `create-guest` against the real Proxmox, NetBox, Kea and bind9;
-  documentation, `CHANGELOG.md`, dependency updates, tag `v0.11.0`
+- [x] **26.5** Remaining actions of the registry (all modules)
+  - [x] **26.5.1** Directories: `directory.group.create` (undo `directory.group.delete`),
+    `directory.group.delete`, `directory.group.members`
+  - [x] **26.5.2** Switches: `switch.vlan.create` (undo `switch.vlan.delete`), `switch.vlan.delete`
+  - [x] **26.5.3** NetBox: `netbox.tag.create` (undo `netbox.tag.delete`), `netbox.tag.delete`
+  - [x] **26.5.4** DNS `dns.record.find`, Proxmox `proxmox.guest.get` (lookups for the examples)
+  - [x] **26.5.5** `action.ErrNothingToUndo`: a run that changed nothing counts as undone
+- [x] **26.6** Documentation of the sprint (`workflows.md`, user and admin guide, `CHANGELOG.md`);
+  no release: the workflow feature, triggers included, ships as a whole in v0.11.0 (Sprint 27)
 
-## Sprint 27 — Workflow triggers, release v0.12.0
+## Sprint 27 — Workflow triggers, release v0.11.0
 
 - [ ] **27.1** Service identity: `run_as` role in workflow definitions, actor
   `workflow:<name>` with the source `system`; `validate` rejects user tasks in workflows
@@ -1084,4 +1090,7 @@ changed decision amends the sprints.
   workflows, with conditions; instance ID in events caused by workflows, depth limit
 - [ ] **27.6** Permissions and audit, tests (schedules, tokens, webhook signatures, event
   loops), OpenAPI, documentation (`workflows.md`, security, configuration)
-- [ ] **27.7** `CHANGELOG.md`, dependency updates, tag `v0.12.0`
+- [ ] **27.7** Manual test of `create-guest` and the example workflows against the real
+  Proxmox, NetBox, Kea and bind9
+- [ ] **27.8** Review of the documentation of the whole workflow feature (Sprints 24–27),
+  `CHANGELOG.md`, dependency updates, tag `v0.11.0`

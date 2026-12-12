@@ -13,6 +13,8 @@ in a subset of BPMN, written in YAML or JSON. The design is described in
 - [Errors, retries and incidents](#errors-retries-and-incidents)
 - [Compensation](#compensation)
 - [Actions](#actions)
+- [Creating guests](#creating-guests)
+- [Examples](#examples)
 - [Limits](#limits)
 - [Example](#example)
 
@@ -23,6 +25,7 @@ with the start variables of the workflow (see [Start variables](#start-variables
 start, the instance page shows:
 
 - the state: *Running*, *Incident* (a step failed and waits), *Completed* or *Canceled*;
+- the diagram of the workflow with the state of every element (see below);
 - the current steps, with the message of a running action, when a waiting step continues,
   and the error of a step with an incident;
 - the start variables and the instance variables;
@@ -38,6 +41,19 @@ user's permissions as they are now, with the groups the user has in the director
 workflow can't do more than its starter may, and a user who loses a permission can't
 finish a running workflow with it. Every action writes its usual audit entry, with the
 instance ID in the details (`workflowInstance`).
+
+**Diagram.** dcdash draws a workflow as a read-only diagram: the elements from left to right
+by their order in the flow, service tasks as boxes with their action, gateways as diamonds
+(× exclusive, + parallel), events as circles (a thick one ends, a double one is a timer or a
+compensation throw event, ↺), boundary events on the lower edge of their task, compensation
+tasks dashed below the task they undo. Flows back to an earlier element (loops) run below
+the elements; the condition of a gateway's flow is its tooltip. On the instance page, the
+elements show what the instance did: green done, blue active (thick), red an incident, yellow
+undone by compensation. **List** shows the same as a table with every element, its type,
+action and the elements it continues with (with the conditions); screen readers use the
+list. Users with `workflow:<name>:definition:read` open **Definition** on the Workflows page:
+the diagram and the file of the workflow. The diagram can't be edited: the files are the
+source (ADR 0011).
 
 Who may do what (see [permissions.md](permissions.md#workflows)):
 
@@ -84,6 +100,8 @@ input:                                                    # optional: the start 
   required: [name]
   properties:
     name: {type: string, title: Host name}
+ui:                                                       # optional: buttons on pages
+  - {slot: dns.zone.toolbar, label: {en: Add a record, de: Eintrag anlegen}, icon: add}
 elements:                                                 # required: the process
   - {id: start, type: startEvent, next: create}
   - ...
@@ -91,6 +109,48 @@ elements:                                                 # required: the proces
 
 **Texts** (`title`, `description` and the `name` of an element) are a string or a text per
 language, `{en: ..., de: ...}`; `en` is required, a missing `de` falls back to it.
+
+### Buttons on pages
+
+Besides the Workflows page, a workflow can put a button on the pages of dcdash. The pages
+offer **slots**; `ui` lists the slots of the workflow:
+
+```yaml
+ui:
+  - slot: switches.port.actions                # required: one of the slots below, once each
+    label: {en: Onboard device, de: Gerät anbinden}   # required
+    icon: add                                  # optional: an icon of dcdash
+    when: 'context.switch != "core"'           # optional: show it only if this holds
+```
+
+The button is shown to users who may start the workflow (`instance:operate`) and for whom
+`when` holds. It opens the start page with the **context** of the page: the objects it
+shows, by the keys of the slot. Fields of the start form (or the generated form) with the
+name of a key are filled in with its value; the user can change them. The instance keeps
+the context as `context` (for expressions, `${context.switch}`), and dcdash refuses a start
+from a slot whose button the workflow doesn't have or that isn't shown for the context.
+
+`when` sees `context` and `starter` (`username`, `displayName`); a condition that fails at
+run time hides the button. dcdash checks the slots, icons and conditions when it loads the
+file (and `dcdash workflow validate`).
+
+| Slot | Place | Context |
+|---|---|---|
+| `proxmox.cluster.toolbar` | Proxmox page, above the guests of a cluster | `cluster` |
+| `proxmox.guest.actions` | Page of a guest, next to its actions | `cluster`, `node`, `type` (`qemu` or `lxc`), `vmid` (a number), `name` |
+| `dns.zone.toolbar` | Page of a DNS zone | `provider`, `zone` |
+| `dhcp.subnet.actions` | DHCP page, in the row of a subnet | `server`, `subnet` (its ID), `prefix` |
+| `netbox.toolbar` | NetBox page | `netbox` (the name of the instance) |
+| `switches.switch.toolbar` | Switches page of one switch, next to its links | `switch` |
+| `switches.port.actions` | Switches page, in the row of a port | `switch`, `port` |
+| `firewalls.firewall.toolbar` | Firewalls page of one firewall, next to its links | `firewall` |
+| `directories.directory.toolbar` | Directories page of one directory, next to its links | `directory` |
+| `projects.project.toolbar` | Page of a project | `project` |
+
+Icons: `add`, `backup`, `close`, `console`, `ctrlAltDel`, `delete`, `download`, `edit`,
+`exitFullscreen`, `file`, `fit`, `folder`, `fullscreen`, `leases`, `members`, `password`,
+`power`, `reboot`, `refresh`, `restore`, `search`, `send`, `snapshot`, `stop`, `suspend`,
+`tree`, `unlock`, `unsaved`, `zoomIn`, `zoomOut`.
 
 ### Start variables
 
@@ -312,8 +372,10 @@ start of dcdash refuse a form that names an unknown source or other parameters.
 | `proxmox.clusters` | | Proxmox clusters |
 | `proxmox.nodes` | `cluster` | nodes of the cluster |
 | `proxmox.templates` | `cluster` | VM templates (VM ID); with provisioning only those that may be cloned |
-| `proxmox.storages` | `cluster`, `node` | storages of the node |
+| `proxmox.storages` | `cluster`, `node` | storages of the node; with provisioning the allowed ones for disks |
 | `proxmox.bridges` | `cluster`, `node` | bridges and SDN VNets of the node; with provisioning only the allowed ones |
+| `proxmox.isos` | `cluster`, `node` | ISO images on the image storages of the node (volume); only with provisioning |
+| `proxmox.ostemplates` | `cluster`, `node` | container templates on the image storages of the node (volume); only with provisioning |
 | `netbox.vlans` | | VLANs in the configured VLAN group or site (VLAN ID) |
 | `netbox.prefixes` | `vlan` | prefixes of the VLAN in the configured VRF |
 | `dns.providers` | | DNS providers |
@@ -392,7 +454,7 @@ Names an expression can use:
 | `result` | The result of the action or the called workflow; only in `output` and `poll.until` |
 | `starter` | `username`, `displayName` of the user who started the instance |
 | `instance` | `id`, `workflow`, `started` (RFC 3339) |
-| `context` | The page context when a workflow is started from a page (Sprint 26) |
+| `context` | The context of the page when the workflow is started from a button (see [Buttons on pages](#buttons-on-pages)); empty otherwise |
 
 Instance variable names start with a lower-case letter, followed by letters, digits or `_`
 (at most 64), and can't be one of the names above or a function name. An expression may only
@@ -471,7 +533,8 @@ with `task: <id>` only the completions of that task. A task can be undone if
   or outgoing flow; its input mapping sees the variables of the instance, or
 - its action has an undo action (see the list below): its input is made from the input and
   the result of the task, e.g. `dns.record.create` is undone by `dns.record.delete` with the
-  ID of the created record.
+  ID of the created record. A run that changed nothing (a VLAN or tag that existed already)
+  counts as undone without running the undo action.
 
 Nothing is undone implicitly: canceling an instance or an incident doesn't compensate. A
 failed compensation is an incident; a retry continues with the task that failed.
@@ -505,6 +568,12 @@ Output: `provider`, `zone`, `id`, `name`, `type`, `ttl`, `content`, `proxied`, `
 **`dns.record.delete`** — Deletes a record by its ID; a record that doesn't exist is no error.
 Idempotent. Needs `dns:<provider>:<zone>:write`. Input: `provider`, `zone`, `id`. Output:
 `deleted` (false if it didn't exist), `netbox`.
+
+**`dns.record.find`** — Finds the records of a zone by `name` (fully qualified or relative to
+the zone), `type` and `content`; empty fields match every record, at most 500 records.
+Idempotent. Needs `dns:<provider>:<zone>:read`. Input: `provider`, `zone`, `name`, `type`,
+`content`. Output: `provider`, `zone`, `records` (`id`, `name`, `type`, `ttl`, `content`, ...),
+whose IDs are the input of `dns.record.delete`.
 
 ### DHCP
 
@@ -560,6 +629,15 @@ changes. Undo: itself, restoring the settings it changed.
 Fields that are left out stay as they are. Output: `port` (as `switch.port.get`), `before`
 (the port before the change), `saved`, `saveError`, `netbox`.
 
+**`switch.vlan.create`** — Creates a VLAN on a switch, saves the configuration and writes the
+VLAN to NetBox. A VLAN with the ID and the name is no error (nothing is undone then); another
+name is a conflict. Idempotent. Needs `switch:<switch>:vlan/<id>:write`. Undo:
+`switch.vlan.delete`. Input: `switch`, `id` (2 to 4094), `name`. Output: `switch`, `id`,
+`name`, `changed`, `saved`, `saveError`, `netbox`.
+
+**`switch.vlan.delete`** — Deletes a VLAN that no port uses (otherwise a conflict); a missing
+VLAN is no error. Idempotent. Same permission. Input: `switch`, `id`. Output as above.
+
 ### Firewalls
 
 **`firewall.alias.add`** — Adds entries (addresses, networks, ...) to an existing alias and
@@ -579,6 +657,14 @@ interfaces, addresses) to NetBox, like the comparison page. Idempotent. Needs
 `proxmox:<cluster>:<type>/<vmid>:read` and write on the guest or `netbox:<netbox>:sync:write`.
 Input: `cluster`, `type` (`qemu` or `lxc`), `vmid`. Output: `status`, `error`.
 
+**`netbox.tag.create`** — Creates a tag in NetBox; an existing tag with the slug is left as it
+is (and not undone). Idempotent. Needs `netbox:<netbox>:sync:write` and the write-back
+(`netbox.write_back`). Undo: `netbox.tag.delete`. Input: `slug`, `name` (default: the slug),
+`color` (six hex digits, default `9e9e9e`), `description`. Output: `slug`, `id`, `changed`.
+
+**`netbox.tag.delete`** — Deletes a tag; a missing tag is no error, the tag of dcdash
+(`netbox.tag`) can't be deleted. Idempotent. Same permission. Input: `slug`. Output as above.
+
 ### Proxmox
 
 **`proxmox.guest.start`** — Starts a guest and waits for the task; a running guest is left
@@ -589,9 +675,10 @@ alone. Idempotent. Needs `proxmox:<cluster>:<type>/<vmid>:operate`. Input: `clus
 waits for the task; a stopped guest is left alone. Idempotent. Same permission. Input:
 `cluster`, `type`, `vmid`, `shutdown`. Output: `node`, `changed`, `upid`.
 
-**`proxmox.guest.create`** — Creates a guest like the creation dialog (without the DHCP
-reservations and DNS records, which a workflow adds with their own actions) and returns when
-the creation has ended. Needs provisioning on the cluster and `admin` on the new guest. Undo:
+**`proxmox.guest.create`** — Creates a guest (clone, configure, grow the disk, write it to
+NetBox if the cluster is mapped there) and returns when the creation has ended; DHCP
+reservations and DNS records are added with their own actions, as `create-guest` does (see
+[Creating guests](#creating-guests)). Needs provisioning on the cluster and `admin` on the new guest. Undo:
 `proxmox.guest.delete` (stopping and purging it). `password` is a secret input.
 
 | Input | Type | |
@@ -609,14 +696,115 @@ the creation has ended. Needs provisioning on the cluster and `admin` on the new
 | `start` | boolean | Start it after the creation |
 | `description`, `tags`, `projects` | | Optional |
 
-Output: `cluster`, `type`, `vmid`, `node`, `name`, `jobId`, `networks` (`name`, `mac`, `vlan`,
-`addresses`), `netbox`.
+Output: `cluster`, `type`, `vmid`, `node`, `name`, `networks` (`name`, `mac`, `vlan`,
+`addresses`), `netbox` (`ok`, `failed`, or missing if the cluster isn't written to NetBox).
 
 **`proxmox.guest.delete`** — Deletes a stopped guest (with `stop: true` also a running one)
 and removes it from NetBox; a missing guest is no error. Idempotent. Needs provisioning on the
 cluster and `proxmox:<cluster>:<type>/<vmid>:admin`. Input: `cluster`, `type`, `vmid`, `stop`,
 `purge` (also remove it from backup jobs, replication and HA). Output: `deleted`, `upid`,
 `netbox`.
+
+**`proxmox.guest.get`** — Reads a guest. Idempotent. Needs
+`proxmox:<cluster>:<type>/<vmid>:read`. Input: `cluster`, `type`, `vmid`. Output: `cluster`,
+`type`, `vmid`, `node`, `name`, `status`, `networks` (`name`, `mac`, `vlan`, `addresses`),
+`projects`.
+
+### Directories
+
+**`directory.group.create`** — Creates a group in a container dcdash manages. Needs
+`directory:<directory>:group/<name>:write`. Undo: `directory.group.delete`. Input:
+`directory`, `ou` (distinguished name of the container), `name`, `description`, `mail`,
+`scope` (`global`, `domainLocal` or `universal`; default `global`), `security`. Output:
+`directory`, `name`, `dn`, `members`.
+
+**`directory.group.delete`** — Deletes a group; a missing group is no error. Idempotent. Same
+permission (`admin` for protected groups). Input: `directory`, `name`. Output: `deleted`.
+
+**`directory.group.members`** — Adds members (account names of users, groups or computers)
+to a group and removes others; members it has already (or doesn't have) are no error.
+Idempotent. Needs `directory:<directory>:group/<name>:write`. Input: `directory`, `group`,
+`add`, `remove`. Output: `directory`, `name`, `dn`, `members`.
+
+## Creating guests
+
+dcdash ships the workflow `create-guest` (`configs/workflows/create-guest.yaml`) with its start
+form (`configs/forms/create-guest.yaml`); the packages install them into
+`/etc/dcdash/workflows` and `/etc/dcdash/forms` as configuration files, so an upgrade doesn't
+overwrite a changed file. It replaces the creation wizard of earlier versions. Its button
+"Create" is in the slot `proxmox.cluster.toolbar`, shown to users with
+`workflow:create-guest:instance:operate`; the Proxmox, DHCP and DNS permissions are checked
+by the actions as before.
+
+The form asks for:
+
+- **Guest:** cluster, kind (VM from a template, VM from an ISO image, container), node,
+  template, ISO image or container template, name and an optional ID.
+- **Resources:** CPU cores, memory, disk and storage.
+- **Network:** a first network device with bridge, VLAN, IPv4 and IPv6 (none, DHCP, SLAAC or
+  static with gateway), DNS servers and search domain, and an optional second device. VMs
+  from an ISO image get no IP settings.
+- **Login:** the cloud-init user (clones), the password and SSH keys (not for VMs from an ISO
+  image).
+- **DHCP:** an optional reservation for the first device: server, subnet and address.
+- **DNS:** an optional A or AAAA record for the reserved address (or the static IPv4 address)
+  with the first label of the name in the chosen zone, and optionally the PTR record in a
+  reverse zone.
+- **Projects and start:** projects, tags, description, and whether to start the guest.
+
+The workflow creates the guest stopped, adds the reservation and the records, and starts it.
+If the reservation, a record or the start fails, it undoes the steps done so far (the
+records, the reservation, the guest) and ends as "Undone"; if the creation itself fails, it
+ends as "Not created".
+
+A form is flat (ADR 0012): the shipped form has two network devices, one reservation and one
+pair of records. To offer more, or other defaults, copy both files under a new name (for
+example `create-guest-web.yaml`, with `form: create-guest-web`) and change the copy; give the
+original no button by removing its `ui` entry, or remove its permission from the roles.
+
+## Examples
+
+`configs/examples` (in the release archive; the packages install it into
+`/usr/share/doc/dcdash/examples`) has example workflows with their start forms. They are
+not active: copy a workflow into `workflows.dir` and its form into `workflows.forms_dir`,
+adapt it, check it with `dcdash workflow validate`, and give the users
+`workflow:<name>:instance:operate`.
+
+| Workflow | Button | What it does |
+|---|---|---|
+| `delete-guest` | "Delete with records" on the page of a guest | Reads the guest, deletes it (stopping it, and removing it from backup jobs, replication, HA and NetBox), then deletes the DNS records with the first label of its name in a zone, the PTR records in a reverse zone that point to that name, and the DHCP reservations of its MAC addresses in a subnet. The form asks for a confirmation. |
+| `new-project` | "New project" on the page of a directory | Creates the security group `prj-<project>` in a container of the directory and adds members, creates the NetBox tag `<project>`, and creates the VLAN `prj-<project>` on a switch. If a step fails, the steps done so far are undone. |
+| `onboard-hardware` | "Onboard device" on the page of a switch | Asks the switches every 30 seconds (for up to 30 minutes) until the device's MAC address is seen on an access port, puts the port into the VLAN of the device's purpose (server 10, printer 20, camera 40: change them in the file), reserves the address, adds the A record, and adds the address to a firewall alias. If a step after the port change fails, the steps done so far are undone, the port included. |
+
+The examples show patterns that the reference above describes one by one:
+
+- **Loops over a list** (`delete-guest`): there is no loop element, but a flow may lead back.
+  A find action stores the list in a variable; a gateway takes the first entry while the list
+  isn't empty, and the task that handles it sets the variable to the rest:
+
+  ```yaml
+  - id: records-left
+    type: exclusiveGateway
+    flows:
+      - {when: "len(records) > 0", to: delete-record}
+      - {to: with-ptr, default: true}
+  - id: delete-record
+    type: serviceTask
+    action: dns.record.delete
+    input: {provider: "${input.dnsProvider}", zone: "${input.dnsZone}", id: "${records[0].id}"}
+    output: {records: "${records[1:]}"}
+    next: records-left
+  ```
+
+  Every pass counts towards `workflows.max_steps`.
+- **Waiting for a state** (`onboard-hardware`): `poll` repeats an idempotent action until its
+  result says so; an error boundary event catches the timeout.
+- **Values by a choice** (`onboard-hardware`): a map in an expression,
+  `${{"server": 10, "camera": 40}[input.purpose]}`, instead of a gateway with one task per
+  choice.
+- **Undo on failure** (`new-project`, `onboard-hardware`): error boundary events on the later
+  steps lead to a compensation throw event; the first step leads to an end of its own,
+  because there is nothing to undo yet.
 
 ## Limits
 

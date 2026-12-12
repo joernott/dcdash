@@ -1,0 +1,139 @@
+# Example workflow (task 26.3, see docs/workflows.md, "Examples"): deletes a guest with its
+# DNS records and DHCP reservations. The guest is deleted first (which also removes it from
+# NetBox); then the records with the first label of its name in the chosen zone, the PTR
+# records that point to that name, and the reservations of the MAC addresses of its network
+# devices in the chosen subnet. Copy it with its form into workflows.dir and
+# workflows.forms_dir to use it.
+title: {en: Delete a guest with its records, de: Gast mit seinen Einträgen löschen}
+description:
+  en: Deletes a guest, its DNS records and its DHCP reservations
+  de: Löscht einen Gast, seine DNS-Einträge und seine DHCP-Reservierungen
+
+ui:
+  - slot: proxmox.guest.actions
+    label: {en: Delete with records, de: Mit Einträgen löschen}
+    icon: delete
+
+elements:
+  - id: start
+    type: startEvent
+    form: delete-guest
+    next: get
+
+  # Reads the name and the MAC addresses before the guest is gone.
+  - id: get
+    type: serviceTask
+    name: {en: Read the guest, de: Gast lesen}
+    action: proxmox.guest.get
+    input: {cluster: "${input.cluster}", type: "${input.type}", vmid: "${input.vmid}"}
+    output:
+      guest: "${result}"
+      host: '${split(result.name, ".")[0]}'
+      macs: "${map(result.networks, #.mac)}"
+    retries: 2
+    next: delete
+  - {id: get-failed, type: boundaryEvent, attached_to: get, event: error, next: failed}
+
+  - id: delete
+    type: serviceTask
+    name: {en: Delete the guest, de: Gast löschen}
+    action: proxmox.guest.delete
+    input: {cluster: "${guest.cluster}", type: "${guest.type}", vmid: "${guest.vmid}", stop: true, purge: true}
+    timeout: 15m
+    next: with-dns
+  - {id: delete-failed, type: boundaryEvent, attached_to: delete, event: error, next: failed}
+
+  - id: with-dns
+    type: exclusiveGateway
+    flows:
+      - {when: "input.dns == true", to: find-records}
+      - {to: with-dhcp, default: true}
+
+  # All records with the name (A, AAAA, TXT, ...), deleted one after the other: the loop
+  # takes the first record of the list and continues with the rest.
+  - id: find-records
+    type: serviceTask
+    name: {en: Find the DNS records, de: DNS-Einträge suchen}
+    action: dns.record.find
+    input: {provider: "${input.dnsProvider}", zone: "${input.dnsZone}", name: "${host}"}
+    output: {records: "${result.records}"}
+    retries: 2
+    next: records-left
+
+  - id: records-left
+    type: exclusiveGateway
+    flows:
+      - {when: "len(records) > 0", to: delete-record}
+      - {to: with-ptr, default: true}
+
+  - id: delete-record
+    type: serviceTask
+    name: {en: Delete a DNS record, de: DNS-Eintrag löschen}
+    action: dns.record.delete
+    input: {provider: "${input.dnsProvider}", zone: "${input.dnsZone}", id: "${records[0].id}"}
+    output: {records: "${records[1:]}"}
+    retries: 2
+    next: records-left
+
+  - id: with-ptr
+    type: exclusiveGateway
+    flows:
+      - {when: "input.ptr == true", to: find-ptrs}
+      - {to: with-dhcp, default: true}
+
+  - id: find-ptrs
+    type: serviceTask
+    name: {en: Find the PTR records, de: PTR-Einträge suchen}
+    action: dns.record.find
+    input:
+      provider: "${input.dnsProvider}"
+      zone: "${input.ptrZone}"
+      type: PTR
+      content: '${host + "." + input.dnsZone + "."}'
+    output: {ptrs: "${result.records}"}
+    retries: 2
+    next: ptrs-left
+
+  - id: ptrs-left
+    type: exclusiveGateway
+    flows:
+      - {when: "len(ptrs) > 0", to: delete-ptr}
+      - {to: with-dhcp, default: true}
+
+  - id: delete-ptr
+    type: serviceTask
+    name: {en: Delete a PTR record, de: PTR-Eintrag löschen}
+    action: dns.record.delete
+    input: {provider: "${input.dnsProvider}", zone: "${input.ptrZone}", id: "${ptrs[0].id}"}
+    output: {ptrs: "${ptrs[1:]}"}
+    retries: 2
+    next: ptrs-left
+
+  - id: with-dhcp
+    type: exclusiveGateway
+    flows:
+      - {when: "input.dhcp == true", to: macs-left}
+      - {to: done, default: true}
+
+  # One reservation per network device; a device without one is no error.
+  - id: macs-left
+    type: exclusiveGateway
+    flows:
+      - {when: "len(macs) > 0", to: unreserve}
+      - {to: done, default: true}
+
+  - id: unreserve
+    type: serviceTask
+    name: {en: Delete a DHCP reservation, de: DHCP-Reservierung löschen}
+    action: dhcp.reservation.delete
+    input:
+      server: "${input.dhcpServer}"
+      subnetId: "${input.dhcpSubnet}"
+      identifierType: hw-address
+      identifier: "${macs[0]}"
+    output: {macs: "${macs[1:]}"}
+    retries: 2
+    next: macs-left
+
+  - {id: done, type: endEvent, name: {en: Deleted, de: Gelöscht}}
+  - {id: failed, type: endEvent, name: {en: Not deleted, de: Nicht gelöscht}}

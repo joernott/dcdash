@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import BackupDialog from '@/components/proxmox/BackupDialog.vue'
+import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import GuestActions from '@/components/proxmox/GuestActions.vue'
 import PowerActionDialog from '@/components/proxmox/PowerActionDialog.vue'
 import SnapshotDialog from '@/components/proxmox/SnapshotDialog.vue'
@@ -54,12 +55,6 @@ const filter = ref<GuestFilter>({ text: '', type: '', status: '', node: '' })
 let timer: ReturnType<typeof setInterval> | undefined
 
 const cluster = computed(() => String(route.params.cluster ?? ''))
-const canCreate = computed(
-  () =>
-    !!cluster.value &&
-    clusterStore.provisioning(cluster.value) &&
-    session.canAny('proxmox', 'admin', cluster.value),
-)
 const guests = computed(() => filterGuests(inventory.value?.guests ?? [], filter.value))
 
 const columns = computed(() => [
@@ -176,13 +171,7 @@ onBeforeUnmount(() => clearInterval(timer))
           :loading="loading"
           @click="load"
         />
-        <RouterLink
-          v-if="canCreate"
-          :to="{ name: 'proxmox-create', params: { cluster } }"
-          class="inline-flex items-center rounded-md bg-primary px-4 py-2 font-medium text-primary-fg hover:bg-primary-hover"
-        >
-          {{ t('proxmox.create.button') }}
-        </RouterLink>
+        <WorkflowButtons v-if="cluster" at="proxmox.cluster.toolbar" :context="{ cluster }" />
       </div>
     </div>
 

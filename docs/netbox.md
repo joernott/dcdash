@@ -2,8 +2,8 @@
 
 dcdash uses NetBox as a common data source:
 
-- **Creation wizard:** the VLAN field shows the name of the VLAN in NetBox, and the address
-  fields offer free addresses from the prefixes of the VLAN.
+- **Workflow forms:** the data sources `netbox.vlans` and `netbox.prefixes` offer the VLANs
+  and prefixes of NetBox as options (see [workflows.md](workflows.md#forms)).
 - **Write-back:** changes made in dcdash update NetBox: creating, changing and deleting guests
   (virtual machine, disks, network devices, static addresses), DHCP reservations and DNS
   `A`/`AAAA` records.
@@ -29,7 +29,7 @@ dcdash works with NetBox 4.2 and later (MAC addresses as objects); it is tested 
    **filter logic** at *Exact* or *Loose*: dcdash searches with `cf_<field>=<VMID>`, and NetBox
    ignores the filter of a field with the filter logic *Disabled*. dcdash notices that, logs
    the warning "NetBox ignores the filter cf_..." once and finds virtual machines by name.
-5. **VLANs with prefixes:** for the wizard, assign the prefixes of a VLAN to it in NetBox. If
+5. **VLANs with prefixes:** for the data source `netbox.prefixes`, assign the prefixes of a VLAN to it in NetBox. If
    VLAN IDs are used more than once, restrict the lookup to a VLAN group or site
    (`netbox.vlan_group`, `netbox.site`).
 
@@ -42,10 +42,10 @@ action is needed for every row.
 |---|---|---|
 | Virtualization: Cluster | view | The mapped clusters, the comparison |
 | DCIM: Site; IPAM: VLAN group, VRF | view | `netbox.site`, `netbox.vlan_group` and `netbox.vrf`, if set |
-| IPAM: Prefix | view, change | Free addresses in the wizard and prefix lengths; change: project tags on prefixes |
+| IPAM: Prefix | view, change | The data source `netbox.prefixes` and prefix lengths; change: project tags on prefixes |
 | IPAM: IP range | view, change | The project page; change: project tags on IP ranges |
 | Virtualization: Virtual machine, VM interface, Virtual disk; DCIM: MAC address; IPAM: IP address | view, add, change, delete | Writing guests, DHCP reservations and DNS names back; project tags on virtual machines and addresses |
-| IPAM: VLAN | view, add, change, delete | VLAN names in the wizard; VLANs created and deleted on switches; project tags on VLANs |
+| IPAM: VLAN | view, add, change, delete | The data source `netbox.vlans`; VLANs created and deleted on switches; project tags on VLANs |
 | DCIM: Device | view, change | Switches (`switches[].netbox_device`) and the comparison of nodes and switches; change: "Update NetBox" sets the cluster, primary IP and serial number |
 | DCIM: Interface | view, change | Switch ports and the primary IP of nodes; change: switch port changes, project tags on ports |
 | Extras: Tag | view, add, change | The `dcdash` tag (create it beforehand); add and change: the project tags (the project names) |
@@ -150,7 +150,7 @@ DNS name there. It reads all reservations and all records, which can take a whil
 
 | Permission | Allows |
 |---|---|
-| `netbox:<name>:ipam:read` | VLAN names and free addresses in the creation wizard |
+| `netbox:<name>:ipam:read` | VLANs and prefixes as options of workflow forms (`netbox.vlans`, `netbox.prefixes`) |
 | `netbox:<name>:sync:read` | The comparison view |
 | `netbox:<name>:sync:write` | Updating NetBox from the comparison view |
 
@@ -175,4 +175,3 @@ against it; see [development.md](development.md).
 | Write-back: `Virtual machine name must be unique per cluster and tenant` | Another virtual machine in the cluster has the name; with `vmid_field`, dcdash finds the guest's own virtual machine by its VMID |
 | Log: `NetBox ignores the filter cf_proxmox_vmid` (older versions: `... cf_proxmox_vmid=112&cluster_id=3: 26 objects match`) | The custom field doesn't exist, isn't assigned to virtual machines, or its filter logic is *Disabled*; set it to *Exact* |
 | Write-back: `2 virtual machines in cluster 3 have proxmox_vmid = 112` | Two virtual machines carry the same VMID; correct the custom field of the wrong one |
-| The wizard shows "This VLAN is not in NetBox." | No VLAN with that ID (in the configured VLAN group or site) |

@@ -50,8 +50,10 @@ type Definition struct {
 	Title       Text `yaml:"title"`
 	Description Text `yaml:"description"`
 	// Input is the JSON Schema of the start variables (type object).
-	Input    map[string]any `yaml:"input"`
-	Elements []Element      `yaml:"elements"`
+	Input map[string]any `yaml:"input"`
+	// UI are the buttons of the workflow on dcdash pages (Sprint 26).
+	UI       []UIEntry `yaml:"ui"`
+	Elements []Element `yaml:"elements"`
 
 	inputSchema *jsonschema.Schema
 	// secretInputs are the start variables the input schema marks as secret.

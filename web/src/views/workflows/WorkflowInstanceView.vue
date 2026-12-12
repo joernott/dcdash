@@ -10,8 +10,10 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import WorkflowDiagram from '@/components/workflows/WorkflowDiagram.vue'
 import { useSessionStore } from '@/stores/session'
 import { useToastStore } from '@/stores/toast'
+import { elementStates } from '@/workflows/diagram'
 import { ended, localized, stateStatus } from '@/workflows/workflows'
 
 type Detail = Schemas['WorkflowInstanceDetail']
@@ -43,6 +45,10 @@ const isEnded = computed(() => !!inst.value && ended(inst.value))
 /** User tasks wait for the user who started the instance. */
 const isMine = computed(() => inst.value?.starter.username === session.info?.user.username)
 const history = computed(() => [...(detail.value?.history ?? [])].reverse())
+/** The state of the elements for the diagram (task 26.4). */
+const states = computed(() =>
+  elementStates(detail.value?.tokens ?? [], detail.value?.history ?? []),
+)
 
 const tokenColumns = computed(() => [
   { key: 'element', label: t('workflows.columns.element') },
@@ -184,6 +190,11 @@ onUnmounted(() => clearTimeout(timer))
           </dd>
         </template>
       </dl>
+
+      <section v-if="detail.diagram" aria-labelledby="wf-diagram" class="flex flex-col gap-3">
+        <h2 id="wf-diagram" class="text-lg font-semibold">{{ t('workflows.diagram.title') }}</h2>
+        <WorkflowDiagram :diagram="detail.diagram" :states="states" />
+      </section>
 
       <section v-if="detail.tokens.length" aria-labelledby="wf-tokens" class="flex flex-col gap-3">
         <h2 id="wf-tokens" class="text-lg font-semibold">{{ t('workflows.tokens') }}</h2>

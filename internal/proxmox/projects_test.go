@@ -107,11 +107,11 @@ func TestCreateWithProjects(t *testing.T) {
 		t.Errorf("tags: %q", conf.Get("tags"))
 	}
 	// Without the project permission, also as a plain tag.
-	if st, _ := e.do(t, "creator", http.MethodPost, "/lab/guests", req, nil); st != http.StatusForbidden {
+	if _, st, _ := e.submit(t, "creator", req); st != http.StatusForbidden {
 		t.Errorf("without permission: %d", st)
 	}
 	req.Projects, req.Tags = nil, []string{"webshop"}
-	if st, _ := e.do(t, "creator", http.MethodPost, "/lab/guests", req, nil); st != http.StatusForbidden {
+	if _, st, _ := e.submit(t, "creator", req); st != http.StatusForbidden {
 		t.Errorf("project tag without permission: %d", st)
 	}
 }

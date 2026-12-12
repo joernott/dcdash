@@ -770,3 +770,7 @@ yes, continue with all the rest of the tasks in sprint 24 until you need feedbac
 start sprint 25 and push the branch, complete as many tasks as you can and stop only if you need to ask me something
 
 I read docs/adr/0012 and it is fine. Please squash merge sprint 25 into main and push it.
+
+Don't do a release at the end of sprint 26 and male sprint 27 do the release 0.11.0. I'd rather keep the whole feature in one release. Start sprint 26 and push the branch as usual. Run as many tasks as you can, only stop if you need to ask me something. Please note, I've updatd and rebootd the dev VM
+
+please remove sprint 27 and relabel release 0.12.0 to 0.11.0. It does not mak sense to have two releases for the workflow feature.

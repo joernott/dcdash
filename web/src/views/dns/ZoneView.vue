@@ -7,6 +7,7 @@ import { useRoute } from 'vue-router'
 import { api, ApiError, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import RecordDialog from '@/components/dns/RecordDialog.vue'
+import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import IconButton from '@/components/ui/IconButton.vue'
@@ -155,6 +156,7 @@ onMounted(load)
     <div class="flex flex-wrap items-end justify-between gap-4">
       <h1 class="text-2xl font-semibold">{{ zone }}</h1>
       <div class="flex flex-wrap items-end gap-3">
+        <WorkflowButtons at="dns.zone.toolbar" :context="{ provider, zone }" />
         <IconButton
           icon="refresh"
           :label="t('home.refresh')"

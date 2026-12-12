@@ -24,8 +24,11 @@ func TestParseTestdata(t *testing.T) {
 	if d.InputSchema() == nil {
 		t.Error("input schema not compiled")
 	}
+	if u, ok := d.UIFor("switches.port.actions"); !ok || u.Icon != "add" || u.Label.In("de") != "Gerät anbinden" {
+		t.Errorf("ui %+v", d.UI)
+	}
 	e, ok := d.Element("by-purpose")
-	if !ok || e.Line != 30 || len(e.Flows) != 2 || !e.Flows[1].Default {
+	if !ok || e.Line != 36 || len(e.Flows) != 2 || !e.Flows[1].Default {
 		t.Errorf("by-purpose: %+v", e)
 	}
 	if e, _ := d.Element("wait-link"); e.Poll == nil || e.Poll.Every.D() != 10*time.Second || e.Poll.Timeout.D() != 5*time.Minute {

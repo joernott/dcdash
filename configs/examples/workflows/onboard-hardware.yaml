@@ -1,0 +1,97 @@
+# Example workflow (task 26.3, see docs/workflows.md, "Examples"): connects new hardware.
+# It waits until the switches have seen the device's MAC address on an access port, puts the
+# port into the VLAN of the device's purpose, reserves its address, adds its DNS record and
+# adds the address to a firewall alias. The switch, DHCP and DNS actions also write to
+# NetBox. If a step after the port change fails, the steps done so far are undone. The VLAN
+# IDs of the purposes are those of an example network: change them in `port` below. Copy it
+# with its form into workflows.dir and workflows.forms_dir to use it.
+title: {en: Onboard new hardware, de: Neue Hardware anbinden}
+description:
+  en: Connects a device to the VLAN of its purpose, with DHCP, DNS and firewall alias
+  de: Bindet ein Gerät an das VLAN seines Zwecks an, mit DHCP, DNS und Firewall-Alias
+
+ui:
+  - slot: switches.switch.toolbar
+    label: {en: Onboard device, de: Gerät anbinden}
+    icon: add
+
+elements:
+  - id: start
+    type: startEvent
+    form: onboard-hardware
+    next: find
+
+  # Asks the switches until the device is seen on an access port.
+  - id: find
+    type: serviceTask
+    name: {en: Find the switch port, de: Switch-Port suchen}
+    action: switch.mac.find
+    input: {mac: "${input.mac}", switch: '${input.switch ?? ""}'}
+    poll: {until: result.found, every: 30s, timeout: 30m}
+    output: {found: "${result}"}
+    next: port
+  - {id: not-found, type: boundaryEvent, attached_to: find, event: error, next: failed}
+
+  - id: port
+    type: serviceTask
+    name: {en: Set the VLAN of the port, de: VLAN des Ports setzen}
+    action: switch.port.configure
+    input:
+      switch: "${found.switch}"
+      port: "${found.port}"
+      mode: access
+      vlan: '${{"server": 10, "printer": 20, "camera": 40}[input.purpose]}'
+      description: "${input.hostname}"
+    retries: 2
+    next: reserve
+  - {id: port-failed, type: boundaryEvent, attached_to: port, event: error, next: failed}
+
+  - id: reserve
+    type: serviceTask
+    name: {en: Reserve the address, de: Adresse reservieren}
+    action: dhcp.reservation.create
+    input:
+      server: "${input.dhcpServer}"
+      subnetId: "${input.dhcpSubnet}"
+      identifierType: hw-address
+      identifier: "${input.mac}"
+      ipAddresses: ["${input.address}"]
+      hostname: '${input.hostname + "." + input.dnsZone}'
+    retries: 2
+    next: record
+  - {id: reserve-failed, type: boundaryEvent, attached_to: reserve, event: error, next: undo}
+
+  - id: record
+    type: serviceTask
+    name: {en: Add the DNS record, de: DNS-Eintrag anlegen}
+    action: dns.record.create
+    input:
+      provider: "${input.dnsProvider}"
+      zone: "${input.dnsZone}"
+      name: "${input.hostname}"
+      type: A
+      content: "${input.address}"
+    retries: 2
+    next: with-alias
+  - {id: record-failed, type: boundaryEvent, attached_to: record, event: error, next: undo}
+
+  - id: with-alias
+    type: exclusiveGateway
+    flows:
+      - {when: 'input.alias != nil', to: alias}
+      - {to: done, default: true}
+
+  - id: alias
+    type: serviceTask
+    name: {en: Add the address to the alias, de: Adresse zum Alias hinzufügen}
+    action: firewall.alias.add
+    input: {firewall: "${input.firewall}", alias: "${input.alias}", entries: ["${input.address}"]}
+    retries: 2
+    next: done
+  - {id: alias-failed, type: boundaryEvent, attached_to: alias, event: error, next: undo}
+
+  - {id: undo, type: intermediateThrowEvent, compensate: true, next: rolled-back}
+
+  - {id: done, type: endEvent, name: {en: Connected, de: Angebunden}}
+  - {id: failed, type: endEvent, name: {en: Not connected, de: Nicht angebunden}}
+  - {id: rolled-back, type: endEvent, name: {en: Undone, de: Rückgängig gemacht}}

@@ -144,3 +144,25 @@ func TestWorkflowValidateForms(t *testing.T) {
 		t.Errorf("invalid: %q, %v", errOut, err)
 	}
 }
+
+// The shipped workflows and forms (task 26.2), which the packages install, are valid with the
+// actions and data sources of all modules.
+func TestShippedWorkflowsValid(t *testing.T) {
+	out, errOut, err := run(t, "workflow", "validate", "--forms", filepath.Join("..", "..", "configs", "forms"),
+		filepath.Join("..", "..", "configs", "workflows"))
+	if err != nil || !strings.Contains(out, `workflow "create-guest"`) {
+		t.Errorf("%v: %s %s", err, out, errOut)
+	}
+}
+
+// TestExampleWorkflowsValid checks the example workflows of configs/examples (task 26.3)
+// with the actions and data sources of all modules.
+func TestExampleWorkflowsValid(t *testing.T) {
+	dir := filepath.Join("..", "..", "configs", "examples")
+	out, errOut, err := run(t, "workflow", "validate", "--forms", filepath.Join(dir, "forms"), filepath.Join(dir, "workflows"))
+	for _, name := range []string{"delete-guest", "new-project", "onboard-hardware"} {
+		if err != nil || !strings.Contains(out, `workflow "`+name+`"`) {
+			t.Errorf("%s: %v: %s %s", name, err, out, errOut)
+		}
+	}
+}

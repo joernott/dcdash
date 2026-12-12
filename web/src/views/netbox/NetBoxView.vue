@@ -7,6 +7,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, ApiError, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import DeviceTable from '@/components/netbox/DeviceTable.vue'
+import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
@@ -314,6 +315,7 @@ watch(
     <div class="flex flex-wrap items-end justify-between gap-4">
       <h1 class="text-2xl font-semibold">{{ t('nav.netbox') }}</h1>
       <div v-if="info && canRead" class="flex flex-wrap items-end gap-3">
+        <WorkflowButtons at="netbox.toolbar" :context="{ netbox: info.name }" />
         <BaseSelect
           v-if="clusters.length > 1"
           :model-value="filter"

@@ -747,50 +747,6 @@ export interface paths {
     patch?: never
     trace?: never
   }
-  '/api/v1/proxmox/clusters/{cluster}/guests': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get?: never
-    put?: never
-    /**
-     * Create a VM or container
-     * @description Requires `admin` on the new `<type>/<vmid>`, `read` on a cloned template, and
-     *     provisioning settings for the cluster, which limit the request. Starts a job that runs
-     *     the steps (clone, configure, resize, create, start) in the background; poll the job.
-     *     Audited as `proxmox.guest.create` when the job ends.
-     */
-    post: operations['createProxmoxGuest']
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/v1/proxmox/clusters/{cluster}/jobs/{id}': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * State of a creation job
-     * @description Visible to the user who started it and to users with `read` on the new guest. Jobs are
-     *     kept in memory for an hour after they end.
-     */
-    get: operations['getProxmoxJob']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
   '/api/v1/proxmox/clusters/{cluster}/guests/{type}/{vmid}/actions/{action}': {
     parameters: {
       query?: never
@@ -2757,6 +2713,48 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/workflow-slots': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The UI slots
+     * @description The places on dcdash pages where workflows can put buttons, with the keys of their context.
+     */
+    get: operations['listWorkflowSlots']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/workflow-buttons': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * The buttons of a slot
+     * @description The buttons of the workflows the user may start in a slot, for several places of a
+     *     page at once (the rows of a table): each button lists the indexes of the contexts its
+     *     condition holds for. Buttons shown for none are left out.
+     */
+    post: operations['listWorkflowButtons']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/workflow-forms/preview': {
     parameters: {
       query?: never
@@ -3634,136 +3632,6 @@ export interface components {
       /** Format: int64 */
       size: number
       format: string
-    }
-    ProxmoxCreateNetwork: {
-      bridge: string
-      vlan?: number
-      /** @description "dhcp" or an address with prefix length (containers and cloud-init). */
-      ipv4?: string
-      gateway4?: string
-      /** @description "auto", "dhcp" or an address with prefix length. */
-      ipv6?: string
-      gateway6?: string
-      /** @description Only on the first network device. */
-      nameservers?: string[]
-      /** @description Only on the first network device. */
-      searchDomain?: string
-      /** @description MAC address; empty generates one (prefix BC:24:11). */
-      mac?: string
-    }
-    ProxmoxCreateRequest: {
-      /** @enum {string} */
-      type: 'qemu' | 'lxc'
-      /** @description Node of a new VM from an ISO image or of a container; clones are created on the template's node. */
-      node?: string
-      /** @description Omit for the next free ID of the range. */
-      vmid?: number
-      /** @description Host name. */
-      name: string
-      /**
-       * @description VMs only.
-       * @enum {string}
-       */
-      source?: 'template' | 'iso'
-      /** @description VM ID of the template to clone. */
-      template?: number
-      /** @description Full clone (otherwise linked). */
-      full?: boolean
-      /** @description Volume of the ISO image. */
-      iso?: string
-      /**
-       * @description VMs from an ISO image; windows adds UEFI and a TPM.
-       * @enum {string}
-       */
-      osType?: 'linux' | 'windows' | 'other'
-      /** @description Volume of the container template. */
-      osTemplate?: string
-      cores: number
-      /**
-       * Format: int64
-       * @description MiB.
-       */
-      memory: number
-      /**
-       * Format: int64
-       * @description GiB; for clones 0 keeps the template's size, a larger value grows the boot disk.
-       */
-      disk: number
-      /** @description Storage of the disk; not for linked clones. */
-      storage?: string
-      /** @description The network devices net0, net1, ...; replaces network. */
-      networks?: components['schemas']['ProxmoxCreateNetwork'][]
-      /** @description The only network device, for requests without networks (API of v0.1.1). */
-      network?: components['schemas']['ProxmoxCreateNetwork']
-      /**
-       * @description DHCP reservations for the MAC addresses of the network devices, added after the guest
-       *     was created and before it is started. Requires write on the subnet of the DHCP server;
-       *     checked when the request arrives. Audited as dhcp.reservation.create.
-       */
-      reservations?: {
-        /** @description Index of the network device in networks. */
-        network: number
-        server: string
-        subnetId: number
-        ipAddress?: string
-        hostname?: string
-      }[]
-      /**
-       * @description DNS records, added like the reservations. Requires write on the zone. Audited as
-       *     dns.record.create. Reservations and records together are at most 16.
-       */
-      records?: {
-        provider: string
-        zone: string
-        /** @description Relative to the zone or fully qualified with a trailing dot. */
-        name: string
-        /** @enum {string} */
-        type: 'A' | 'AAAA' | 'PTR'
-        content: string
-        /** @description Seconds; 0 or omitted uses 3600. */
-        ttl?: number
-      }[]
-      /** @description Cloud-init user of a clone. */
-      user?: string
-      /** @description Cloud-init password of a clone */
-      password?: string
-      /** @description Public SSH keys */
-      sshKeys?: string
-      /** @description Start the guest when it's ready. */
-      start?: boolean
-      description?: string
-      /** @description Projects of the new guest, added as tags with the project name; each needs `project:<name>:objects:write`. */
-      projects?: string[]
-      tags?: string[]
-    }
-    ProxmoxJob: {
-      id: string
-      cluster: string
-      /** @enum {string} */
-      type: 'qemu' | 'lxc'
-      vmid: number
-      node: string
-      name: string
-      /** @description The user who started the job. */
-      user: string
-      /** @enum {string} */
-      state: 'running' | 'done' | 'failed'
-      error?: string
-      steps: {
-        /** @enum {string} */
-        name: 'clone' | 'configure' | 'resize' | 'create' | 'netbox' | 'dhcp' | 'dns' | 'start'
-        /** @description What a dhcp or dns step adds */
-        detail?: string
-        /** @enum {string} */
-        state: 'pending' | 'running' | 'done' | 'failed' | 'skipped'
-        /** @description The Proxmox task of the step. */
-        upid?: string
-        error?: string
-      }[]
-      /** Format: date-time */
-      created: string
-      /** Format: date-time */
-      ended?: string
     }
     ProxmoxHardware: {
       /** @description Identifies the configuration; changes send it back. */
@@ -4819,13 +4687,53 @@ export interface components {
        *     with the permissions of the user, then with the input schema.
        */
       startForm?: components['schemas']['WorkflowForm']
+      /** @description The structure of the workflow for its diagram; only with definition:read. */
+      diagram?: components['schemas']['WorkflowDiagram']
+    }
+    /** @description The elements of a workflow and the flows between them, for the read-only diagram (task 26.4). */
+    WorkflowDiagram: {
+      /** @description The elements in the order of the file. */
+      nodes: {
+        id: string
+        type: string
+        name?: components['schemas']['WorkflowText']
+        /** @description The action of a service task. */
+        action?: string
+        /** @description The workflow of a call activity. */
+        workflow?: string
+        /** @description The task of a boundary event. */
+        attachedTo?: string
+        /**
+         * @description The event of a boundary event.
+         * @enum {string}
+         */
+        event?: 'error' | 'timer'
+        errorCode?: string
+        /** @description A throw event that starts the compensation. */
+        compensate?: boolean
+        /** @description The task that this compensation task undoes. */
+        compensationOf?: string
+      }[]
+      edges: {
+        from: string
+        to: string
+        /**
+         * @description A flow, the default flow of an exclusive gateway, or a task to its compensation task.
+         * @enum {string}
+         */
+        kind: 'flow' | 'default' | 'compensation'
+        /** @description The condition of a flow of an exclusive gateway. */
+        when?: string
+      }[]
     }
     WorkflowStart: {
       /** @description Start variables */
       input?: {
         [key: string]: unknown
       }
-      /** @description Page context of a UI slot. */
+      /** @description The UI slot the workflow is started from; the workflow must have a button there, shown for the context. */
+      slot?: string
+      /** @description Page context of the slot: exactly its keys, with text, numbers or booleans. Only with slot. */
       context?: {
         [key: string]: unknown
       }
@@ -4966,6 +4874,28 @@ export interface components {
         [key: string]: unknown
       }
     }
+    WorkflowSlot: {
+      /** @example proxmox.cluster.toolbar */
+      name: string
+      /** @description The keys of the context the page passes. */
+      context: string[]
+      description: string
+    }
+    WorkflowButtonsRequest: {
+      slot: string
+      contexts: {
+        [key: string]: unknown
+      }[]
+    }
+    WorkflowButton: {
+      workflow: string
+      title: components['schemas']['WorkflowText']
+      label: components['schemas']['WorkflowText']
+      /** @description The name of a dcdash icon. */
+      icon?: string
+      /** @description Indexes of the contexts the button is shown for. */
+      contexts: number[]
+    }
     WorkflowFormPreviewRequest: {
       /** @description The form file (YAML or JSON). */
       content: string
@@ -5051,6 +4981,8 @@ export interface components {
           name?: components['schemas']['WorkflowText']
         }
       }
+      /** @description The structure of the workflow version, shown with the state of the instance. */
+      diagram?: components['schemas']['WorkflowDiagram']
     }
   }
   responses: {
@@ -6734,77 +6666,6 @@ export interface operations {
       404: components['responses']['NotFound']
       409: components['responses']['ProxmoxConflict']
       502: components['responses']['Upstream']
-      default: components['responses']['Error']
-    }
-  }
-  createProxmoxGuest: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        /** @description Cluster name from the configuration. */
-        cluster: components['parameters']['ProxmoxCluster']
-      }
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        'application/json': components['schemas']['ProxmoxCreateRequest']
-      }
-    }
-    responses: {
-      /** @description Job started. */
-      202: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ProxmoxJob']
-        }
-      }
-      400: components['responses']['Error']
-      401: components['responses']['Unauthorized']
-      403: components['responses']['Forbidden']
-      404: components['responses']['NotFound']
-      409: components['responses']['ProxmoxConflict']
-      /** @description The user runs 3 creations, or dcdash 20, already (code: too_many_jobs). */
-      429: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ErrorBody']
-        }
-      }
-      502: components['responses']['Upstream']
-      default: components['responses']['Error']
-    }
-  }
-  getProxmoxJob: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        /** @description Cluster name from the configuration. */
-        cluster: components['parameters']['ProxmoxCluster']
-        id: string
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Job. */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['ProxmoxJob']
-        }
-      }
-      401: components['responses']['Unauthorized']
-      403: components['responses']['Forbidden']
-      404: components['responses']['NotFound']
       default: components['responses']['Error']
     }
   }
@@ -10183,6 +10044,63 @@ export interface operations {
       401: components['responses']['Unauthorized']
       404: components['responses']['NotFound']
       409: components['responses']['WorkflowConflict']
+      default: components['responses']['Error']
+    }
+  }
+  listWorkflowSlots: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The slots. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowSlot'][]
+        }
+      }
+      401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  listWorkflowButtons: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkflowButtonsRequest']
+      }
+    }
+    responses: {
+      /** @description The buttons. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowButton'][]
+        }
+      }
+      /** @description invalid_request: unknown slot, too many contexts (at most 1000), or a context without the keys of the slot. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
       default: components['responses']['Error']
     }
   }

@@ -34,6 +34,10 @@ archives:
       - README.md
       - CHANGELOG.md
       - configs/config.d/*.yaml
+      - configs/workflows/*.yaml
+      - configs/forms/*.yaml
+      - configs/examples/workflows/*.yaml
+      - configs/examples/forms/*.yaml
       - packaging/systemd/dcdash.service
       - docs/*.md
       - docs/adr/*.md
@@ -70,11 +74,33 @@ nfpms:
         dst: /etc/dcdash/config.d/
         type: config|noreplace
         file_info: {mode: 0o640, owner: root, group: dcdash}
+      # The shipped workflows and their forms (task 26.2), configuration files like the above.
+      - dst: /etc/dcdash/workflows
+        type: dir
+        file_info: {mode: 0o750, owner: root, group: dcdash}
+      - dst: /etc/dcdash/forms
+        type: dir
+        file_info: {mode: 0o750, owner: root, group: dcdash}
+      - src: configs/workflows/*.yaml
+        dst: /etc/dcdash/workflows/
+        type: config|noreplace
+        file_info: {mode: 0o640, owner: root, group: dcdash}
+      - src: configs/forms/*.yaml
+        dst: /etc/dcdash/forms/
+        type: config|noreplace
+        file_info: {mode: 0o640, owner: root, group: dcdash}
       - src: packaging/systemd/dcdash.service
         dst: /usr/lib/systemd/system/dcdash.service
         file_info: {mode: 0o644}
       - src: configs/config.d/*.yaml
         dst: /usr/share/doc/dcdash/config.d/
+        file_info: {mode: 0o644}
+      # The example workflows and their forms (task 26.3), to copy into /etc/dcdash.
+      - src: configs/examples/workflows/*.yaml
+        dst: /usr/share/doc/dcdash/examples/workflows/
+        file_info: {mode: 0o644}
+      - src: configs/examples/forms/*.yaml
+        dst: /usr/share/doc/dcdash/examples/forms/
         file_info: {mode: 0o644}
       - src: LICENSE
         dst: /usr/share/doc/dcdash/copyright

@@ -8,13 +8,13 @@ and every change is recorded in an audit log.
 - **Proxmox VE:** inventory of nodes, VMs and containers across several clusters, power
   actions with task progress, the VNC console, container terminals and node shells in the
   browser; creating VMs (from templates with cloud-init, or from ISO images) and containers
-  within configured limits, with several network devices and their DHCP reservations and DNS
-  records; changing the options, disks and network devices of VMs; deleting guests.
+  within configured limits with the shipped workflow `create-guest`, with a DHCP reservation
+  and DNS records; changing the options, disks and network devices of VMs; deleting guests.
 - **DNS:** records of Cloudflare and bind9 zones, with protection against concurrent changes;
   creating and deleting zones (bind9 with rndc, SFTP and a catalog zone, and Cloudflare).
 - **DHCP:** Kea 3.0 DHCPv4 and DHCPv6: subnet utilization, lease search and deletion,
   reservations, HA pairs.
-- **NetBox:** VLAN names and free addresses in the creation wizard; changes of guests, DHCP
+- **NetBox:** VLANs and prefixes as options of workflow forms; changes of guests, DHCP
   reservations and DNS records are written back to NetBox; a comparison of NetBox with
   Proxmox, Kea and DNS.
 - **Projects:** project files in `/etc/dcdash/projects`; guests, addresses, DHCP
@@ -26,6 +26,11 @@ and every change is recorded in an audit log.
 - **Operation:** a single binary with the web interface built in, `.deb`/`.rpm` packages with
   a hardened systemd unit, a container image, health endpoints and Prometheus metrics; the
   documentation is built into the web interface.
+- **Workflows:** processes of several steps across the modules (DNS, DHCP, switch ports and
+  VLANs, firewall aliases, NetBox, Proxmox guests, directory groups), as YAML files in a
+  subset of BPMN, with forms, gateways, timers, retries and undo on failure; they run with the
+  permissions of the user who starts them, can put buttons on the pages of dcdash and are
+  shown as a diagram. Example workflows are included.
 - English and German, light and dark mode.
 
 ## Getting started
@@ -55,7 +60,8 @@ For administrators:
 - Modules: [Proxmox VE](docs/proxmox.md), [DNS](docs/dns.md), [DHCP (Kea)](docs/dhcp.md),
   [NetBox](docs/netbox.md), [Projects](docs/projects.md), [Switches (Aruba CX)](docs/switches.md),
   [Firewalls (OPNsense)](docs/firewalls.md), [Directories (Active Directory, Samba)](docs/directories.md)
-- [Workflows](docs/workflows.md): processes that combine the actions of dcdash, in BPMN files
+- [Workflows](docs/workflows.md): processes that combine the actions of dcdash, in YAML files
+  with a subset of BPMN, and their forms
 - [Monitoring](docs/monitoring.md): health endpoints and Prometheus metrics
 
 For users: the [user guide](docs/user-guide.md).

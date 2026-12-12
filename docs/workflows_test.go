@@ -11,6 +11,7 @@ import (
 
 	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/dhcp"
+	"github.com/joernott/dcdash/internal/directories"
 	"github.com/joernott/dcdash/internal/dns"
 	"github.com/joernott/dcdash/internal/firewalls"
 	"github.com/joernott/dcdash/internal/netbox"
@@ -22,7 +23,7 @@ import (
 func actionSpecs() action.Specs {
 	var specs action.Specs
 	for _, s := range [][]action.Spec{dns.ActionSpecs(), dhcp.ActionSpecs(), switches.ActionSpecs(),
-		firewalls.ActionSpecs(), netbox.ActionSpecs(), proxmox.ActionSpecs()} {
+		firewalls.ActionSpecs(), netbox.ActionSpecs(), proxmox.ActionSpecs(), directories.ActionSpecs()} {
 		specs = append(specs, s...)
 	}
 	return specs

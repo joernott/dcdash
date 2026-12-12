@@ -15,8 +15,6 @@ import (
 
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
-	"github.com/joernott/dcdash/internal/dhcp"
-	"github.com/joernott/dcdash/internal/dns"
 	"github.com/joernott/dcdash/internal/httpx"
 	"github.com/joernott/dcdash/internal/netbox"
 	"github.com/joernott/dcdash/internal/rbac"
@@ -41,10 +39,6 @@ type Service struct {
 	consoles *consoleTickets
 	jobs     *jobStore
 	log      zerolog.Logger
-	// dhcp and dns add reservations and records for new guests; nil if
-	// the modules are not configured.
-	dhcp *dhcp.Service
-	dns  *dns.Service
 	// netbox receives the changes of guests; nil if not configured.
 	netbox *netbox.Service
 	// projects knows the projects; nil if there are none.
@@ -86,9 +80,7 @@ func (s *Service) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+base+"/{cluster}/guests/{type}/{vmid}/console", s.handleGuestConsole)
 	mux.HandleFunc("POST "+base+"/{cluster}/nodes/{node}/shell", s.handleNodeShell)
 	mux.HandleFunc("GET "+base+"/{cluster}/provisioning", s.handleProvisioningOptions)
-	mux.HandleFunc("POST "+base+"/{cluster}/guests", s.handleCreate)
 	mux.HandleFunc("DELETE "+base+"/{cluster}/guests/{type}/{vmid}", s.handleDelete)
-	mux.HandleFunc("GET "+base+"/{cluster}/jobs/{id}", s.handleJob)
 	s.registerHardware(mux, base)
 	s.registerSnapshots(mux, base)
 	s.registerBackups(mux, base)

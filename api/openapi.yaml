@@ -1163,68 +1163,6 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
-  /api/v1/proxmox/clusters/{cluster}/guests:
-    post:
-      tags: [proxmox]
-      operationId: createProxmoxGuest
-      summary: Create a VM or container
-      description: |
-        Requires `admin` on the new `<type>/<vmid>`, `read` on a cloned template, and
-        provisioning settings for the cluster, which limit the request. Starts a job that runs
-        the steps (clone, configure, resize, create, start) in the background; poll the job.
-        Audited as `proxmox.guest.create` when the job ends.
-      security:
-        - { session: [], csrf: [] }
-      parameters:
-        - $ref: "#/components/parameters/ProxmoxCluster"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/ProxmoxCreateRequest" }
-      responses:
-        "202":
-          description: Job started.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ProxmoxJob" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/ProxmoxConflict" }
-        "429":
-          description: "The user runs 3 creations, or dcdash 20, already (code: too_many_jobs)."
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorBody" }
-        "502": { $ref: "#/components/responses/Upstream" }
-        default:
-          $ref: "#/components/responses/Error"
-
-  /api/v1/proxmox/clusters/{cluster}/jobs/{id}:
-    get:
-      tags: [proxmox]
-      operationId: getProxmoxJob
-      summary: State of a creation job
-      description: |
-        Visible to the user who started it and to users with `read` on the new guest. Jobs are
-        kept in memory for an hour after they end.
-      parameters:
-        - $ref: "#/components/parameters/ProxmoxCluster"
-        - { name: id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Job.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ProxmoxJob" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        default:
-          $ref: "#/components/responses/Error"
-
   /api/v1/proxmox/clusters/{cluster}/guests/{type}/{vmid}/actions/{action}:
     post:
       tags: [proxmox]
@@ -4030,6 +3968,55 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/workflow-slots:
+    get:
+      tags: [workflows]
+      operationId: listWorkflowSlots
+      summary: The UI slots
+      description: The places on dcdash pages where workflows can put buttons, with the keys of their context.
+      responses:
+        "200":
+          description: The slots.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/WorkflowSlot" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/workflow-buttons:
+    post:
+      tags: [workflows]
+      operationId: listWorkflowButtons
+      summary: The buttons of a slot
+      description: |
+        The buttons of the workflows the user may start in a slot, for several places of a
+        page at once (the rows of a table): each button lists the indexes of the contexts its
+        condition holds for. Buttons shown for none are left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkflowButtonsRequest" }
+      responses:
+        "200":
+          description: The buttons.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/WorkflowButton" }
+        "400":
+          description: "invalid_request: unknown slot, too many contexts (at most 1000), or a context without the keys of the slot."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default:
+          $ref: "#/components/responses/Error"
+
   /api/v1/workflow-forms/preview:
     post:
       tags: [workflows]
@@ -5228,121 +5215,6 @@ components:
         size: { type: integer, format: int64 }
         format: { type: string }
 
-    ProxmoxCreateNetwork:
-      type: object
-      required: [bridge]
-      properties:
-        bridge: { type: string }
-        vlan: { type: integer }
-        ipv4: { type: string, description: '"dhcp" or an address with prefix length (containers and cloud-init).' }
-        gateway4: { type: string }
-        ipv6: { type: string, description: '"auto", "dhcp" or an address with prefix length.' }
-        gateway6: { type: string }
-        nameservers:
-          type: array
-          maxItems: 3
-          items: { type: string }
-          description: Only on the first network device.
-        searchDomain: { type: string, description: Only on the first network device. }
-        mac: { type: string, description: "MAC address; empty generates one (prefix BC:24:11)." }
-    ProxmoxCreateRequest:
-      type: object
-      required: [type, name, cores, memory, disk]
-      properties:
-        type: { type: string, enum: [qemu, lxc] }
-        node: { type: string, description: Node of a new VM from an ISO image or of a container; clones are created on the template's node. }
-        vmid: { type: integer, description: Omit for the next free ID of the range. }
-        name: { type: string, description: Host name. }
-        source: { type: string, enum: [template, iso], description: VMs only. }
-        template: { type: integer, description: VM ID of the template to clone. }
-        full: { type: boolean, description: Full clone (otherwise linked). }
-        iso: { type: string, description: Volume of the ISO image. }
-        osType: { type: string, enum: [linux, windows, other], description: "VMs from an ISO image; windows adds UEFI and a TPM." }
-        osTemplate: { type: string, description: Volume of the container template. }
-        cores: { type: integer }
-        memory: { type: integer, format: int64, description: MiB. }
-        disk: { type: integer, format: int64, description: "GiB; for clones 0 keeps the template's size, a larger value grows the boot disk." }
-        storage: { type: string, description: Storage of the disk; not for linked clones. }
-        networks:
-          type: array
-          maxItems: 8
-          description: The network devices net0, net1, ...; replaces network.
-          items: { $ref: "#/components/schemas/ProxmoxCreateNetwork" }
-        network:
-          $ref: "#/components/schemas/ProxmoxCreateNetwork"
-          description: The only network device, for requests without networks (API of v0.1.1).
-        reservations:
-          type: array
-          maxItems: 16
-          description: |
-            DHCP reservations for the MAC addresses of the network devices, added after the guest
-            was created and before it is started. Requires write on the subnet of the DHCP server;
-            checked when the request arrives. Audited as dhcp.reservation.create.
-          items:
-            type: object
-            required: [network, server, subnetId]
-            properties:
-              network: { type: integer, minimum: 0, description: Index of the network device in networks. }
-              server: { type: string }
-              subnetId: { type: integer }
-              ipAddress: { type: string }
-              hostname: { type: string }
-        records:
-          type: array
-          maxItems: 16
-          description: |
-            DNS records, added like the reservations. Requires write on the zone. Audited as
-            dns.record.create. Reservations and records together are at most 16.
-          items:
-            type: object
-            required: [provider, zone, name, type, content]
-            properties:
-              provider: { type: string }
-              zone: { type: string }
-              name: { type: string, description: Relative to the zone or fully qualified with a trailing dot. }
-              type: { type: string, enum: [A, AAAA, PTR] }
-              content: { type: string }
-              ttl: { type: integer, description: Seconds; 0 or omitted uses 3600. }
-        user: { type: string, description: Cloud-init user of a clone. }
-        password: { type: string, writeOnly: true, description: Cloud-init password of a clone, or the root password of a container. }
-        sshKeys: { type: string, description: Public SSH keys, one per line. }
-        start: { type: boolean, description: Start the guest when it's ready. }
-        description: { type: string }
-        projects:
-          type: array
-          items: { type: string }
-          description: Projects of the new guest, added as tags with the project name; each needs `project:<name>:objects:write`.
-        tags:
-          type: array
-          items: { type: string }
-
-    ProxmoxJob:
-      type: object
-      required: [id, cluster, type, vmid, node, name, user, state, steps, created]
-      properties:
-        id: { type: string }
-        cluster: { type: string }
-        type: { type: string, enum: [qemu, lxc] }
-        vmid: { type: integer }
-        node: { type: string }
-        name: { type: string }
-        user: { type: string, description: The user who started the job. }
-        state: { type: string, enum: [running, done, failed] }
-        error: { type: string }
-        steps:
-          type: array
-          items:
-            type: object
-            required: [name, state]
-            properties:
-              name: { type: string, enum: [clone, configure, resize, create, netbox, dhcp, dns, start] }
-              detail: { type: string, description: What a dhcp or dns step adds, e.g. "192.0.2.50 (kea4)". }
-              state: { type: string, enum: [pending, running, done, failed, skipped] }
-              upid: { type: string, description: The Proxmox task of the step. }
-              error: { type: string }
-        created: { type: string, format: date-time }
-        ended: { type: string, format: date-time }
-
     ProxmoxHardware:
       type: object
       required: [digest, running, options, disks, networks, configurable, storages, bridges, vlans, limits]
@@ -6473,13 +6345,54 @@ components:
                 the input schema. The start variables are then checked with this form: its rules,
                 its conditions (hidden fields are left out) and the options of its data sources
                 with the permissions of the user, then with the input schema.
+            diagram:
+              allOf:
+                - $ref: "#/components/schemas/WorkflowDiagram"
+              description: The structure of the workflow for its diagram; only with definition:read.
+
+    WorkflowDiagram:
+      type: object
+      description: The elements of a workflow and the flows between them, for the read-only diagram (task 26.4).
+      required: [nodes, edges]
+      properties:
+        nodes:
+          type: array
+          description: The elements in the order of the file.
+          items:
+            type: object
+            required: [id, type]
+            properties:
+              id: { type: string }
+              type: { type: string }
+              name: { $ref: "#/components/schemas/WorkflowText" }
+              action: { type: string, description: The action of a service task. }
+              workflow: { type: string, description: The workflow of a call activity. }
+              attachedTo: { type: string, description: The task of a boundary event. }
+              event: { type: string, enum: [error, timer], description: The event of a boundary event. }
+              errorCode: { type: string }
+              compensate: { type: boolean, description: A throw event that starts the compensation. }
+              compensationOf: { type: string, description: The task that this compensation task undoes. }
+        edges:
+          type: array
+          items:
+            type: object
+            required: [from, to, kind]
+            properties:
+              from: { type: string }
+              to: { type: string }
+              kind:
+                type: string
+                enum: [flow, default, compensation]
+                description: A flow, the default flow of an exclusive gateway, or a task to its compensation task.
+              when: { type: string, description: The condition of a flow of an exclusive gateway. }
 
     WorkflowStart:
       type: object
       additionalProperties: false
       properties:
         input: { type: object, additionalProperties: true, description: Start variables, checked with the start form if there is one and the input schema. }
-        context: { type: object, additionalProperties: true, description: Page context of a UI slot. }
+        slot: { type: string, description: "The UI slot the workflow is started from; the workflow must have a button there, shown for the context." }
+        context: { type: object, additionalProperties: true, description: "Page context of the slot: exactly its keys, with text, numbers or booleans. Only with slot." }
 
     WorkflowStarter:
       type: object
@@ -6589,6 +6502,32 @@ components:
       properties:
         values: { type: object, additionalProperties: true, description: The values of the form by field. }
 
+    WorkflowSlot:
+      type: object
+      required: [name, context, description]
+      properties:
+        name: { type: string, example: proxmox.cluster.toolbar }
+        context: { type: array, items: { type: string }, description: The keys of the context the page passes. }
+        description: { type: string }
+    WorkflowButtonsRequest:
+      type: object
+      additionalProperties: false
+      required: [slot, contexts]
+      properties:
+        slot: { type: string }
+        contexts:
+          type: array
+          maxItems: 1000
+          items: { type: object, additionalProperties: true }
+    WorkflowButton:
+      type: object
+      required: [workflow, title, label, contexts]
+      properties:
+        workflow: { type: string }
+        title: { $ref: "#/components/schemas/WorkflowText" }
+        label: { $ref: "#/components/schemas/WorkflowText" }
+        icon: { type: string, description: The name of a dcdash icon. }
+        contexts: { type: array, items: { type: integer }, description: Indexes of the contexts the button is shown for. }
     WorkflowFormPreviewRequest:
       type: object
       additionalProperties: false
@@ -6679,3 +6618,7 @@ components:
             properties:
               type: { type: string }
               name: { $ref: "#/components/schemas/WorkflowText" }
+        diagram:
+          allOf:
+            - $ref: "#/components/schemas/WorkflowDiagram"
+          description: The structure of the workflow version, shown with the state of the instance.

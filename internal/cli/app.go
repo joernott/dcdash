@@ -205,10 +205,6 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		daily := backup.Daily(h, m, log.With().Str("component", "backup").Logger(), backupJobs...)
 		a.runners = append(a.runners, func(ctx context.Context) error { daily(ctx); return nil })
 	}
-	if pve != nil {
-		// The creation wizard adds DHCP reservations and DNS records (task 11.14).
-		pve.SetIntegrations(dhcpSvc, dnsSvc)
-	}
 	var nb *netbox.Service
 	if cfg.NetBox.Enabled() {
 		if nb, err = netbox.NewService(cfg.NetBox, auditLog, log); err != nil {
@@ -295,6 +291,9 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	}
 	if pve != nil {
 		actions.Register(pve.Actions()...)
+	}
+	if dirSvc != nil {
+		actions.Register(dirSvc.Actions()...)
 	}
 	// Data sources of forms (task 25.5, ADR 0012): the options of selections, with the
 	// permissions of the user.

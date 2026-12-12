@@ -106,12 +106,15 @@ var (
 )
 
 // ActionSpecs are the actions of the module.
-func ActionSpecs() []action.Spec { return []action.Spec{specMACFind, specPortGet, specPortConfigure} }
+func ActionSpecs() []action.Spec {
+	return []action.Spec{specMACFind, specPortGet, specPortConfigure, specVLANCreate, specVLANDelete}
+}
 
 // Actions returns the actions bound to the service.
 func (s *Service) Actions() []action.Action {
 	configure := action.WithUndo(action.Bind(specPortConfigure, s.actionConfigurePort), undoPortConfigure)
-	return []action.Action{action.Bind(specMACFind, s.actionFindMAC), action.Bind(specPortGet, s.actionGetPort), configure}
+	return append([]action.Action{action.Bind(specMACFind, s.actionFindMAC), action.Bind(specPortGet, s.actionGetPort), configure},
+		s.vlanActions()...)
 }
 
 // visible returns a switch the subject may see.

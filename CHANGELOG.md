@@ -36,6 +36,40 @@ All notable changes to dcdash are listed here. The format follows
 - Start forms replace the form generated from the input schema.
 - Form preview for designers (`workflow:*:definition:read`): shows a form file with live data
   sources and checks values on the server.
+- Buttons on pages: a workflow's `ui` entries put a button with label, icon and condition into
+  named slots of the Proxmox, DNS, DHCP, NetBox, switch, firewall, directory and project
+  pages; the button starts the workflow with the context of the page. API:
+  `GET /api/v1/workflow-slots`, `POST /api/v1/workflow-buttons`.
+- Shipped workflow `create-guest` with its form: creates a VM from a template or an ISO image
+  or a container, with an optional second network device, DHCP reservation, DNS and PTR
+  records and the start, and undoes its steps if one fails. The packages install it into
+  `/etc/dcdash/workflows` and `/etc/dcdash/forms` as configuration files. Users need
+  `workflow:create-guest:instance:operate`.
+- Data sources `proxmox.isos` and `proxmox.ostemplates`.
+- Workflow actions: `directory.group.create`, `directory.group.delete`,
+  `directory.group.members`, `switch.vlan.create`, `switch.vlan.delete`, `netbox.tag.create`,
+  `netbox.tag.delete`, `dns.record.find` and `proxmox.guest.get`. Creating a VLAN or tag that
+  exists already is no error and isn't undone by compensation.
+- Workflow diagram: the Workflows page has a page per workflow (**Definition**, with
+  `workflow:<name>:definition:read`) with a read-only diagram and the file; the instance page
+  shows the diagram with the state of every element. **List** shows the same as a table.
+  API: `diagram` in `GET /api/v1/workflows/{name}` and `GET /api/v1/workflow-instances/{id}`.
+- Example workflows with forms in `configs/examples` (in the packages in
+  `/usr/share/doc/dcdash/examples`): `delete-guest` deletes a guest with its DNS records and
+  DHCP reservations, `new-project` creates a directory group, a NetBox tag and a VLAN,
+  `onboard-hardware` puts a device's switch port into the VLAN of its purpose and adds its
+  reservation, DNS record and firewall alias entry.
+
+### Changed
+
+- Proxmox: "Create" on the page of a cluster starts the workflow `create-guest` instead of
+  the creation wizard. The NetBox hints of the wizard (VLAN names, free addresses) are gone.
+
+### Removed
+
+- Proxmox: the creation wizard and its API, `POST /api/v1/proxmox/clusters/{cluster}/guests`
+  and `GET /api/v1/proxmox/clusters/{cluster}/jobs/{id}`; use the workflow `create-guest` or
+  the action `proxmox.guest.create`. The action's output has no `jobId` any more.
 
 ## [0.10.0] - 2026-12-10
 

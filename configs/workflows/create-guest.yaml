@@ -1,0 +1,158 @@
+# Shipped workflow (task 26.2): creates a virtual machine or container like the former
+# creation wizard, with an optional DHCP reservation, DNS records and the start. If a step
+# after the creation fails, the steps done so far are undone: the records and the
+# reservation are deleted, the guest is stopped and deleted. See docs/workflows.md,
+# "Creating guests". Copy the file under another name to change it; package updates keep
+# a changed file.
+title: {en: Create a guest, de: Gast erstellen}
+description:
+  en: Creates a virtual machine or container, with a DHCP reservation and DNS records
+  de: Erstellt eine virtuelle Maschine oder einen Container, mit DHCP-Reservierung und DNS-Einträgen
+
+ui:
+  - slot: proxmox.cluster.toolbar
+    label: {en: Create, de: Erstellen}
+    icon: add
+
+elements:
+  - id: start
+    type: startEvent
+    form: create-guest
+    next: create
+
+  - id: create
+    type: serviceTask
+    name: {en: Create the guest, de: Gast erstellen}
+    action: proxmox.guest.create
+    timeout: 30m
+    input:
+      cluster: "${input.cluster}"
+      type: '${input.kind == "lxc" ? "lxc" : "qemu"}'
+      node: "${input.node}"
+      vmid: "${input.vmid ?? 0}"
+      name: "${input.name}"
+      source: '${input.kind == "clone" ? "template" : (input.kind == "iso" ? "iso" : "")}'
+      template: "${input.template ?? 0}"
+      full: "${input.full ?? false}"
+      iso: '${input.iso ?? ""}'
+      osType: '${input.osType ?? ""}'
+      osTemplate: '${input.osTemplate ?? ""}'
+      cores: "${input.cores}"
+      memory: "${input.memory}"
+      disk: "${input.disk}"
+      storage: '${input.storage ?? ""}'
+      networks: |-
+        ${filter([
+          {
+            bridge: input.bridge,
+            vlan: input.vlan ?? 0,
+            ipv4: input.ipv4mode == "static" ? input.ipv4 : (input.ipv4mode == "dhcp" ? "dhcp" : ""),
+            gateway4: input.gateway4 ?? "",
+            ipv6: input.ipv6mode == "static" ? input.ipv6 : (input.ipv6mode in ["auto", "dhcp"] ? input.ipv6mode : ""),
+            gateway6: input.gateway6 ?? "",
+            nameservers: filter(split(trim(input.nameservers ?? ""), " "), # != ""),
+            searchDomain: input.searchDomain ?? ""
+          },
+          input.nic2 == true ? {
+            bridge: input.bridge2,
+            vlan: input.vlan2 ?? 0,
+            ipv4: input.ipv4mode2 == "static" ? input.ipv4_2 : (input.ipv4mode2 == "dhcp" ? "dhcp" : ""),
+            ipv6: input.ipv6mode2 == "static" ? input.ipv6_2 : (input.ipv6mode2 in ["auto", "dhcp"] ? input.ipv6mode2 : "")
+          } : nil
+        ], # != nil)}
+      user: '${input.user ?? ""}'
+      password: '${input.password ?? ""}'
+      sshKeys: '${input.sshKeys ?? ""}'
+      start: false
+      description: '${input.description ?? ""}'
+      tags: '${filter(split(trim(input.tags ?? ""), " "), # != "")}'
+      projects: "${input.projects ?? []}"
+    output:
+      guest: "${result}"
+      address: '${input.dhcpAddress ?? (input.ipv4mode == "static" ? split(input.ipv4, "/")[0] : "")}'
+    next: with-dhcp
+
+  # A failed creation leaves nothing to undo.
+  - {id: create-failed, type: boundaryEvent, attached_to: create, event: error, next: failed}
+
+  - id: with-dhcp
+    type: exclusiveGateway
+    flows:
+      - {when: "input.dhcp == true", to: reserve}
+      - {to: with-dns, default: true}
+
+  - id: reserve
+    type: serviceTask
+    name: {en: Reserve the address, de: Adresse reservieren}
+    action: dhcp.reservation.create
+    input:
+      server: "${input.dhcpServer}"
+      subnetId: "${input.dhcpSubnet}"
+      identifierType: hw-address
+      identifier: "${guest.networks[0].mac}"
+      ipAddresses: ["${input.dhcpAddress}"]
+      hostname: "${input.name}"
+    retries: 2
+    next: with-dns
+  - {id: reserve-failed, type: boundaryEvent, attached_to: reserve, event: error, next: undo}
+
+  - id: with-dns
+    type: exclusiveGateway
+    flows:
+      - {when: "input.dns == true", to: record}
+      - {to: with-start, default: true}
+
+  - id: record
+    type: serviceTask
+    name: {en: Add the DNS record, de: DNS-Eintrag anlegen}
+    action: dns.record.create
+    input:
+      provider: "${input.dnsProvider}"
+      zone: "${input.dnsZone}"
+      name: '${split(input.name, ".")[0]}'
+      type: '${address != "" and ipFamily(address) == 6 ? "AAAA" : "A"}'
+      content: "${address}"
+    retries: 2
+    next: with-ptr
+  - {id: record-failed, type: boundaryEvent, attached_to: record, event: error, next: undo}
+
+  - id: with-ptr
+    type: exclusiveGateway
+    flows:
+      - {when: "input.ptr == true", to: ptr}
+      - {to: with-start, default: true}
+
+  - id: ptr
+    type: serviceTask
+    name: {en: Add the PTR record, de: PTR-Eintrag anlegen}
+    action: dns.record.create
+    input:
+      provider: "${input.dnsProvider}"
+      zone: "${input.ptrZone}"
+      name: "${reverseName(address)}"
+      type: PTR
+      content: '${split(input.name, ".")[0] + "." + input.dnsZone + "."}'
+    retries: 2
+    next: with-start
+  - {id: ptr-failed, type: boundaryEvent, attached_to: ptr, event: error, next: undo}
+
+  - id: with-start
+    type: exclusiveGateway
+    flows:
+      - {when: "input.start == true", to: power-on}
+      - {to: done, default: true}
+
+  - id: power-on
+    type: serviceTask
+    name: {en: Start the guest, de: Gast starten}
+    action: proxmox.guest.start
+    input: {cluster: "${guest.cluster}", type: "${guest.type}", vmid: "${guest.vmid}"}
+    retries: 2
+    next: done
+  - {id: start-failed, type: boundaryEvent, attached_to: power-on, event: error, next: undo}
+
+  - {id: undo, type: intermediateThrowEvent, compensate: true, next: rolled-back}
+
+  - {id: done, type: endEvent, name: {en: Created, de: Erstellt}}
+  - {id: failed, type: endEvent, name: {en: Not created, de: Nicht erstellt}}
+  - {id: rolled-back, type: endEvent, name: {en: Undone, de: Rückgängig gemacht}}
