@@ -163,7 +163,10 @@ const diamond = `0,${-GATEWAY_R} ${GATEWAY_R},0 0,${GATEWAY_R} ${-GATEWAY_R},0`
     <div
       v-if="view === 'diagram'"
       ref="box"
-      class="max-h-[70vh] overflow-auto rounded-lg border border-border bg-surface-raised"
+      role="region"
+      tabindex="0"
+      :aria-label="t('workflows.diagram.title')"
+      class="max-h-[70vh] overflow-auto rounded-lg border border-border bg-surface-raised focus-visible:outline-2 focus-visible:outline-focus"
     >
       <svg
         :width="layout.width * scale"

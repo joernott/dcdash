@@ -96,7 +96,9 @@ func TestExampleWorkflows(t *testing.T) {
 				out := dns.RecordOutput{Provider: in.Provider, Zone: in.Zone}
 				out.ID = "new"
 				return out
-			}, func(_ dns.RecordInput, out dns.RecordOutput) any { return dns.RecordRef{Provider: out.Provider, Zone: out.Zone, ID: out.ID} }),
+			}, func(_ dns.RecordInput, out dns.RecordOutput) any {
+				return dns.RecordRef{Provider: out.Provider, Zone: out.Zone, ID: out.ID}
+			}),
 			stub(t, ec, dn, "dns.record.delete", func(dns.RecordRef) dns.DeleteOutput { return dns.DeleteOutput{Deleted: true} }, nil),
 			stub(t, ec, dh, "dhcp.reservation.create", func(in dhcp.ReservationInput) dhcp.ReservationOutput {
 				return dhcp.ReservationOutput{Server: in.Server, SubnetID: in.SubnetID, IdentifierType: in.IdentifierType, Identifier: in.Identifier}
@@ -118,7 +120,9 @@ func TestExampleWorkflows(t *testing.T) {
 			stub(t, ec, nb, netbox.ActionTagDelete, func(in netbox.TagRef) netbox.TagOutput { return netbox.TagOutput{Slug: in.Slug, Changed: true} }, nil),
 			stub(t, ec, sw, switches.ActionVLANCreate, func(in switches.VLANInput) switches.VLANOutput {
 				return switches.VLANOutput{Switch: in.Switch, ID: in.ID, Name: in.Name, Changed: true}
-			}, func(_ switches.VLANInput, out switches.VLANOutput) any { return switches.VLANRef{Switch: out.Switch, ID: out.ID} }),
+			}, func(_ switches.VLANInput, out switches.VLANOutput) any {
+				return switches.VLANRef{Switch: out.Switch, ID: out.ID}
+			}),
 			stub(t, ec, sw, switches.ActionVLANDelete, func(in switches.VLANRef) switches.VLANOutput {
 				return switches.VLANOutput{Switch: in.Switch, ID: in.ID, Changed: true}
 			}, nil),
@@ -294,4 +298,3 @@ func TestExampleWorkflows(t *testing.T) {
 			"dns.record.create")
 	})
 }
-
