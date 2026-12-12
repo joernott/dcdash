@@ -1733,5 +1733,8 @@
       "unknown": "The form has no field {field}."
     },
     "clear": "Clear the selection"
+  },
+  "editor": {
+    "keyboardHint": "Tab indents. To leave the editor with the keyboard, press Escape and then Tab. Ctrl+F searches."
   }
 }

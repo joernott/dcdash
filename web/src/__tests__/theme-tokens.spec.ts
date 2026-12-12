@@ -53,6 +53,9 @@ describe('design tokens', () => {
         ['danger', 'surface-raised', 4.5],
         ['success', 'surface', 4.5],
         ['warning', 'surface', 4.5],
+        ['code-key', 'surface', 4.5],
+        ['code-string', 'surface', 4.5],
+        ['code-number', 'surface', 4.5],
       ]
       for (const [fg, bg, min] of pairs) {
         const ratio = contrast(t[fg]!, t[bg]!)

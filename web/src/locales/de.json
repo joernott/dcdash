@@ -1733,5 +1733,8 @@
       "unknown": "Das Formular hat kein Feld {field}."
     },
     "clear": "Auswahl löschen"
+  },
+  "editor": {
+    "keyboardHint": "Tab rückt ein. Um den Editor mit der Tastatur zu verlassen, drücken Sie Escape und dann Tab. Strg+F sucht."
   }
 }

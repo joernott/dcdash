@@ -784,3 +784,5 @@ a) a workflow editor that has 2 panes: The editor on the left and a graph on the
 b) a form editor with a similar layout: A code editor on the left and the rendered form on the right.
 
 Answers: Saving: Design tool, no saving (Recommended). Release: New sprint 28 in v0.11.0 (Recommended).
+
+key loaded, yes squash-merge sprint 27 and start sprint 28

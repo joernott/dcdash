@@ -1119,7 +1119,7 @@ Design tools in the browser: they check what is written and show the result, but
 download or copy the result and deploy it as before. Both editors need
 `workflow:*:definition:read`, like the form preview.
 
-- [ ] **28.1** Code editor component: CodeMirror 6 (MIT) with YAML highlighting, line numbers,
+- [x] **28.1** Code editor component: CodeMirror 6 (MIT) with YAML highlighting, line numbers,
   search, lint markers, light and dark theme, keyboard and screen reader use; the `yaml`
   library (ISC) for the positions of elements; `NOTICE.md`
 - [ ] **28.2** Server check for the editor: `POST /api/v1/workflow-editor/check` with the
