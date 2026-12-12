@@ -71,7 +71,7 @@ func TestUIErrors(t *testing.T) {
 		{"ui: [{slot: dns.zone.toolbar, label: L, icon: rocket}]\n", `ui[0]: icon: "rocket" is not one of`},
 		{"ui: [{slot: dns.zone.toolbar, label: L, when: 'context.cluster == \"x\"'}]\n", "ui[0]: when:"},
 		{"ui: [{slot: dns.zone.toolbar, label: L, when: 'context.zone +'}]\n", "ui[0]: when:"},
-		{"ui: [{slot: dns.zone.toolbar, label: L, colour: red}]\n", "colour"},
+		{"ui: [{slot: dns.zone.toolbar, label: L, shade: red}]\n", "shade"},
 	} {
 		_, err := Parse("w", []byte("title: T\n"+c.ui+tail))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
