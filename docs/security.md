@@ -299,6 +299,13 @@ name the webhook, with their `run_as` role. The signature doesn't contain a time
 recorded request can be sent again; keep the secret like a password and use HTTPS. Every
 request is audited as `webhook.receive`, a wrong signature with the result `denied`.
 
+### Events
+
+Workflows can subscribe to the successful entries of the audit log (see
+[workflows.md](workflows.md#events)). An instance started by an event runs as the workflow's
+`run_as` role, not as the actor of the event, and sees the event's details. Chains of
+workflows that start each other are limited by `workflows.max_event_depth`.
+
 ### API tokens
 
 API tokens start workflows from scripts (see [workflows.md](workflows.md#api-tokens)). Only

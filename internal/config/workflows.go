@@ -33,6 +33,10 @@ type Workflows struct {
 	Retention Duration `yaml:"retention"`
 	// Webhooks receive signed requests that start workflows (task 27.4).
 	Webhooks []Webhook `yaml:"webhooks"`
+	// MaxEventDepth limits chains of workflows started by events of other workflows
+	// (task 27.5): an instance started by an event of an instance at this depth isn't
+	// started.
+	MaxEventDepth int `yaml:"max_event_depth"`
 }
 
 // Webhook is an endpoint POST /api/v1/webhooks/<name>. A request must be signed with
@@ -84,7 +88,8 @@ var webhookName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
 func defaultWorkflows() Workflows {
 	return Workflows{Dir: "/etc/dcdash/workflows", FormsDir: "/etc/dcdash/forms", ReloadInterval: Duration(time.Minute), MaxInstances: 200,
-		MaxInstancesPerUser: 10, MaxSteps: 1000, MaxLifetime: Duration(30 * 24 * time.Hour), Retention: Duration(90 * 24 * time.Hour)}
+		MaxInstancesPerUser: 10, MaxSteps: 1000, MaxLifetime: Duration(30 * 24 * time.Hour), Retention: Duration(90 * 24 * time.Hour),
+		MaxEventDepth: 3}
 }
 
 func (w Workflows) validate(add func(string, ...any)) {
@@ -108,6 +113,9 @@ func (w Workflows) validate(add func(string, ...any)) {
 	}
 	if w.Retention < Duration(24*time.Hour) {
 		add("workflows.retention: at least 24h")
+	}
+	if w.MaxEventDepth < 1 || w.MaxEventDepth > 10 {
+		add("workflows.max_event_depth: 1 to 10")
 	}
 	seen := map[string]bool{}
 	for i, h := range w.Webhooks {

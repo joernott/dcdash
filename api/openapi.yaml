@@ -6520,12 +6520,13 @@ components:
       description: A trigger that starts the workflow without a user (Sprint 27).
       required: [kind]
       properties:
-        kind: { type: string, enum: [schedule, webhook] }
+        kind: { type: string, enum: [schedule, webhook, event] }
         schedule: { type: string, description: Cron expression (minute, hour, day of month, month, day of week). }
         timezone: { type: string, description: Time zone of the schedule; empty is the time zone of the server. }
         overlap: { type: boolean, description: A run may start while an instance of the last one hasn't ended. }
         webhook: { type: string, description: "The webhook of workflows.webhooks (POST /api/v1/webhooks/{name})." }
-        when: { type: string, description: The condition of a webhook trigger over payload and headers. }
+        event: { type: string, description: "The audit action of an event trigger; a trailing * matches a prefix." }
+        when: { type: string, description: The condition of a webhook or event trigger. }
         next: { type: string, format: date-time, description: The next planned run of a schedule. }
         last: { type: string, format: date-time, description: The start of the last instance that a trigger of this kind started. }
 
@@ -6600,7 +6601,8 @@ components:
         displayName: { type: string }
         source: { type: string, description: "ldap, local, system for an instance a trigger started, or token." }
         role: { type: string, description: "The role an unattended instance runs as: the workflow's run_as, or the API token's role." }
-        trigger: { type: string, description: "The kind of trigger that started the instance: schedule, webhook or api." }
+        trigger: { type: string, description: "The kind of trigger that started the instance: schedule, webhook, event or api." }
+        depth: { type: integer, description: "The place of an instance started by an event in a chain of events: 1 if a user's instance (or no instance) caused the event." }
 
     WebhookResult:
       type: object

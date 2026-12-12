@@ -21,6 +21,8 @@ workflows:
   max_steps: 1000
   max_lifetime: 720h
   retention: 2160h
+  # The longest chain of workflows started by events (audit entries) of other workflows.
+  max_event_depth: 3
   # Webhooks: POST /api/v1/webhooks/<name> with the HMAC of the body in a header starts the
   # workflows whose triggers name the webhook. The defaults fit NetBox (header
   # X-Hook-Signature, sha512); for GitHub use header X-Hub-Signature-256, algorithm sha256,

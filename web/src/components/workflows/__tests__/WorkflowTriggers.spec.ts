@@ -34,13 +34,17 @@ describe('WorkflowTriggers', () => {
         triggers: [
           { kind: 'webhook', webhook: 'netbox', when: 'payload.event == "created"' },
           { kind: 'webhook', webhook: 'github', last: '2026-12-11T00:00:00Z' },
+          { kind: 'event', event: 'dns.record.*', when: 'event.target == "cf/example.net"' },
         ],
       },
     })
+    expect(w.get('[data-trigger="event"]').text()).toContain(
+      'Event dns.record.* if event.target == "cf/example.net"',
+    )
     const items = w.findAll('[data-trigger="webhook"]')
     expect(items).toHaveLength(2)
     expect(items[0]!.text()).toContain('Webhook netbox')
-    expect(items[0]!.text()).toContain('if payload.event == "created"')
+    expect(items[0]!.text()).toContain('netbox if payload.event == "created"')
     expect(items[0]!.text()).toContain('last run never')
     expect(items[1]!.text()).not.toContain('if')
     expect(items[1]!.text()).not.toContain('never')

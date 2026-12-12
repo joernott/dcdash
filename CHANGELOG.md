@@ -71,6 +71,10 @@ All notable changes to dcdash are listed here. The format follows
   default, also GitHub style). A trigger `webhook:` starts the workflow as its `run_as` role
   if its condition `when` holds, with the start variables mapped from `payload` and
   `headers`. Every request is audited (`webhook.receive`).
+- Workflow events: a trigger `event:` starts the workflow when a matching successful audit
+  entry is written (`dns.record.create`, or a prefix like `dns.*`), with a condition and
+  start variables mapped from `event`. Events caused by a workflow name its instance;
+  `workflows.max_event_depth` (default 3) limits chains of workflows started by events.
 - API tokens: `root` creates tokens bound to a role and to workflows, on the new page
   **API tokens** or with `dcdash token create|list|revoke`. Scripts start those workflows
   with `POST /api/v1/workflows/{name}/start` and `Authorization: Bearer <token>`; the

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -64,6 +65,10 @@ type Log struct {
 	now   func() time.Time
 	// observers are called after each stored entry, e.g. for metrics.
 	observers []func(action, result string)
+	// entryObservers get every stored entry (workflow events, task 27.5); they must not
+	// block.
+	entryMu        sync.RWMutex
+	entryObservers []func(Entry)
 }
 
 // New creates an audit log.
@@ -74,6 +79,14 @@ func New(db *sql.DB, log zerolog.Logger, sinks ...Sink) *Log {
 // OnRecord registers f to be called with the action and result of every
 // stored entry. It must be called before the log is used.
 func (l *Log) OnRecord(f func(action, result string)) { l.observers = append(l.observers, f) }
+
+// OnEntry registers f to be called with every stored entry. f must not block; it may
+// be registered while the log is used.
+func (l *Log) OnEntry(f func(Entry)) {
+	l.entryMu.Lock()
+	defer l.entryMu.Unlock()
+	l.entryObservers = append(l.entryObservers, f)
+}
 
 // maxField limits the length of free-text fields that may come from users.
 const maxField = 512
@@ -122,6 +135,11 @@ func (l *Log) Record(ctx context.Context, e Entry) error {
 	for _, f := range l.observers {
 		f(e.Action, e.Result)
 	}
+	l.entryMu.RLock()
+	for _, f := range l.entryObservers {
+		f(e)
+	}
+	l.entryMu.RUnlock()
 	for _, s := range l.sinks {
 		if err := s.Write(e); err != nil {
 			l.log.Error().Err(err).Int64("id", e.ID).Msg("cannot write audit entry to sink")

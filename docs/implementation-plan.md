@@ -1096,8 +1096,10 @@ changed decision amends the sprints.
     type secret), not in the workflow files, which users with `definition:read` see; one
     webhook can start several workflows, each with a condition `when`
   - [x] **27.4.2** `triggers` in `docs/workflow.schema.json` (schedules were missing)
-- [ ] **27.5** Events: audit entries of successful actions published to subscribed
+- [x] **27.5** Events: audit entries of successful actions published to subscribed
   workflows, with conditions; instance ID in events caused by workflows, depth limit
+  - [x] **27.5.1** Decision: delivered in memory, in order, at most once; the depth is
+    kept in the starter of an instance (`workflows.max_event_depth`, default 3)
 - [ ] **27.6** Permissions and audit, tests (schedules, tokens, webhook signatures, event
   loops), OpenAPI, documentation (`workflows.md`, security, configuration)
 - [ ] **27.7** Manual test of `create-guest` and the example workflows against the real

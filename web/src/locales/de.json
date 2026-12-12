@@ -1713,7 +1713,8 @@
       "never": "nie",
       "runAs": "Rolle der Auslöser",
       "webhook": "Webhook",
-      "when": "wenn"
+      "when": "wenn",
+      "event": "Ereignis"
     }
   },
   "forms": {

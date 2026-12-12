@@ -179,8 +179,10 @@ type TriggerInfo struct {
 	Schedule string `json:"schedule,omitempty"`
 	Timezone string `json:"timezone,omitempty"`
 	Overlap  bool   `json:"overlap,omitempty"`
-	// Webhook names the webhook, When its condition (task 27.4).
+	// Webhook names the webhook, Event the audit action (task 27.5), When the condition
+	// of either.
 	Webhook string `json:"webhook,omitempty"`
+	Event   string `json:"event,omitempty"`
 	When    string `json:"when,omitempty"`
 	// Next is the next planned run of a schedule, Last the start of the last instance that
 	// a trigger of this kind started.
@@ -208,7 +210,7 @@ func (a *API) triggers(ctx context.Context, d *Definition) []TriggerInfo {
 	out := make([]TriggerInfo, 0, len(d.Triggers))
 	for i := range d.Triggers {
 		t := &d.Triggers[i]
-		ti := TriggerInfo{Kind: t.Kind(), Schedule: t.Schedule, Timezone: t.Timezone, Overlap: t.Overlap, Webhook: t.Webhook, When: t.When}
+		ti := TriggerInfo{Kind: t.Kind(), Schedule: t.Schedule, Timezone: t.Timezone, Overlap: t.Overlap, Webhook: t.Webhook, Event: t.Event, When: t.When}
 		if n, ok := next[i]; ok && !n.IsZero() {
 			n = n.UTC()
 			ti.Next = &n

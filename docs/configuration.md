@@ -575,6 +575,7 @@ Secret start variables and secret form fields are encrypted with `security.encry
 | `workflows.max_steps` | int | `1000` | Elements an instance may enter, against endless loops; then the instance gets an incident. At least `10`. |
 | `workflows.max_lifetime` | duration | `720h` (30 days) | How long an instance may run; then it gets an incident, and a retry allows the same time again. At least `1h`. |
 | `workflows.retention` | duration | `2160h` (90 days) | How long ended instances and their history are kept; the audit log keeps its own entries. At least `24h`. |
+| `workflows.max_event_depth` | int | `3` | The longest chain of workflows started by events of other workflows (see [workflows.md](workflows.md#events)); then no further instance starts. `1` to `10`. |
 | `workflows.webhooks[].name` | string | | The webhook's URL is `POST /api/v1/webhooks/<name>`; workflow triggers name it (see [workflows.md](workflows.md#webhooks)). Lower case letters, digits, `-` and `_`; unique. |
 | `workflows.webhooks[].secret` | secret | | The key of the HMAC that signs the body; at least 16 characters. The same secret is configured in the sending system. |
 | `workflows.webhooks[].header` | string | `X-Hook-Signature` | The header with the signature. |

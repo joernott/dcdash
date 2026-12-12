@@ -4778,7 +4778,7 @@ export interface components {
     /** @description A trigger that starts the workflow without a user (Sprint 27). */
     WorkflowTrigger: {
       /** @enum {string} */
-      kind: 'schedule' | 'webhook'
+      kind: 'schedule' | 'webhook' | 'event'
       /** @description Cron expression (minute */
       schedule?: string
       /** @description Time zone of the schedule; empty is the time zone of the server. */
@@ -4787,7 +4787,9 @@ export interface components {
       overlap?: boolean
       /** @description The webhook of workflows.webhooks (POST /api/v1/webhooks/{name}). */
       webhook?: string
-      /** @description The condition of a webhook trigger over payload and headers. */
+      /** @description The audit action of an event trigger; a trailing * matches a prefix. */
+      event?: string
+      /** @description The condition of a webhook or event trigger. */
       when?: string
       /**
        * Format: date-time
@@ -4869,8 +4871,10 @@ export interface components {
       source: string
       /** @description The role an unattended instance runs as: the workflow's run_as, or the API token's role. */
       role?: string
-      /** @description The kind of trigger that started the instance: schedule, webhook or api. */
+      /** @description The kind of trigger that started the instance: schedule, webhook, event or api. */
       trigger?: string
+      /** @description The place of an instance started by an event in a chain of events: 1 if a user's instance (or no instance) caused the event. */
+      depth?: number
     }
     WebhookResult: {
       started: {

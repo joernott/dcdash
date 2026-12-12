@@ -216,8 +216,8 @@ still runs it as themselves. Instances of a trigger are seen by the users with
 
 ### Schedules
 
-`triggers` lists the triggers of the workflow: schedules and [webhooks](#webhooks); they need
-`run_as`. A schedule starts the workflow at the times of a cron expression:
+`triggers` lists the triggers of the workflow: schedules, [webhooks](#webhooks) and
+[events](#events); they need `run_as`. A schedule starts the workflow at the times of a cron expression:
 
 ```yaml
 run_as: dns-automation
@@ -289,6 +289,51 @@ triggers:
   request doesn't harm (for example, check whether the record exists).
 - A trigger on a webhook that isn't configured makes the file invalid; `dcdash workflow
   validate` without arguments checks it against the configuration.
+
+### Events
+
+A workflow can react to what happens in dcdash: every successful entry of the
+[audit log](security.md#recorded-actions) is an event. A trigger names the action, exactly or
+as a prefix with `*`:
+
+```yaml
+run_as: dns-automation
+input:
+  type: object
+  required: [name]
+  properties:
+    name: {type: string}
+triggers:
+  - event: dns.record.create        # or dns.record.*, dns.*
+    when: 'event.target == "cf/example.net" and event.details.type == "A"'
+    input: {name: "${event.details.name}"}
+```
+
+`when` and `input` see `event`:
+
+| Field | Value |
+|---|---|
+| `event.action`, `event.target`, `event.result` | As in the audit log (`result` is always `success`) |
+| `event.actor`, `event.actorSource` | Who did it: a user, `workflow:<name>`, `token:<name>`, ... |
+| `event.details` | The details of the entry, see [security.md](security.md#recorded-actions) |
+| `event.time`, `event.id` | The time (RFC 3339) and the ID of the entry |
+| `event.instance`, `event.workflow` | The workflow instance that caused the entry, and its workflow; empty if none |
+
+- Only successful entries are events. Every workflow with a matching trigger whose
+  condition holds starts as its `run_as` role; the instances may run at the same time.
+- Events are delivered right after the entry is written, in order, at most once: they are
+  kept in memory, so events of the last moments before dcdash stops are lost. Use a
+  schedule to catch up where that matters.
+- An event that an instance caused (its actions, its start and end) links to it. An
+  instance started by such an event comes one step later in a chain; a chain of at most
+  `workflows.max_event_depth` instances (default 3) is started, so a workflow that reacts
+  to its own events (`workflow.start`) can't loop forever. A start refused by the limit is
+  audited as a failed `workflow.start` with the error.
+- The details of an event may contain what the role of the workflow couldn't read itself
+  (for example the name of a record in another zone). Only administrators write workflow
+  files; check what a workflow passes on.
+- The starts are audited as `workflow.start` with the details `trigger: event`, `event`
+  (the action), `eventId`, `depth` and `causedBy` (the instance that caused the event).
 
 ### API tokens
 

@@ -22,9 +22,9 @@
       "not": {"const": "root"}
     },
     "triggers": {
-      "description": "Schedules and webhooks that start the workflow as run_as (workflows.md, Triggers)",
+      "description": "Schedules, webhooks and events that start the workflow as run_as (workflows.md, Triggers)",
       "type": "array",
-      "items": {"oneOf": [{"$ref": "#/$defs/schedule"}, {"$ref": "#/$defs/webhook"}]}
+      "items": {"oneOf": [{"$ref": "#/$defs/schedule"}, {"$ref": "#/$defs/webhook"}, {"$ref": "#/$defs/event"}]}
     },
     "ui": {
       "description": "Buttons that start the workflow on dcdash pages (slots, see workflows.md)",
@@ -48,6 +48,16 @@
         "timezone": {"description": "IANA time zone, e.g. Europe/Berlin; default: the server's", "type": "string"},
         "overlap": {"description": "Start even while an instance of an earlier run hasn't ended", "type": "boolean"},
         "input": {"description": "The start variables", "type": "object"}
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event"],
+      "properties": {
+        "event": {"description": "An audit action (dns.record.create), or a prefix ending with * (dns.*)", "type": "string", "pattern": "^([a-z0-9_]+\\.)*([a-z0-9_]+|\\*)$"},
+        "when": {"description": "Condition over event; default: every successful entry", "type": "string"},
+        "input": {"description": "The start variables: templates over event", "type": "object"}
       }
     },
     "webhook": {

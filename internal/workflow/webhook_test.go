@@ -71,10 +71,10 @@ func TestWebhookTriggerValidation(t *testing.T) {
 		t.Errorf("kind %s", tr.Kind())
 	}
 	for _, c := range []struct{ name, from, to, want string }{
-		{"schedule too", "webhook: netbox", "webhook: netbox\n    schedule: \"@daily\"", "a webhook has no schedule"},
+		{"schedule too", "webhook: netbox", "webhook: netbox\n    schedule: \"@daily\"", "webhook triggers have no schedule"},
 		{"bad condition", `payload.event == "created"`, `payload.event ==`, "when:"},
 		{"instance variable", `payload.data.name`, `input.name`, "input:"},
-		{"when on a schedule", "webhook: netbox", "schedule: \"@daily\"", "when: only for webhooks"},
+		{"when on a schedule", "webhook: netbox", "schedule: \"@daily\"", "when: only for webhooks and events"},
 	} {
 		_, err := Parse("hooked", []byte(strings.Replace(wfHooked, c.from, c.to, 1)))
 		if err == nil || !strings.Contains(err.Error(), c.want) {

@@ -4,6 +4,8 @@ package workflow
 
 import (
 	"fmt"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/robfig/cron/v3"
@@ -14,13 +16,18 @@ const (
 	TriggerSchedule = "schedule"
 	TriggerAPI      = "api"     // an API token (task 27.3)
 	TriggerWebhook  = "webhook" // a signed request (task 27.4)
+	TriggerEvent    = "event"   // an audit entry (task 27.5)
 )
 
 // The names the expressions of a webhook trigger can use.
 const (
 	VarPayload = "payload" // the JSON body of the request
 	VarHeaders = "headers" // the request headers, by lower-case name
+	VarEvent   = "event"   // the audit entry of an event trigger
 )
+
+// eventPattern is an audit action, optionally ending with * (any action with this prefix).
+var eventPattern = regexp.MustCompile(`^([a-z0-9_]+\.)*([a-z0-9_]+|\*)$`)
 
 // Trigger starts a workflow without a user (ADR 0011, W3, Sprint 27). The instance runs as
 // the role run_as of the definition.
@@ -38,6 +45,9 @@ type Trigger struct {
 	// condition under which a request starts the workflow (default: always).
 	Webhook string `yaml:"webhook"`
 	When    string `yaml:"when"`
+	// Event is the audit action that starts the workflow; a trailing * matches every
+	// action with that prefix (task 27.5).
+	Event string `yaml:"event"`
 
 	Line     int `yaml:"-"`
 	schedule cron.Schedule
@@ -54,16 +64,35 @@ var cronParser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month 
 
 // Kind returns the kind of the trigger.
 func (t *Trigger) Kind() string {
-	if t.Webhook != "" {
+	switch {
+	case t.Webhook != "":
 		return TriggerWebhook
+	case t.Event != "":
+		return TriggerEvent
 	}
 	return TriggerSchedule
+}
+
+// Matches reports whether an event trigger listens to the audit action.
+func (t *Trigger) Matches(action string) bool {
+	if prefix, ok := strings.CutSuffix(t.Event, "*"); ok {
+		return strings.HasPrefix(action, prefix)
+	}
+	return t.Event == action
 }
 
 // WebhookInput evaluates a webhook trigger for a request: ok is false if its condition
 // doesn't hold; input are the start variables.
 func (t *Trigger) WebhookInput(payload any, headers map[string]any) (input map[string]any, ok bool, err error) {
-	env := Env{VarPayload: payload, VarHeaders: headers}
+	return t.evaluate(Env{VarPayload: payload, VarHeaders: headers})
+}
+
+// EventInput evaluates an event trigger for an event, like WebhookInput.
+func (t *Trigger) EventInput(event map[string]any) (input map[string]any, ok bool, err error) {
+	return t.evaluate(Env{VarEvent: event})
+}
+
+func (t *Trigger) evaluate(env Env) (input map[string]any, ok bool, err error) {
 	if t.when != nil {
 		if ok, err := t.when.Eval(env); err != nil || !ok {
 			return nil, false, err
@@ -80,12 +109,22 @@ func (t *Trigger) WebhookInput(payload any, headers map[string]any) (input map[s
 	return input, true, nil
 }
 
-// validateWebhook checks and compiles a webhook trigger.
+// validateWebhook checks and compiles a webhook or event trigger.
 func (t *Trigger) validateWebhook(p *problems, at string) {
-	if t.Schedule != "" || t.Timezone != "" || t.Overlap {
-		p.add(nil, "%s: a webhook has no schedule, timezone or overlap", at)
+	known := []string{VarPayload, VarHeaders}
+	if t.Event != "" {
+		known = []string{VarEvent}
+		if t.Webhook != "" {
+			p.add(nil, "%s: either webhook or event", at)
+		}
+		if !eventPattern.MatchString(t.Event) {
+			p.add(nil, "%s: event %q: an audit action like dns.record.create, or a prefix ending with * (dns.*)", at, t.Event)
+		}
 	}
-	c := compiler{known: []string{VarPayload, VarHeaders}, only: true}
+	if t.Schedule != "" || t.Timezone != "" || t.Overlap {
+		p.add(nil, "%s: %s triggers have no schedule, timezone or overlap", at, t.Kind())
+	}
+	c := compiler{known: known, only: true}
 	if t.When != "" {
 		w, err := c.condition(t.When, false)
 		if err != nil {
@@ -139,15 +178,15 @@ func (d *Definition) validateTriggers(p *problems) {
 	for i := range d.Triggers {
 		t := &d.Triggers[i]
 		at := fmt.Sprintf("triggers[%d] (line %d)", i, t.Line)
-		if t.Webhook != "" {
+		if t.Webhook != "" || t.Event != "" {
 			t.validateWebhook(p, at)
 			continue
 		}
 		if t.When != "" {
-			p.add(nil, "%s: when: only for webhooks", at)
+			p.add(nil, "%s: when: only for webhooks and events", at)
 		}
 		if t.Schedule == "" {
-			p.add(nil, "%s: schedule or webhook: required", at)
+			p.add(nil, "%s: schedule, webhook or event: required", at)
 			continue
 		}
 		s, err := cronParser.Parse(t.Schedule)

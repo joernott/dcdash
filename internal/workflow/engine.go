@@ -273,12 +273,17 @@ func (e *Engine) triggered(workflow, kind string) bool {
 // instance of the same kind of trigger runs is refused with ErrOverlap. A start that fails
 // otherwise is audited as a failed workflow.start; details are added to the audit entries.
 func (e *Engine) StartTrigger(ctx context.Context, name, kind string, input map[string]any, overlap bool, details map[string]any) (Instance, error) {
+	return e.startTrigger(ctx, name, kind, input, overlap, details, 0)
+}
+
+// startTrigger is StartTrigger with the depth of the instance in a chain of events.
+func (e *Engine) startTrigger(ctx context.Context, name, kind string, input map[string]any, overlap bool, details map[string]any, depth int) (Instance, error) {
 	def, ok := e.defs.Get(name)
 	if !ok {
 		return Instance{}, ErrUnknownWorkflow
 	}
 	st := SystemStarter(def)
-	st.Trigger = kind
+	st.Trigger, st.Depth = kind, depth
 	base := audit.Entry{Actor: st.Username, ActorSource: st.Source}
 	inst, err := e.Start(ctx, StartRequest{Workflow: name, Input: input, Starter: st, Audit: base, NoOverlap: !overlap, Details: details})
 	if err != nil && !errors.Is(err, ErrOverlap) {

@@ -1713,7 +1713,8 @@
       "never": "never",
       "runAs": "Role of the triggers",
       "webhook": "Webhook",
-      "when": "if"
+      "when": "if",
+      "event": "Event"
     }
   },
   "forms": {
