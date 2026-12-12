@@ -152,6 +152,9 @@ type DefinitionDetail struct {
 	// StartForm is the form of the start event, which replaces the form generated from the
 	// input schema (task 25.7).
 	StartForm *form.Form `json:"startForm,omitempty"`
+	// Diagram is the structure of the workflow for its diagram (task 26.4; definition:read
+	// only).
+	Diagram *Diagram `json:"diagram,omitempty"`
 }
 
 func info(subj *rbac.Subject, d *Definition) DefinitionInfo {
@@ -200,6 +203,8 @@ func (a *API) handleGet(w http.ResponseWriter, r *http.Request) {
 	}
 	if out.CanRead {
 		out.Content = string(d.Content())
+		dia := d.Diagram()
+		out.Diagram = &dia
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
@@ -316,6 +321,9 @@ type InstanceDetail struct {
 	// elements by ID.
 	Title    Text                   `json:"title,omitempty"`
 	Elements map[string]ElementInfo `json:"elements,omitempty"`
+	// Diagram is the structure of the workflow version, shown with the state of the
+	// instance (task 26.4).
+	Diagram *Diagram `json:"diagram,omitempty"`
 }
 
 // ElementInfo describes an element of the workflow for the instance page.
@@ -370,6 +378,8 @@ func (a *API) handleInstance(w http.ResponseWriter, r *http.Request) {
 		for _, el := range d.Elements {
 			out.Elements[el.ID] = ElementInfo{Type: el.Type, Name: el.Name}
 		}
+		dia := d.Diagram()
+		out.Diagram = &dia
 	}
 	out.Instance = withoutSecrets(s.Instance)
 	httpx.WriteJSON(w, http.StatusOK, out)

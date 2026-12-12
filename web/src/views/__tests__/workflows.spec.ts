@@ -14,6 +14,7 @@ import StartWorkflowView from '../workflows/StartWorkflowView.vue'
 import WorkflowInstanceView from '../workflows/WorkflowInstanceView.vue'
 import WorkflowTaskView from '../workflows/WorkflowTaskView.vue'
 import FormPreviewView from '../workflows/FormPreviewView.vue'
+import WorkflowDefinitionView from '../workflows/WorkflowDefinitionView.vue'
 import { useToastStore } from '@/stores/toast'
 import { FakeApi, apiError } from '@/__tests__/fakeApi'
 import { mountWith, buttonName } from '@/__tests__/helpers'
@@ -40,6 +41,11 @@ function router() {
     routes: [
       { path: '/workflows', name: 'workflows', component: WorkflowsView },
       { path: '/workflows/:name/start', name: 'workflow-start', component: StartWorkflowView },
+      {
+        path: '/workflows/:name/definition',
+        name: 'workflow-definition',
+        component: WorkflowDefinitionView,
+      },
       {
         path: '/workflows/instances/:id',
         name: 'workflow-instance',
@@ -168,6 +174,8 @@ describe('Workflows', () => {
     expect(w.text()).toContain('Benutzer anlegen')
     expect(w.text()).toContain('Creates an AD user')
     expect(w.findAll('a').filter((a) => a.text() === 'Starten')).toHaveLength(1)
+    // Only the workflow with definition:read links to its definition.
+    expect(w.findAll('a').filter((a) => a.text() === 'Definition')).toHaveLength(1)
     expect(w.text()).toContain('Fehler')
     expect(w.text()).toContain('Alice')
     await w.findAll('input[type="checkbox"]')[0]!.setValue(true)
@@ -332,6 +340,49 @@ describe('Workflows', () => {
     await flushPromises()
     expect(w.text()).toContain('You may see this workflow, but not start it.')
     expect(w.find('form').exists()).toBe(false)
+  })
+
+  it('shows the definition with its diagram and file', async () => {
+    api.on('GET /api/v1/workflows/{name}', () => [
+      200,
+      {
+        ...createUser,
+        canStart: false,
+        canRead: true,
+        content: 'title: Create user\n',
+        diagram: {
+          nodes: [
+            { id: 'start', type: 'startEvent' },
+            { id: 'task', type: 'serviceTask', action: 'directory.user.create' },
+            { id: 'done', type: 'endEvent' },
+          ],
+          edges: [
+            { from: 'start', to: 'task', kind: 'flow' },
+            { from: 'task', to: 'done', kind: 'flow' },
+          ],
+        },
+      },
+    ])
+    const r = router()
+    await r.push('/workflows/create-user/definition')
+    const w = mountWith(WorkflowDefinitionView, { global: { plugins: [r] } })
+    await flushPromises()
+    expect(w.get('h1').text()).toBe('Create user')
+    expect(w.findAll('svg[data-drawing] [data-element]')).toHaveLength(3)
+    expect(w.get('pre').text()).toContain('title: Create user')
+    // Without start permission there is no start link.
+    expect(w.findAll('a').map((a) => a.text())).not.toContain('Start')
+  })
+
+  it('says that the definition may not be read', async () => {
+    api.on('GET /api/v1/workflows/{name}', () => [200, { ...createUser }])
+    const r = router()
+    await r.push('/workflows/create-user/definition')
+    const w = mountWith(WorkflowDefinitionView, { global: { plugins: [r] } })
+    await flushPromises()
+    expect(w.text()).toContain('You may not read the definition of this workflow.')
+    expect(w.find('svg[data-drawing]').exists()).toBe(false)
+    expect(w.findAll('a').map((a) => a.text())).toContain('Start')
   })
 
   it('shows an instance, retries and cancels it', async () => {

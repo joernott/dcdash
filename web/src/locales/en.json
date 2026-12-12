@@ -1619,6 +1619,53 @@
       "check": "Check",
       "valid": "The values are valid. A workflow would get:",
       "link": "Form preview"
+    },
+    "diagram": {
+      "title": "Diagram",
+      "diagram": "Diagram",
+      "list": "List",
+      "view": "View",
+      "label": "Diagram of the workflow; the list shows the same as text",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "fit": "Fit the width",
+      "type": "Type",
+      "next": "Continues with",
+      "action": "Action: {action}",
+      "calls": "Calls the workflow {workflow}",
+      "undoes": "Undoes {task}",
+      "onError": "on an error",
+      "onErrorCode": "on the error {code}",
+      "onTimer": "after a time",
+      "attachedTo": "On {task}",
+      "undoneBy": "{task} (undoes it)",
+      "otherwise": "{to} (otherwise)",
+      "when": "{to} if {when}",
+      "default": "Otherwise",
+      "states": {
+        "active": "Active",
+        "incident": "Incident",
+        "done": "Done",
+        "compensated": "Undone"
+      },
+      "types": {
+        "startEvent": "Start event",
+        "endEvent": "End event",
+        "serviceTask": "Service task",
+        "userTask": "User task",
+        "callActivity": "Call activity",
+        "exclusiveGateway": "Exclusive gateway",
+        "parallelGateway": "Parallel gateway",
+        "intermediateTimerEvent": "Timer",
+        "intermediateThrowEvent": "Throw event",
+        "boundaryEvent": "Boundary event"
+      }
+    },
+    "definition": {
+      "link": "Definition",
+      "modified": "Changed",
+      "file": "File",
+      "noAccess": "You may not read the definition of this workflow."
     }
   },
   "forms": {

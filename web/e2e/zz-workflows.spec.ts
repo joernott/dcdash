@@ -22,6 +22,21 @@ test('workflows: start, follow, cancel', async ({ page }) => {
   await expect(workflows).toContainText('Add a DNS record')
   await expectAccessible(page, 'Workflows')
 
+  // The definition: the diagram and the file (task 26.4).
+  await workflows
+    .getByRole('row', { name: /Add a DNS record/ })
+    .getByRole('link', { name: 'Definition' })
+    .click()
+  await expect(page.getByRole('heading', { name: 'Add a DNS record', level: 1 })).toBeVisible()
+  await expect(page.locator('svg[data-drawing] [data-element="create"]')).toBeVisible()
+  await expect(page.getByText('dns.record.create').last()).toBeVisible()
+  await expectAccessible(page, 'Workflow definition')
+  await page.screenshot({ path: '../.e2e/screenshots/workflow-definition.png', fullPage: true })
+  await page.getByRole('button', { name: 'List' }).click()
+  await expect(page.getByRole('table', { name: 'List' })).toContainText('Service task')
+  await expectAccessible(page, 'Workflow definition list')
+  await page.goBack()
+
   // Start it with the form generated from the input schema.
   await workflows
     .getByRole('row', { name: /Add a DNS record/ })
@@ -44,6 +59,11 @@ test('workflows: start, follow, cancel', async ({ page }) => {
   await expect(page.getByRole('table', { name: 'History' })).toContainText('create')
   await expectAccessible(page, 'Workflow instance')
   await page.screenshot({ path: '../.e2e/screenshots/workflow-instance.png', fullPage: true })
+  // The diagram shows what the instance did.
+  await expect(page.locator('svg[data-drawing] [data-element="create"]')).toHaveAttribute(
+    'data-state',
+    'done',
+  )
 
   // Paths with a dot are files for the server: open the zone from the list.
   await page.goto('/dns')

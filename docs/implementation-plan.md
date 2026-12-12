@@ -1061,7 +1061,7 @@ changed decision amends the sprints.
   set its VLAN by purpose, DHCP reservation, DNS, add the addresses to firewall aliases,
   NetBox), "delete a guest with its DNS, DHCP and NetBox entries", "new project: AD group,
   NetBox tag, VLAN"
-- [ ] **26.4** Read-only diagram (SVG, layout like 22.1) of a workflow and of an instance's
+- [x] **26.4** Read-only diagram (SVG, layout like 22.1) of a workflow and of an instance's
   state (W6); list view as accessible alternative
 - [x] **26.5** Remaining actions of the registry (all modules)
   - [x] **26.5.1** Directories: `directory.group.create` (undo `directory.group.delete`),

@@ -4687,6 +4687,44 @@ export interface components {
        *     with the permissions of the user, then with the input schema.
        */
       startForm?: components['schemas']['WorkflowForm']
+      /** @description The structure of the workflow for its diagram; only with definition:read. */
+      diagram?: components['schemas']['WorkflowDiagram']
+    }
+    /** @description The elements of a workflow and the flows between them, for the read-only diagram (task 26.4). */
+    WorkflowDiagram: {
+      /** @description The elements in the order of the file. */
+      nodes: {
+        id: string
+        type: string
+        name?: components['schemas']['WorkflowText']
+        /** @description The action of a service task. */
+        action?: string
+        /** @description The workflow of a call activity. */
+        workflow?: string
+        /** @description The task of a boundary event. */
+        attachedTo?: string
+        /**
+         * @description The event of a boundary event.
+         * @enum {string}
+         */
+        event?: 'error' | 'timer'
+        errorCode?: string
+        /** @description A throw event that starts the compensation. */
+        compensate?: boolean
+        /** @description The task that this compensation task undoes. */
+        compensationOf?: string
+      }[]
+      edges: {
+        from: string
+        to: string
+        /**
+         * @description A flow, the default flow of an exclusive gateway, or a task to its compensation task.
+         * @enum {string}
+         */
+        kind: 'flow' | 'default' | 'compensation'
+        /** @description The condition of a flow of an exclusive gateway. */
+        when?: string
+      }[]
     }
     WorkflowStart: {
       /** @description Start variables */
@@ -4943,6 +4981,8 @@ export interface components {
           name?: components['schemas']['WorkflowText']
         }
       }
+      /** @description The structure of the workflow version, shown with the state of the instance. */
+      diagram?: components['schemas']['WorkflowDiagram']
     }
   }
   responses: {

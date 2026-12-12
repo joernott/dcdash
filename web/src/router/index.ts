@@ -158,6 +158,12 @@ export const routes = [
         meta: { title: 'nav.workflows', module: 'workflow' },
       },
       {
+        path: 'workflows/:name/definition',
+        name: 'workflow-definition',
+        component: () => import('@/views/workflows/WorkflowDefinitionView.vue'),
+        meta: { title: 'nav.workflows', module: 'workflow' },
+      },
+      {
         path: 'workflows/instances/:id',
         name: 'workflow-instance',
         component: () => import('@/views/workflows/WorkflowInstanceView.vue'),

@@ -50,6 +50,10 @@ All notable changes to dcdash are listed here. The format follows
   `directory.group.members`, `switch.vlan.create`, `switch.vlan.delete`, `netbox.tag.create`,
   `netbox.tag.delete`, `dns.record.find` and `proxmox.guest.get`. Creating a VLAN or tag that
   exists already is no error and isn't undone by compensation.
+- Workflow diagram: the Workflows page has a page per workflow (**Definition**, with
+  `workflow:<name>:definition:read`) with a read-only diagram and the file; the instance page
+  shows the diagram with the state of every element. **List** shows the same as a table.
+  API: `diagram` in `GET /api/v1/workflows/{name}` and `GET /api/v1/workflow-instances/{id}`.
 - Example workflows with forms in `configs/examples` (in the packages in
   `/usr/share/doc/dcdash/examples`): `delete-guest` deletes a guest with its DNS records and
   DHCP reservations, `new-project` creates a directory group, a NetBox tag and a VLAN,

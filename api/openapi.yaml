@@ -6345,6 +6345,46 @@ components:
                 the input schema. The start variables are then checked with this form: its rules,
                 its conditions (hidden fields are left out) and the options of its data sources
                 with the permissions of the user, then with the input schema.
+            diagram:
+              allOf:
+                - $ref: "#/components/schemas/WorkflowDiagram"
+              description: The structure of the workflow for its diagram; only with definition:read.
+
+    WorkflowDiagram:
+      type: object
+      description: The elements of a workflow and the flows between them, for the read-only diagram (task 26.4).
+      required: [nodes, edges]
+      properties:
+        nodes:
+          type: array
+          description: The elements in the order of the file.
+          items:
+            type: object
+            required: [id, type]
+            properties:
+              id: { type: string }
+              type: { type: string }
+              name: { $ref: "#/components/schemas/WorkflowText" }
+              action: { type: string, description: The action of a service task. }
+              workflow: { type: string, description: The workflow of a call activity. }
+              attachedTo: { type: string, description: The task of a boundary event. }
+              event: { type: string, enum: [error, timer], description: The event of a boundary event. }
+              errorCode: { type: string }
+              compensate: { type: boolean, description: A throw event that starts the compensation. }
+              compensationOf: { type: string, description: The task that this compensation task undoes. }
+        edges:
+          type: array
+          items:
+            type: object
+            required: [from, to, kind]
+            properties:
+              from: { type: string }
+              to: { type: string }
+              kind:
+                type: string
+                enum: [flow, default, compensation]
+                description: A flow, the default flow of an exclusive gateway, or a task to its compensation task.
+              when: { type: string, description: The condition of a flow of an exclusive gateway. }
 
     WorkflowStart:
       type: object
@@ -6578,3 +6618,7 @@ components:
             properties:
               type: { type: string }
               name: { $ref: "#/components/schemas/WorkflowText" }
+        diagram:
+          allOf:
+            - $ref: "#/components/schemas/WorkflowDiagram"
+          description: The structure of the workflow version, shown with the state of the instance.

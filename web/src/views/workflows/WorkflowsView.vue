@@ -183,6 +183,13 @@ onMounted(() => {
         >
           {{ t('workflows.start') }}
         </RouterLink>
+        <RouterLink
+          v-if="(row as WorkflowInfo).canRead"
+          :to="{ name: 'workflow-definition', params: { name: (row as WorkflowInfo).name } }"
+          class="ml-2 text-sm text-primary underline"
+        >
+          {{ t('workflows.definition.link') }}
+        </RouterLink>
       </template>
     </DataTable>
 

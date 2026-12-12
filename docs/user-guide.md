@@ -279,8 +279,11 @@ need a special permission. See [directories.md](directories.md).
 
 A workflow is a process of several steps that dcdash runs for you, for example "register a
 server": a DHCP reservation, then a DNS record. The Workflows page lists the workflows you
-may start; **Start** opens a form for its input. The instance page then shows how far it is,
-what each step did and the variables; it updates itself until the workflow ends.
+may start; **Start** opens a form for its input. The instance page then shows how far it is
+(also as a diagram, in which done steps are green, the current ones blue and failed ones
+red; **List** shows the same as a table), what each step did and the variables; it updates
+itself until the workflow ends. If you may read a workflow's definition, **Definition**
+shows its diagram and its file.
 
 A workflow runs with your permissions: a step you aren't allowed to do stops it. A step that
 failed shows an **incident** with the error; **Retry** runs it again (for example after the

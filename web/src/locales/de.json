@@ -1619,6 +1619,53 @@
       "check": "Prüfen",
       "valid": "Die Werte sind gültig. Ein Workflow bekäme:",
       "link": "Formularvorschau"
+    },
+    "diagram": {
+      "title": "Diagramm",
+      "diagram": "Diagramm",
+      "list": "Liste",
+      "view": "Ansicht",
+      "label": "Diagramm des Workflows; die Liste zeigt dasselbe als Text",
+      "zoomIn": "Vergrößern",
+      "zoomOut": "Verkleinern",
+      "fit": "An die Breite anpassen",
+      "type": "Typ",
+      "next": "Weiter mit",
+      "action": "Aktion: {action}",
+      "calls": "Ruft den Workflow {workflow} auf",
+      "undoes": "Macht {task} rückgängig",
+      "onError": "bei einem Fehler",
+      "onErrorCode": "beim Fehler {code}",
+      "onTimer": "nach einer Zeit",
+      "attachedTo": "An {task}",
+      "undoneBy": "{task} (macht es rückgängig)",
+      "otherwise": "{to} (sonst)",
+      "when": "{to}, wenn {when}",
+      "default": "Sonst",
+      "states": {
+        "active": "Aktiv",
+        "incident": "Fehler",
+        "done": "Erledigt",
+        "compensated": "Rückgängig gemacht"
+      },
+      "types": {
+        "startEvent": "Startereignis",
+        "endEvent": "Endereignis",
+        "serviceTask": "Serviceaufgabe",
+        "userTask": "Benutzeraufgabe",
+        "callActivity": "Aufrufaktivität",
+        "exclusiveGateway": "Exklusives Gateway",
+        "parallelGateway": "Paralleles Gateway",
+        "intermediateTimerEvent": "Zeitgeber",
+        "intermediateThrowEvent": "Auslösendes Ereignis",
+        "boundaryEvent": "Randereignis"
+      }
+    },
+    "definition": {
+      "link": "Definition",
+      "modified": "Geändert",
+      "file": "Datei",
+      "noAccess": "Sie dürfen die Definition dieses Workflows nicht lesen."
     }
   },
   "forms": {

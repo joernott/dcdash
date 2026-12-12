@@ -25,6 +25,7 @@ with the start variables of the workflow (see [Start variables](#start-variables
 start, the instance page shows:
 
 - the state: *Running*, *Incident* (a step failed and waits), *Completed* or *Canceled*;
+- the diagram of the workflow with the state of every element (see below);
 - the current steps, with the message of a running action, when a waiting step continues,
   and the error of a step with an incident;
 - the start variables and the instance variables;
@@ -40,6 +41,19 @@ user's permissions as they are now, with the groups the user has in the director
 workflow can't do more than its starter may, and a user who loses a permission can't
 finish a running workflow with it. Every action writes its usual audit entry, with the
 instance ID in the details (`workflowInstance`).
+
+**Diagram.** dcdash draws a workflow as a read-only diagram: the elements from left to right
+by their order in the flow, service tasks as boxes with their action, gateways as diamonds
+(× exclusive, + parallel), events as circles (a thick one ends, a double one is a timer or a
+compensation throw event, ↺), boundary events on the lower edge of their task, compensation
+tasks dashed below the task they undo. Flows back to an earlier element (loops) run below
+the elements; the condition of a gateway's flow is its tooltip. On the instance page, the
+elements show what the instance did: green done, blue active (thick), red an incident, yellow
+undone by compensation. **List** shows the same as a table with every element, its type,
+action and the elements it continues with (with the conditions); screen readers use the
+list. Users with `workflow:<name>:definition:read` open **Definition** on the Workflows page:
+the diagram and the file of the workflow. The diagram can't be edited: the files are the
+source (ADR 0011).
 
 Who may do what (see [permissions.md](permissions.md#workflows)):
 
