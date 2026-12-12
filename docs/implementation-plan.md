@@ -55,10 +55,11 @@ These apply to every task:
 | 21 | `sprint/21-switch-ui-console` | Switch overview spacing; unsaved configuration indicator; text input for the Proxmox console; NetBox VMID lookup check; templates on the NetBox page; switch dependency tree | v0.8.0 | done |
 | 22 | `sprint/22-switch-tree-graph` | Switch dependency tree as a graph; encrypted backups; switch overview layout | v0.9.0 | done |
 | 23 | `sprint/23-bind-key-files` | BIND key files for TSIG; key material as secrets; graph display modes, full screen and PNG | v0.10.0 | done |
-| 24 | `sprint/24-workflow-engine` | Workflow engine: BPMN subset in YAML/JSON, action registry, persistent instances | v0.11.0 | in progress |
-| 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | in progress |
-| 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view | v0.11.0 | in progress |
-| 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events, manual tests, **v0.11.0** | v0.11.0 | planned |
+| 24 | `sprint/24-workflow-engine` | Workflow engine: BPMN subset in YAML/JSON, action registry, persistent instances | v0.11.0 | done |
+| 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | done |
+| 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view | v0.11.0 | done |
+| 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events | v0.11.0 | done |
+| 28 | `sprint/28-workflow-editors` | Workflow and form editors (code and graph side by side), manual tests, **v0.11.0** | v0.11.0 | planned |
 
 ---
 
@@ -1073,7 +1074,7 @@ changed decision amends the sprints.
 - [x] **26.6** Documentation of the sprint (`workflows.md`, user and admin guide, `CHANGELOG.md`);
   no release: the workflow feature, triggers included, ships as a whole in v0.11.0 (Sprint 27)
 
-## Sprint 27 — Workflow triggers, release v0.11.0
+## Sprint 27 — Workflow triggers
 
 - [x] **27.1** Service identity: `run_as` role in workflow definitions, actor
   `workflow:<name>` with the source `system`; `validate` rejects user tasks in workflows
@@ -1104,7 +1105,48 @@ changed decision amends the sprints.
   loops), OpenAPI, documentation (`workflows.md`, security, configuration)
   - [x] **27.6.1** The workflow actions in the audit reference of `security.md`; the
     triggers and tokens in `permissions.md`, the user guide and the admin guide
-- [ ] **27.7** Manual test of `create-guest` and the example workflows against the real
-  Proxmox, NetBox, Kea and bind9
-- [ ] **27.8** Review of the documentation of the whole workflow feature (Sprints 24–27),
-  `CHANGELOG.md`, dependency updates, tag `v0.11.0`
+- [x] **27.7** Manual test of `create-guest` and the example workflows against the real
+  Proxmox, NetBox, Kea and bind9 — *moved to 28.8*: the test environment isn't available
+  before the editors are done, and the release now comes with Sprint 28
+- [x] **27.8** Review of the documentation of the whole workflow feature (Sprints 24–27),
+  `CHANGELOG.md`, dependency updates, tag `v0.11.0` — review and updates done; the final
+  checks and the tag *moved to 28.9*
+
+## Sprint 28 — Workflow and form editors, release v0.11.0
+
+Design tools in the browser: they check what is written and show the result, but don't save
+(decided 2026-12-12). The files on the server stay the only source (ADR 0011, W2); designers
+download or copy the result and deploy it as before. Both editors need
+`workflow:*:definition:read`, like the form preview.
+
+- [ ] **28.1** Code editor component: CodeMirror 6 (MIT) with YAML highlighting, line numbers,
+  search, lint markers, light and dark theme, keyboard and screen reader use; the `yaml`
+  library (ISC) for the positions of elements; `NOTICE.md`
+- [ ] **28.2** Server check for the editor: `POST /api/v1/workflow-editor/check` with the
+  content returns the problems with their lines (the published schema, the parser, actions,
+  forms, data sources, `run_as`, webhooks, called workflows) and the diagram;
+  `GET /api/v1/workflow-editor/catalog` lists the actions with their input and output
+  fields, the forms, roles, webhooks, slots and workflows for the dialogs
+- [ ] **28.3** Workflow editor page: the editor on the left, the diagram on the right (one
+  below the other on narrow screens); checked while typing, problems as lint markers and in a
+  list; the last valid diagram stays while the text is invalid; new from a template, open a
+  loaded workflow, download, copy; the text is kept in the browser until it is discarded
+- [ ] **28.4** Element palette: a button per element type (start and end events, service
+  and user tasks, gateways, timer, boundary and throw events, call activity) and for
+  triggers; each opens a dialog for the element's properties (ID, names in English and
+  German, next elements, action with its input fields, form, flows with conditions, ...)
+  and inserts the element as YAML
+- [ ] **28.5** Diagram and text together: clicking an element of the diagram (or pressing
+  Enter on it) selects its YAML and opens its dialog with the current properties; the
+  dialog replaces the element's text; the element at the cursor is marked in the diagram
+- [ ] **28.6** Form editor: the code editor on the left, the rendered form on the right
+  (with live data sources), checked while typing with lint markers; replaces the form
+  preview page and keeps its check of entered values; new, open a loaded form, download,
+  copy
+- [ ] **28.7** Tests (Go, vitest, e2e with accessibility checks), English and German texts,
+  light and dark mode, OpenAPI, documentation (`workflows.md`, user guide), ADR 0011 and
+  0012 amended: editors are design tools, the files remain the source
+- [ ] **28.8** Manual test of `create-guest`, the example workflows and the triggers against
+  the real Proxmox, NetBox (including a webhook), Kea and bind9 (from 27.7)
+- [ ] **28.9** Review of the documentation, `CHANGELOG.md`, dependency updates (Go modules,
+  npm packages, GitHub Actions, container base images), tag `v0.11.0` (from 27.8)

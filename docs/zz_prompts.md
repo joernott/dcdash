@@ -776,3 +776,11 @@ Don't do a release at the end of sprint 26 and male sprint 27 do the release 0.1
 please remove sprint 27 and relabel release 0.12.0 to 0.11.0. It does not mak sense to have two releases for the workflow feature.
 
 yes, squash-merge into main and push. Then continue with the next sprint
+
+## 2026-12-12 — Sprint 28 (Workflow and form editors, planning)
+
+Those tests have to wait until I am back in the office and have access to the dev environment. In the menatime, I would like to add the following features:
+a) a workflow editor that has 2 panes: The editor on the left and a graph on the right. The editor should have an integrated linter that checks the generated yaml file against the schema and a series of buttons for pasting workflow elements. Each button should show a dialog where the user can customize the elements properties. Clicking on elelents on the graph should mark the respective yaml text and open the dialog with the elemtns properties again.
+b) a form editor with a similar layout: A code editor on the left and the rendered form on the right.
+
+Answers: Saving: Design tool, no saving (Recommended). Release: New sprint 28 in v0.11.0 (Recommended).
