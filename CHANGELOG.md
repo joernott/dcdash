@@ -59,7 +59,6 @@ All notable changes to dcdash are listed here. The format follows
   DHCP reservations, `new-project` creates a directory group, a NetBox tag and a VLAN,
   `onboard-hardware` puts a device's switch port into the VLAN of its purpose and adds its
   reservation, DNS record and firewall alias entry.
-
 - Workflows: `run_as` names the role that instances started by a trigger run as; their actor
   in the audit log is `workflow:<name>` with the source `system`. Such workflows can't have
   user tasks.

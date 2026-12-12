@@ -213,6 +213,21 @@ call the same code, so permission checks and audit entries exist once. Long-runn
   every action: a revoked or expired token stops its instances with `forbidden`.
 - A started instance doesn't grant anything: a workflow can only do what its subject may do.
 
+### Triggers (amended in Sprint 27)
+
+- **Schedules** (27.2): five-field cron expressions with a time zone, planned when dcdash
+  starts or the file changes; missed runs aren't repeated; no overlap unless allowed.
+- **Webhooks** (27.4): the secrets are in the configuration (`workflows.webhooks`, type
+  secret), not in the workflow files, which users with `definition:read` see. A request is
+  authenticated by the HMAC of its body (NetBox's format by default); one webhook can start
+  several workflows, each with a condition over the payload. There is no replay protection:
+  the senders (NetBox) don't sign a time.
+- **Events** (27.5): successful audit entries are the events, so every action that is
+  audited can trigger a workflow without a separate event model. They are delivered in
+  memory, in order, at most once; a workflow that must not miss anything adds a schedule.
+  The instance that caused an entry is in its details; the depth of a chain is kept in the
+  starter and limited by `workflows.max_event_depth`.
+
 ### Compensation
 
 As decided in W7, the designer decides. An action can name an undo action (`dns.record.create`

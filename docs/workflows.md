@@ -41,7 +41,9 @@ An instance runs **as the user who started it**. Before every action dcdash chec
 user's permissions as they are now, with the groups the user has in the directory now: a
 workflow can't do more than its starter may, and a user who loses a permission can't
 finish a running workflow with it. Every action writes its usual audit entry, with the
-instance ID in the details (`workflowInstance`).
+instance ID in the details (`workflowInstance`). Instances that start without a user (a
+schedule, a webhook, an event or an API token, see [Triggers](#triggers)) run as a role
+instead.
 
 **Diagram.** dcdash draws a workflow as a read-only diagram: the elements from left to right
 by their order in the flow, service tasks as boxes with their action, gateways as diamonds
@@ -1012,9 +1014,12 @@ The examples show patterns that the reference above describes one by one:
 | Timers, `after`, `poll.timeout` | 30 days |
 | Instance variables | 1 MiB per instance |
 | Expressions | 1000 nodes, a memory budget per evaluation |
-| Running instances | `workflows.max_instances` (200), per user `workflows.max_instances_per_user` (10) |
+| Running instances | `workflows.max_instances` (200), per user `workflows.max_instances_per_user` (10); the instances a workflow's triggers start (`workflow:<name>`) and those of an API token (`token:<name>`) count as one user each |
 | Steps per instance | `workflows.max_steps` (1000) |
 | Lifetime of an instance | `workflows.max_lifetime` (30 days) |
+| Chains of events | `workflows.max_event_depth` (3) |
+| Webhook request body | 1 MiB |
+| API token lifetime | 366 days |
 
 ## Example
 

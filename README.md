@@ -30,7 +30,8 @@ and every change is recorded in an audit log.
   VLANs, firewall aliases, NetBox, Proxmox guests, directory groups), as YAML files in a
   subset of BPMN, with forms, gateways, timers, retries and undo on failure; they run with the
   permissions of the user who starts them, can put buttons on the pages of dcdash and are
-  shown as a diagram. Example workflows are included.
+  shown as a diagram. Schedules, signed webhooks (e.g. from NetBox), events of dcdash and API
+  tokens start them without a user, as a role of their own. Example workflows are included.
 - English and German, light and dark mode.
 
 ## Getting started
