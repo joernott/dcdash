@@ -57,8 +57,9 @@ These apply to every task:
 | 23 | `sprint/23-bind-key-files` | BIND key files for TSIG; key material as secrets; graph display modes, full screen and PNG | v0.10.0 | done |
 | 24 | `sprint/24-workflow-engine` | Workflow engine: BPMN subset in YAML/JSON, action registry, persistent instances | v0.11.0 | in progress |
 | 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | in progress |
-| 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view, **v0.11.0** | v0.11.0 | planned |
-| 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events, **v0.12.0** | v0.12.0 | planned |
+| 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view | v0.11.0 | in progress |
+| 27 | `sprint/27-release-0.11` | Manual tests, documentation review and dependencies, **v0.11.0** | v0.11.0 | planned |
+| 28 | `sprint/28-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events, **v0.12.0** | v0.12.0 | planned |
 
 ---
 
@@ -890,7 +891,7 @@ changed decision amends the sprints.
   start variables. The hard-coded "Create" button and the creation wizard are removed and
   replaced by the shipped `create-guest` workflow in the slot `proxmox.cluster.toolbar`.
 - **Triggers (decided, W3):** besides the manual start (workflows page, UI slots): schedules,
-  API calls (webhooks) and dcdash events (Sprint 27).
+  API calls (webhooks) and dcdash events (Sprint 28).
 - **Service identity (decided, W9):** a workflow started by a schedule, a webhook or an event
   has no user. Its definition names a `run_as` role from the configuration; the actor in the
   audit log is `workflow:<name>` with the source `system` (like the scheduled backups,
@@ -1045,7 +1046,7 @@ changed decision amends the sprints.
 - [x] **25.9** Tests (validation in Go and in the browser, data sources, e2e of a workflow
   with forms) and documentation
 
-## Sprint 26 — Guest creation as a workflow, diagram, release v0.11.0
+## Sprint 26 — Guest creation as a workflow, diagram
 
 - [ ] **26.1** UI slots: the slot model (name, context, documented per slot), `ui` entries in
   workflow definitions (slot, label en/de, icon, condition), an API that returns the buttons
@@ -1064,24 +1065,31 @@ changed decision amends the sprints.
 - [ ] **26.4** Read-only diagram (SVG, layout like 22.1) of a workflow and of an instance's
   state (W6); list view as accessible alternative
 - [ ] **26.5** Remaining actions of the registry (all modules)
-- [ ] **26.6** Manual test of `create-guest` against the real Proxmox, NetBox, Kea and bind9;
-  documentation, `CHANGELOG.md`, dependency updates, tag `v0.11.0`
+- [ ] **26.6** Documentation of the sprint (`workflows.md`, user and admin guide, `CHANGELOG.md`);
+  no release: the workflow feature ships as a whole in v0.11.0 (Sprint 27)
 
-## Sprint 27 — Workflow triggers, release v0.12.0
+## Sprint 27 — Release v0.11.0
 
-- [ ] **27.1** Service identity: `run_as` role in workflow definitions, actor
+- [ ] **27.1** Manual test of `create-guest` and the example workflows against the real
+  Proxmox, NetBox, Kea and bind9
+- [ ] **27.2** Review of the documentation of the whole workflow feature (Sprints 24–26),
+  `CHANGELOG.md`, dependency updates, tag `v0.11.0`
+
+## Sprint 28 — Workflow triggers, release v0.12.0
+
+- [ ] **28.1** Service identity: `run_as` role in workflow definitions, actor
   `workflow:<name>` with the source `system`; `validate` rejects user tasks in workflows
   with non-manual triggers (W9)
-- [ ] **27.2** Schedules: cron expressions with time zone, no overlapping runs unless allowed,
+- [ ] **28.2** Schedules: cron expressions with time zone, no overlapping runs unless allowed,
   next and last run on the workflows page
-- [ ] **27.3** API tokens: create (by `root`, web interface and `dcdash token` CLI), bound to a
+- [ ] **28.3** API tokens: create (by `root`, web interface and `dcdash token` CLI), bound to a
   role and to the workflows they may start, stored hashed, expiry, revoke, audit of every use;
   `POST /api/v1/workflows/{name}/start` with a bearer token, input checked against the input
   schema
-- [ ] **27.4** Webhooks: per-workflow endpoints with an HMAC secret (for example NetBox
+- [ ] **28.4** Webhooks: per-workflow endpoints with an HMAC secret (for example NetBox
   webhooks), mapping of the payload to start variables by expressions
-- [ ] **27.5** Events: audit entries of successful actions published to subscribed
+- [ ] **28.5** Events: audit entries of successful actions published to subscribed
   workflows, with conditions; instance ID in events caused by workflows, depth limit
-- [ ] **27.6** Permissions and audit, tests (schedules, tokens, webhook signatures, event
+- [ ] **28.6** Permissions and audit, tests (schedules, tokens, webhook signatures, event
   loops), OpenAPI, documentation (`workflows.md`, security, configuration)
-- [ ] **27.7** `CHANGELOG.md`, dependency updates, tag `v0.12.0`
+- [ ] **28.7** `CHANGELOG.md`, dependency updates, tag `v0.12.0`
