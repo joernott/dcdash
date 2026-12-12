@@ -72,8 +72,8 @@ func serveAPI(t *testing.T, env *testEnv, sources FormSources) *apiTest {
 	return serveAPIOf(t, env, NewAPI(env.defs, env.e, sources))
 }
 
-// serveAPIOf serves an API of a test environment.
-func serveAPIOf(t *testing.T, env *testEnv, api *API) *apiTest {
+// serveAPIOf serves an API (or the editor) of a test environment.
+func serveAPIOf(t *testing.T, env *testEnv, api interface{ Register(*http.ServeMux) }) *apiTest {
 	t.Helper()
 	mux := http.NewServeMux()
 	api.Register(mux)

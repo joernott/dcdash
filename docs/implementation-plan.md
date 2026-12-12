@@ -1122,7 +1122,7 @@ download or copy the result and deploy it as before. Both editors need
 - [x] **28.1** Code editor component: CodeMirror 6 (MIT) with YAML highlighting, line numbers,
   search, lint markers, light and dark theme, keyboard and screen reader use; the `yaml`
   library (ISC) for the positions of elements; `NOTICE.md`
-- [ ] **28.2** Server check for the editor: `POST /api/v1/workflow-editor/check` with the
+- [x] **28.2** Server check for the editor: `POST /api/v1/workflow-editor/check` with the
   content returns the problems with their lines (the published schema, the parser, actions,
   forms, data sources, `run_as`, webhooks, called workflows) and the diagram;
   `GET /api/v1/workflow-editor/catalog` lists the actions with their input and output

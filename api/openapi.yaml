@@ -4223,6 +4223,59 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/workflow-editor/check:
+    post:
+      tags: [workflows]
+      operationId: checkWorkflowDraft
+      summary: Check a workflow draft
+      description: |
+        For designers with `workflow:*:definition:read` (task 28.2): checks a workflow file as
+        the workflow editor types it, without loading or storing it. First against the
+        published schema (docs/workflow.schema.json), then with the checks dcdash runs when
+        it loads the file: the parser, forms, data sources, actions, `run_as`, webhooks and
+        called workflows (the loaded ones, without one of the same name). Returns the problems
+        with their lines and, if dcdash can read the file, the diagram. Nothing is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkflowDraftRequest" }
+      responses:
+        "200":
+          description: The result of the check.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowDraftCheck" }
+        "400":
+          description: "invalid_request: the body or the name is invalid."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/workflow-editor/catalog:
+    get:
+      tags: [workflows]
+      operationId: getWorkflowEditorCatalog
+      summary: What the workflow editor offers
+      description: |
+        For designers with `workflow:*:definition:read` (task 28.2): the actions with their
+        input and output fields, the forms, roles (without root), webhooks, slots, data
+        sources and loaded workflows, for the dialogs of the workflow editor.
+      responses:
+        "200":
+          description: The catalog.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowEditorCatalog" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default:
+          $ref: "#/components/responses/Error"
+
   /api/v1/form-sources/{source}:
     get:
       tags: [workflows]
@@ -6794,6 +6847,76 @@ components:
         label: { $ref: "#/components/schemas/WorkflowText" }
         icon: { type: string, description: The name of a dcdash icon. }
         contexts: { type: array, items: { type: integer }, description: Indexes of the contexts the button is shown for. }
+    WorkflowDraftRequest:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        name:
+          type: string
+          pattern: "^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$"
+          description: The name of the workflow (its file name without extension); default draft.
+        content: { type: string, description: The workflow file (YAML or JSON). }
+    WorkflowDraftProblem:
+      type: object
+      required: [message, source]
+      properties:
+        line: { type: integer, minimum: 1, description: The line of the problem, if known. }
+        message: { type: string }
+        source:
+          type: string
+          enum: [schema, check]
+          description: schema (the published schema) or check (the checks of dcdash).
+    WorkflowDraftCheck:
+      type: object
+      required: [valid, problems]
+      properties:
+        valid: { type: boolean }
+        problems:
+          type: array
+          maxItems: 100
+          description: The problems by line; at most 100.
+          items: { $ref: "#/components/schemas/WorkflowDraftProblem" }
+        diagram:
+          allOf:
+            - $ref: "#/components/schemas/WorkflowDiagram"
+          description: The diagram, if dcdash could read the file (even with other problems).
+    WorkflowEditorField:
+      type: object
+      required: [name, type, optional]
+      properties:
+        name: { type: string }
+        type: { type: string, enum: [string, integer, number, boolean, array, object] }
+        optional: { type: boolean }
+        secret: { type: boolean, description: "The value is a secret (shown as [secret])." }
+    WorkflowEditorAction:
+      type: object
+      required: [id, description, input, output, idempotent]
+      properties:
+        id: { type: string, example: dns.record.create }
+        description: { type: string }
+        input: { type: array, items: { $ref: "#/components/schemas/WorkflowEditorField" } }
+        output: { type: array, items: { $ref: "#/components/schemas/WorkflowEditorField" } }
+        idempotent: { type: boolean }
+        undo: { type: string, description: The action that undoes this one. }
+    FormSourceSpec:
+      type: object
+      required: [name, description]
+      properties:
+        name: { type: string, example: switch.ports }
+        params: { type: array, items: { type: string } }
+        description: { type: string }
+    WorkflowEditorCatalog:
+      type: object
+      required: [actions, forms, roles, webhooks, workflows, slots, sources]
+      properties:
+        actions: { type: array, items: { $ref: "#/components/schemas/WorkflowEditorAction" } }
+        forms: { type: array, items: { type: string } }
+        roles: { type: array, items: { type: string } }
+        webhooks: { type: array, items: { type: string } }
+        workflows: { type: array, items: { type: string } }
+        slots: { type: array, items: { $ref: "#/components/schemas/WorkflowSlot" } }
+        sources: { type: array, items: { $ref: "#/components/schemas/FormSourceSpec" } }
     WorkflowFormPreviewRequest:
       type: object
       additionalProperties: false

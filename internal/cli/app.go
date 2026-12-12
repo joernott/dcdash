@@ -328,6 +328,12 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	a.runners = append(a.runners, events.Run)
 	a.routes = append(a.routes, workflow.NewAPI(workflows, engine, sources).WithScheduler(scheduler).WithTokens(tokens).
 		WithWebhooks(cfg.Workflows.Webhooks).Register)
+	// Workflow editor (task 28.2): checks drafts against the published schema and the loader.
+	editor, err := workflow.NewEditor(workflows, docs.WorkflowSchema)
+	if err != nil {
+		return nil, err
+	}
+	a.routes = append(a.routes, editor.Register)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
 	a.middleware = append(a.middleware,
 		httpx.ClientIPMiddleware(proxies), sessions.Middleware, authz.Middleware, session.CSRFExcept(auth.LoginPath, directories.ChangePasswordPath))

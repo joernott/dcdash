@@ -10,3 +10,9 @@ import "embed"
 //
 //go:embed *.md
 var FS embed.FS
+
+// WorkflowSchema is the published JSON schema of the workflow files; the workflow editor
+// checks drafts against it.
+//
+//go:embed workflow.schema.json
+var WorkflowSchema []byte

@@ -2874,6 +2874,53 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/workflow-editor/check': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Check a workflow draft
+     * @description For designers with `workflow:*:definition:read` (task 28.2): checks a workflow file as
+     *     the workflow editor types it, without loading or storing it. First against the
+     *     published schema (docs/workflow.schema.json), then with the checks dcdash runs when
+     *     it loads the file: the parser, forms, data sources, actions, `run_as`, webhooks and
+     *     called workflows (the loaded ones, without one of the same name). Returns the problems
+     *     with their lines and, if dcdash can read the file, the diagram. Nothing is audited.
+     */
+    post: operations['checkWorkflowDraft']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/workflow-editor/catalog': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * What the workflow editor offers
+     * @description For designers with `workflow:*:definition:read` (task 28.2): the actions with their
+     *     input and output fields, the forms, roles (without root), webhooks, slots, data
+     *     sources and loaded workflows, for the dialogs of the workflow editor.
+     */
+    get: operations['getWorkflowEditorCatalog']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/form-sources/{source}': {
     parameters: {
       query?: never
@@ -5083,6 +5130,62 @@ export interface components {
       icon?: string
       /** @description Indexes of the contexts the button is shown for. */
       contexts: number[]
+    }
+    WorkflowDraftRequest: {
+      /** @description The name of the workflow (its file name without extension); default draft. */
+      name?: string
+      /** @description The workflow file (YAML or JSON). */
+      content: string
+    }
+    WorkflowDraftProblem: {
+      /** @description The line of the problem */
+      line?: number
+      message: string
+      /**
+       * @description schema (the published schema) or check (the checks of dcdash).
+       * @enum {string}
+       */
+      source: 'schema' | 'check'
+    }
+    WorkflowDraftCheck: {
+      valid: boolean
+      /** @description The problems by line; at most 100. */
+      problems: components['schemas']['WorkflowDraftProblem'][]
+      /** @description The diagram, if dcdash could read the file (even with other problems). */
+      diagram?: components['schemas']['WorkflowDiagram']
+    }
+    WorkflowEditorField: {
+      name: string
+      /** @enum {string} */
+      type: 'string' | 'integer' | 'number' | 'boolean' | 'array' | 'object'
+      optional: boolean
+      /** @description The value is a secret (shown as [secret]). */
+      secret?: boolean
+    }
+    WorkflowEditorAction: {
+      /** @example dns.record.create */
+      id: string
+      description: string
+      input: components['schemas']['WorkflowEditorField'][]
+      output: components['schemas']['WorkflowEditorField'][]
+      idempotent: boolean
+      /** @description The action that undoes this one. */
+      undo?: string
+    }
+    FormSourceSpec: {
+      /** @example switch.ports */
+      name: string
+      params?: string[]
+      description: string
+    }
+    WorkflowEditorCatalog: {
+      actions: components['schemas']['WorkflowEditorAction'][]
+      forms: string[]
+      roles: string[]
+      webhooks: string[]
+      workflows: string[]
+      slots: components['schemas']['WorkflowSlot'][]
+      sources: components['schemas']['FormSourceSpec'][]
     }
     WorkflowFormPreviewRequest: {
       /** @description The form file (YAML or JSON). */
@@ -10546,6 +10649,65 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      default: components['responses']['Error']
+    }
+  }
+  checkWorkflowDraft: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkflowDraftRequest']
+      }
+    }
+    responses: {
+      /** @description The result of the check. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowDraftCheck']
+        }
+      }
+      /** @description invalid_request: the body or the name is invalid. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      default: components['responses']['Error']
+    }
+  }
+  getWorkflowEditorCatalog: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The catalog. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowEditorCatalog']
         }
       }
       401: components['responses']['Unauthorized']
