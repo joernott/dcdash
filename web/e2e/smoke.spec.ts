@@ -2,7 +2,7 @@
 // Smoke test of the real server with the built frontend: login with TOTP
 // enrollment, overview, permissions, admin views, theme and language.
 // Runs in order (playwright.config.ts): alice enrolls in the first test.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, request, test, type Page } from '@playwright/test'
 
 import { expectAccessible } from './a11y'
 import { totp } from './totp'
@@ -60,6 +60,55 @@ test('root enrolls TOTP at the first login and sees everything', async ({ page }
   await expect(page.getByText('this session')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Reset authenticator app' })).toBeVisible()
   await expectAccessible(page, 'sessions')
+
+  // API tokens (task 27.3): root creates one, a script uses it, root revokes it. The
+  // starts are refused before they do anything (the success is covered by the Go tests).
+  await nav.getByRole('link', { name: 'API tokens' }).click()
+  await expect(page.getByRole('heading', { name: 'API tokens', level: 1 })).toBeVisible()
+  await expect(page.getByText('No API tokens')).toBeVisible()
+  await page.getByLabel('Name', { exact: true }).fill('e2e-ci')
+  await page.getByLabel('Role').selectOption('dns-editor')
+  await page.getByRole('checkbox', { name: /Add a DNS record/ }).check()
+  await expectAccessible(page, 'API tokens')
+  await page.getByRole('button', { name: 'Create token' }).click()
+  const dialog = page.getByRole('dialog', { name: 'The token e2e-ci' })
+  const secret = (await dialog.locator('[data-secret]').textContent())!.trim()
+  expect(secret).toMatch(/^dcd_[0-9a-f]{16}_/)
+  await expectAccessible(page, 'API token secret')
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  const row = page.getByRole('row').filter({ hasText: 'e2e-ci' })
+  await expect(row).toContainText('dns-editor')
+  await expect(row).toContainText('e2e-dns')
+  await expect(row).toContainText('valid')
+  await page.screenshot({ path: '../.e2e/screenshots/api-tokens.png', fullPage: true })
+
+  const script = await request.newContext({ ignoreHTTPSErrors: true })
+  const start = (workflow: string, input: object) =>
+    script.post(new URL(`/api/v1/workflows/${workflow}/start`, page.url()).href, {
+      headers: { Authorization: `Bearer ${secret}` },
+      data: { input },
+    })
+  let res = await start('e2e-dns', { name: 'token-e2e' })
+  expect(res.status()).toBe(400)
+  expect((await res.json()).error.code).toBe('invalid_input')
+  res = await start('e2e-forms', {})
+  expect(res.status()).toBe(404)
+  await expect(row).toContainText('valid')
+
+  await row.getByRole('button', { name: 'Revoke e2e-ci' }).click()
+  await page
+    .getByRole('dialog', { name: 'Revoke the token' })
+    .getByRole('button', { name: 'Revoke' })
+    .click()
+  await expect(page.getByText('The token e2e-ci was revoked.')).toBeVisible()
+  await expect(row).toContainText('revoked')
+  res = await start('e2e-dns', { name: 'token-e2e', address: '192.0.2.99' })
+  expect(res.status()).toBe(401)
+  await script.dispose()
+
+  await nav.getByRole('link', { name: 'Audit log' }).click()
+  await expect(page.getByRole('cell', { name: 'api_token.revoke' }).first()).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'api_token.use' }).first()).toBeVisible()
 })
 
 test('theme and language follow the user to the next login', async ({ page }) => {

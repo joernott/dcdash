@@ -13,6 +13,7 @@ import (
 
 	"github.com/joernott/dcdash/docs"
 	"github.com/joernott/dcdash/internal/action"
+	"github.com/joernott/dcdash/internal/apitoken"
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
 	"github.com/joernott/dcdash/internal/backup"
@@ -301,14 +302,32 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	registerFormSources(sources, formSourceDeps{dns: dnsSvc, dhcp: dhcpSvc, switches: switchSvc, firewalls: firewallSvc,
 		netbox: nb, proxmox: pve, directories: dirSvc, projects: projects})
 	a.routes = append(a.routes, sources.RegisterRoutes)
-	workflows := workflow.New(cfg.Workflows, actions, sources.Specs(), log)
+	roleNames := []string{}
+	for _, r := range roles.Roles() {
+		roleNames = append(roleNames, r.Name)
+	}
+	workflows := workflow.New(cfg.Workflows, actions, sources.Specs(), roleNames, log)
 	a.runners = append(a.runners, workflows.Run)
 	// The engine (tasks 24.6, 24.7) runs the instances as their starters, with the groups
 	// they have in the directory now.
-	engine := workflow.NewEngine(cfg.Workflows, workflows, actions, workflow.NewDirectoryIdentity(directory, roles),
+	// API tokens (task 27.3) start workflows as their role while they are valid.
+	tokens := apitoken.NewStore(st.DB())
+	tokenRoles := func() []string {
+		return slices.DeleteFunc(slices.Clone(roleNames), func(n string) bool { return n == rbac.RootRole })
+	}
+	a.routes = append(a.routes, apitoken.NewAPI(tokens, tokenRoles, auditLog).Register)
+	engine := workflow.NewEngine(cfg.Workflows, workflows, actions, workflow.NewDirectoryIdentity(directory, roles).WithTokens(tokens.Check),
 		workflow.NewSQLStore(st.DB(), kr), auditLog, log)
 	a.runners = append(a.runners, engine.Run)
-	a.routes = append(a.routes, workflow.NewAPI(workflows, engine, sources).Register)
+	// Schedules (task 27.2) start their workflows as the role run_as.
+	scheduler := workflow.NewScheduler(workflows, engine, log)
+	a.runners = append(a.runners, scheduler.Run)
+	// Events (task 27.5): successful audit entries start the workflows that subscribe to them.
+	events := workflow.NewEvents(workflows, engine, cfg.Workflows.MaxEventDepth, log)
+	auditLog.OnEntry(events.Publish)
+	a.runners = append(a.runners, events.Run)
+	a.routes = append(a.routes, workflow.NewAPI(workflows, engine, sources).WithScheduler(scheduler).WithTokens(tokens).
+		WithWebhooks(cfg.Workflows.Webhooks).Register)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
 	a.middleware = append(a.middleware,
 		httpx.ClientIPMiddleware(proxies), sessions.Middleware, authz.Middleware, session.CSRFExcept(auth.LoginPath, directories.ChangePasswordPath))

@@ -59,11 +59,35 @@ All notable changes to dcdash are listed here. The format follows
   DHCP reservations, `new-project` creates a directory group, a NetBox tag and a VLAN,
   `onboard-hardware` puts a device's switch port into the VLAN of its purpose and adds its
   reservation, DNS record and firewall alias entry.
+- Workflows: `run_as` names the role that instances started by a trigger run as; their actor
+  in the audit log is `workflow:<name>` with the source `system`. Such workflows can't have
+  user tasks.
+- Workflow schedules: `triggers` with a cron expression, a time zone and start variables
+  start a workflow as its `run_as` role; a run is skipped while the last one runs unless
+  `overlap: true`. The Workflows page shows the next and the last run.
+- Workflow webhooks: `workflows.webhooks` configures endpoints `POST /api/v1/webhooks/<name>`
+  whose requests are signed with an HMAC of the body (NetBox's `X-Hook-Signature` by
+  default, also GitHub style). A trigger `webhook:` starts the workflow as its `run_as` role
+  if its condition `when` holds, with the start variables mapped from `payload` and
+  `headers`. Every request is audited (`webhook.receive`).
+- Workflow events: a trigger `event:` starts the workflow when a matching successful audit
+  entry is written (`dns.record.create`, or a prefix like `dns.*`), with a condition and
+  start variables mapped from `event`. Events caused by a workflow name its instance;
+  `workflows.max_event_depth` (default 3) limits chains of workflows started by events.
+- API tokens: `root` creates tokens bound to a role and to workflows, on the new page
+  **API tokens** or with `dcdash token create|list|revoke`. Scripts start those workflows
+  with `POST /api/v1/workflows/{name}/start` and `Authorization: Bearer <token>`; the
+  instances run as the token's role. Tokens are stored hashed, expire, can be revoked and
+  every use is audited (`api_token.use`).
 
 ### Changed
 
+- Roles may have no groups: such a role is given to no user and is meant for `run_as`.
 - Proxmox: "Create" on the page of a cluster starts the workflow `create-guest` instead of
   the creation wizard. The NetBox hints of the wizard (VLAN names, free addresses) are gone.
+- Dependencies: lego 5.10.2, vue-i18n 11.4.29, vue-router 5.7.1; for development and tests
+  Playwright 1.66, ESLint 10.17 and jsdom 31.2. TypeScript stays at 6.0; the major update
+  to 7.0 is left for a later release.
 
 ### Removed
 

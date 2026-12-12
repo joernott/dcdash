@@ -8,12 +8,15 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/rs/zerolog/hlog"
 
+	"github.com/joernott/dcdash/internal/apitoken"
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/formsource"
 	"github.com/joernott/dcdash/internal/httpx"
 	"github.com/joernott/dcdash/internal/rbac"
@@ -50,9 +53,29 @@ type FormSources interface {
 
 // API serves the workflows and their instances (task 24.9).
 type API struct {
-	defs    Loaded
-	engine  *Engine
-	sources FormSources
+	defs      Loaded
+	engine    *Engine
+	sources   FormSources
+	scheduler *Scheduler
+	tokens    Tokens
+	webhooks  map[string]config.Webhook
+}
+
+// Tokens verifies API tokens (apitoken.Store).
+type Tokens interface {
+	Verify(ctx context.Context, bearer string) (apitoken.Token, error)
+}
+
+// WithTokens accepts starts with API tokens (task 27.3).
+func (a *API) WithTokens(t Tokens) *API {
+	a.tokens = t
+	return a
+}
+
+// WithScheduler shows the next runs of the schedules (task 27.2).
+func (a *API) WithScheduler(s *Scheduler) *API {
+	a.scheduler = s
+	return a
 }
 
 // NewAPI returns the API of the loaded workflows and the engine; sources may be nil (forms
@@ -76,6 +99,8 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/workflows", a.handleList)
 	mux.HandleFunc("GET /api/v1/workflows/{name}", a.handleGet)
 	mux.HandleFunc("POST /api/v1/workflows/{name}/instances", a.handleStart)
+	mux.HandleFunc("POST /api/v1/workflows/{name}/start", a.handleTokenStart)
+	mux.HandleFunc("POST /api/v1/webhooks/{name}", a.handleWebhook)
 	mux.HandleFunc("GET /api/v1/workflow-instances", a.handleInstances)
 	mux.HandleFunc("GET /api/v1/workflow-instances/{id}", a.handleInstance)
 	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/retry", a.handleRetry)
@@ -143,6 +168,60 @@ type DefinitionInfo struct {
 	Input    map[string]any `json:"input,omitempty"`
 	CanStart bool           `json:"canStart"`
 	CanRead  bool           `json:"canRead"`
+	// RunAs is the role of the triggers, Triggers the triggers with their runs (Sprint 27).
+	RunAs    string        `json:"runAs,omitempty"`
+	Triggers []TriggerInfo `json:"triggers,omitempty"`
+}
+
+// TriggerInfo describes a trigger of a workflow.
+type TriggerInfo struct {
+	Kind     string `json:"kind"`
+	Schedule string `json:"schedule,omitempty"`
+	Timezone string `json:"timezone,omitempty"`
+	Overlap  bool   `json:"overlap,omitempty"`
+	// Webhook names the webhook, Event the audit action (task 27.5), When the condition
+	// of either.
+	Webhook string `json:"webhook,omitempty"`
+	Event   string `json:"event,omitempty"`
+	When    string `json:"when,omitempty"`
+	// Next is the next planned run of a schedule, Last the start of the last instance that
+	// a trigger of this kind started.
+	Next *time.Time `json:"next,omitempty"`
+	Last *time.Time `json:"last,omitempty"`
+}
+
+// triggers returns the triggers of a workflow with their next and last runs.
+func (a *API) triggers(ctx context.Context, d *Definition) []TriggerInfo {
+	if len(d.Triggers) == 0 {
+		return nil
+	}
+	var next map[int]time.Time
+	if a.scheduler != nil {
+		next = a.scheduler.Next(d.Name)
+	}
+	last := map[string]time.Time{}
+	if l, err := a.engine.List(ctx, Filter{Workflow: d.Name, Starter: SystemStarter(d).Username, Limit: 100}); err == nil {
+		for _, inst := range l {
+			if k := inst.Starter.Trigger; k != "" && last[k].IsZero() {
+				last[k] = inst.Started
+			}
+		}
+	}
+	out := make([]TriggerInfo, 0, len(d.Triggers))
+	for i := range d.Triggers {
+		t := &d.Triggers[i]
+		ti := TriggerInfo{Kind: t.Kind(), Schedule: t.Schedule, Timezone: t.Timezone, Overlap: t.Overlap, Webhook: t.Webhook, Event: t.Event, When: t.When}
+		if n, ok := next[i]; ok && !n.IsZero() {
+			n = n.UTC()
+			ti.Next = &n
+		}
+		if l, ok := last[ti.Kind]; ok {
+			l = l.UTC()
+			ti.Last = &l
+		}
+		out = append(out, ti)
+	}
+	return out
 }
 
 // DefinitionDetail is a workflow with the content of its file (definition:read only).
@@ -159,7 +238,7 @@ type DefinitionDetail struct {
 
 func info(subj *rbac.Subject, d *Definition) DefinitionInfo {
 	return DefinitionInfo{Name: d.Name, Title: d.Title, Description: d.Description, Version: d.Hash,
-		Modified: d.ModTime.UTC(), Input: d.Input, CanStart: canStart(subj, d.Name), CanRead: canRead(subj, d.Name)}
+		Modified: d.ModTime.UTC(), Input: d.Input, CanStart: canStart(subj, d.Name), CanRead: canRead(subj, d.Name), RunAs: d.RunAs}
 }
 
 func (a *API) handleList(w http.ResponseWriter, r *http.Request) {
@@ -170,6 +249,7 @@ func (a *API) handleList(w http.ResponseWriter, r *http.Request) {
 	out := []DefinitionInfo{}
 	for _, d := range a.defs.Definitions() {
 		if i := info(subj, d); i.CanStart || i.CanRead {
+			i.Triggers = a.triggers(r.Context(), d)
 			out = append(out, i)
 		}
 	}
@@ -198,6 +278,7 @@ func (a *API) handleGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := DefinitionDetail{DefinitionInfo: info(subj, d)}
+	out.Triggers = a.triggers(r.Context(), d)
 	if f, ok := d.StartForm(); ok {
 		out.StartForm = f
 	}
@@ -241,6 +322,76 @@ func (a *API) handleStart(w http.ResponseWriter, r *http.Request) {
 		a.writeError(w, r, err)
 		return
 	}
+	httpx.WriteJSON(w, http.StatusCreated, withoutSecrets(inst))
+}
+
+// TokenStartBody is the body of POST /api/v1/workflows/{name}/start.
+type TokenStartBody struct {
+	Input map[string]any `json:"input"`
+}
+
+// handleTokenStart starts a workflow with an API token (task 27.3): the instance runs as
+// the token's role. Every use is audited.
+func (a *API) handleTokenStart(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	base := audit.FromRequest(r, "", "", "")
+	base.Actor, base.ActorSource = "", audit.SourceToken
+	fail := func(status int, code, msg string, tok apitoken.Token, result string) {
+		e := base
+		if e.Actor = tok.Actor(); tok.Name == "" {
+			e.Actor, e.ActorSource = "", audit.SourceAnonymous
+		}
+		a.engine.audit.RecordFor(r.Context(), e, apitoken.AuditUse, name, result, map[string]any{"error": msg, "workflow": name})
+		httpx.WriteError(w, status, code, msg)
+	}
+	bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if a.tokens == nil || !ok {
+		fail(http.StatusUnauthorized, "not_authenticated", "an API token is required (Authorization: Bearer)", apitoken.Token{}, audit.ResultDenied)
+		return
+	}
+	tok, err := a.tokens.Verify(r.Context(), strings.TrimSpace(bearer))
+	if err != nil {
+		if !errors.Is(err, apitoken.ErrInvalid) {
+			hlog.FromRequest(r).Error().Err(err).Msg("cannot verify an API token")
+			httpx.WriteError(w, http.StatusInternalServerError, "internal", "internal error")
+			return
+		}
+		fail(http.StatusUnauthorized, "invalid_token", "invalid, revoked or expired API token", tok, audit.ResultDenied)
+		return
+	}
+	base.Actor = tok.Actor()
+	d, loaded := a.defs.Get(name)
+	if !tok.Allows(name) || !loaded {
+		fail(http.StatusNotFound, "not_found", "the token may not start this workflow, or it doesn't exist", tok, audit.ResultDenied)
+		return
+	}
+	var body TokenStartBody
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		fail(http.StatusBadRequest, "invalid_request", err.Error(), tok, audit.ResultFailure)
+		return
+	}
+	starter := Starter{Username: tok.Actor(), Source: audit.SourceToken, Role: tok.Role, Trigger: TriggerAPI}
+	var sources form.Sources
+	if _, ok := d.StartForm(); ok {
+		subj, err := a.engine.Subject(r.Context(), starter)
+		if err != nil {
+			fail(http.StatusForbidden, "forbidden", err.Error(), tok, audit.ResultDenied)
+			return
+		}
+		if sources = a.sourcesFor(subj); sources == nil {
+			sources = func(context.Context, string, map[string]string) ([]any, error) { return nil, nil }
+		}
+	}
+	inst, err := a.engine.Start(r.Context(), StartRequest{Workflow: name, Input: body.Input, Sources: sources, Starter: starter,
+		Audit: base, Details: map[string]any{"token": tok.ID}})
+	if err != nil {
+		e := base
+		a.engine.audit.RecordFor(r.Context(), e, apitoken.AuditUse, name, audit.ResultFailure, map[string]any{"error": err.Error(), "workflow": name})
+		a.writeError(w, r, err)
+		return
+	}
+	a.engine.audit.RecordFor(r.Context(), base, apitoken.AuditUse, name, audit.ResultSuccess,
+		map[string]any{"workflow": name, "workflowInstance": inst.ID})
 	httpx.WriteJSON(w, http.StatusCreated, withoutSecrets(inst))
 }
 

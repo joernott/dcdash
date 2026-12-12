@@ -204,7 +204,29 @@ call the same code, so permission checks and audit entries exist once. Long-runn
 - **Started by a trigger** (W9, Sprint 27): the definition names a `run_as` role; the actor in
   the audit log is `workflow:<name>` with the source `system`. Such workflows can't contain
   user tasks.
+- **Started with an API token** (amended in Sprint 27, task 27.3): a token is a service
+  account. It is bound to a role (not `root`) and to the workflows it may start; the
+  instance runs as the token's role with the actor `token:<name>` and the source `token`,
+  not as the workflow's `run_as`. So one workflow can be started by several tokens with
+  different permissions, and `run_as` stays the identity of schedules, webhooks and events.
+  Workflows with user tasks can't be started with a token. The token is checked again before
+  every action: a revoked or expired token stops its instances with `forbidden`.
 - A started instance doesn't grant anything: a workflow can only do what its subject may do.
+
+### Triggers (amended in Sprint 27)
+
+- **Schedules** (27.2): five-field cron expressions with a time zone, planned when dcdash
+  starts or the file changes; missed runs aren't repeated; no overlap unless allowed.
+- **Webhooks** (27.4): the secrets are in the configuration (`workflows.webhooks`, type
+  secret), not in the workflow files, which users with `definition:read` see. A request is
+  authenticated by the HMAC of its body (NetBox's format by default); one webhook can start
+  several workflows, each with a condition over the payload. There is no replay protection:
+  the senders (NetBox) don't sign a time.
+- **Events** (27.5): successful audit entries are the events, so every action that is
+  audited can trigger a workflow without a separate event model. They are delivered in
+  memory, in order, at most once; a workflow that must not miss anything adds a schedule.
+  The instance that caused an entry is in its details; the depth of a chain is kept in the
+  starter and limited by `workflows.max_event_depth`.
 
 ### Compensation
 
@@ -236,7 +258,9 @@ The actions write their own entries as before, with the instance ID in the detai
 - The LDAP group lookup adds directory queries for running instances (at most one per user
   every 5 minutes).
 - New Go dependencies: `expr-lang/expr` (MIT) and a JSON Schema validator
-  (`santhosh-tekuri/jsonschema`, Apache 2.0), both compatible with the GPLv3.
+  (`santhosh-tekuri/jsonschema`, Apache 2.0), both compatible with the GPLv3; for the
+  schedules of Sprint 27 the cron parser `robfig/cron/v3` (MIT), whose scheduler isn't
+  used. The binary embeds the time zone database (`time/tzdata`) for the container image.
 - BPMN tools can't open the files; the diagram is drawn by dcdash (W6, 26.4).
 
 ## Amendment: polling (task 24.5, 2026-12-11)

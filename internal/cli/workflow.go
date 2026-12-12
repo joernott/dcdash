@@ -39,7 +39,7 @@ func newWorkflowCommand(configPath *string) *cobra.Command {
 			"callActivity are looked up among the checked files; when single files are given,\n" +
 			"a missing one is only a warning.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			paths, onlyDirs, configForms, err := workflowPaths(*configPath, args)
+			paths, onlyDirs, configForms, configured, err := workflowPaths(*configPath, args)
 			if err != nil {
 				return err
 			}
@@ -65,6 +65,12 @@ func newWorkflowCommand(configPath *string) *cobra.Command {
 			}
 			defs, actionErrs := workflow.CheckActions(defs, actionSpecs())
 			errs = append(errs, actionErrs...)
+			if configured != nil {
+				var roleErrs, hookErrs []error
+				defs, roleErrs = workflow.CheckRunAs(defs, configured.roles)
+				defs, hookErrs = workflow.CheckWebhooks(defs, configured.webhooks)
+				errs = append(append(errs, roleErrs...), hookErrs...)
+			}
 			_, callErrs := workflow.CheckCalls(defs, false)
 			for _, err := range errs {
 				fmt.Fprintln(errOut, "Error:", err)
@@ -111,21 +117,30 @@ func actionSpecs() action.Specs {
 }
 
 // workflowPaths returns the files to check: those of the arguments (directories are
-// listed), or of workflows.dir with workflows.forms_dir as formsDir. onlyDirs is false if a
-// single file was given.
-func workflowPaths(configPath string, args []string) (paths []string, onlyDirs bool, formsDir string, err error) {
+// listed), or of workflows.dir with workflows.forms_dir as formsDir and the configured roles
+// for run_as (nil with arguments). onlyDirs is false if a single file was given.
+// configuredNames are the roles and webhooks of the configuration that workflows may name.
+type configuredNames struct {
+	roles, webhooks []string
+}
+
+func workflowPaths(configPath string, args []string) (paths []string, onlyDirs bool, formsDir string, configured *configuredNames, err error) {
 	if len(args) == 0 {
 		cfg, _, err := config.Load(configPath)
 		if err != nil {
-			return nil, false, "", err
+			return nil, false, "", nil, err
 		}
 		args, formsDir = []string{cfg.Workflows.Dir}, cfg.Workflows.FormsDir
+		configured = &configuredNames{roles: []string{}, webhooks: cfg.Workflows.WebhookNames()}
+		for _, r := range cfg.Roles {
+			configured.roles = append(configured.roles, r.Name)
+		}
 	}
 	onlyDirs = true
 	for _, a := range args {
 		info, err := os.Stat(a)
 		if err != nil {
-			return nil, false, "", err
+			return nil, false, "", nil, err
 		}
 		if !info.IsDir() {
 			paths, onlyDirs = append(paths, a), false
@@ -133,11 +148,11 @@ func workflowPaths(configPath string, args []string) (paths []string, onlyDirs b
 		}
 		files, err := workflow.Files(a)
 		if err != nil {
-			return nil, false, "", err
+			return nil, false, "", nil, err
 		}
 		paths = append(paths, files...)
 	}
-	return paths, onlyDirs, formsDir, nil
+	return paths, onlyDirs, formsDir, configured, nil
 }
 
 // usesForms reports whether a workflow has a form on its start event or a user task.

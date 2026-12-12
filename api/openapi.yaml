@@ -447,6 +447,81 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/admin/api-tokens:
+    get:
+      tags: [admin]
+      operationId: listAPITokens
+      summary: List the API tokens
+      description: Root only (task 27.3). The secrets are never returned; newest first.
+      responses:
+        "200":
+          description: The tokens and the roles a new token may be bound to (all but root).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APITokenList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [admin]
+      operationId: createAPIToken
+      summary: Create an API token
+      description: |
+        Root only. The secret is returned once and only its SHA-256 hash is stored.
+        Audited as `api_token.create`.
+      security:
+        - { session: [], csrf: [] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/APITokenCreate" }
+      responses:
+        "201":
+          description: The token with its secret.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APITokenCreated" }
+        "400":
+          description: "Invalid name, role, workflows or lifetime (invalid_input)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "A token with this name exists (conflict)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/admin/api-tokens/{id}:
+    delete:
+      tags: [admin]
+      operationId: revokeAPIToken
+      summary: Revoke an API token
+      description: |
+        Root only. The token can't start workflows any more, and its running instances
+        stop with an incident at their next action. Audited as `api_token.revoke`.
+      security:
+        - { session: [], csrf: [] }
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string }, description: The ID or the name of the token. }
+      responses:
+        "200":
+          description: The revoked token.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/APIToken" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default:
+          $ref: "#/components/responses/Error"
+
   /api/v1/admin/sessions:
     get:
       tags: [admin]
@@ -3813,6 +3888,105 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/workflows/{name}/start:
+    post:
+      tags: [workflows]
+      operationId: startWorkflowWithToken
+      summary: Start a workflow with an API token
+      description: |
+        For scripts and CI (task 27.3): authenticated with an API token instead of a session.
+        The instance runs as the token's role (starter `token:<name>`, source `token`, trigger
+        `api`); the workflow's `run_as` doesn't apply. The token must list the workflow, and
+        the workflow can't have user tasks. A start form is checked with the data sources the
+        token's role may read. Every attempt is audited as `api_token.use`.
+      security:
+        - { apiToken: [] }
+      parameters:
+        - $ref: "#/components/parameters/WorkflowName"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkflowTokenStart" }
+      responses:
+        "201":
+          description: The instance.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowInstance" }
+        "400":
+          description: "Invalid request (invalid_request), or input that doesn't match the input schema or start form, or a workflow with user tasks (invalid_input)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401":
+          description: "No token (not_authenticated), or an invalid, revoked or expired one (invalid_token)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "404":
+          description: "The token may not start the workflow, or it doesn't exist (not_found)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "429":
+          description: "Too many running instances (limit)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/webhooks/{name}:
+    post:
+      tags: [workflows]
+      operationId: receiveWebhook
+      summary: Receive a webhook
+      description: |
+        For other systems, e.g. NetBox (task 27.4). `name` is a webhook of
+        `workflows.webhooks`; the request is authenticated by the HMAC of its body in the
+        configured header (default `X-Hook-Signature`, HMAC-SHA512 in hex, as NetBox sends it).
+        Every workflow with a trigger on this webhook whose `when` holds starts as its
+        `run_as` role, with the input mapped from the payload. Audited as `webhook.receive`;
+        each start as `workflow.start` with the actor `workflow:<name>`.
+      security: []
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: X-Hook-Signature, in: header, schema: { type: string }, description: "The HMAC of the body (the header name, hash and prefix are configurable)." }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { description: Any JSON value; the expressions see it as payload. }
+      responses:
+        "202":
+          description: The instances started and the workflows that didn't start.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookResult" }
+        "400":
+          description: "The body is not JSON (invalid_request)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401":
+          description: "A missing or wrong signature (invalid_signature)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "404":
+          description: "No such webhook (not_found)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "413":
+          description: "The body is larger than 1 MiB (too_large)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        default:
+          $ref: "#/components/responses/Error"
+
   /api/v1/workflow-instances:
     get:
       tags: [workflows]
@@ -4082,6 +4256,12 @@ paths:
 
 components:
   securitySchemes:
+    apiToken:
+      type: http
+      scheme: bearer
+      description: |
+        An API token (dcd_<id>_<secret>), created by root in the web UI or with
+        `dcdash token create`. Only for POST /api/v1/workflows/{name}/start.
     session:
       type: apiKey
       in: cookie
@@ -6330,6 +6510,25 @@ components:
         input: { type: object, additionalProperties: true, description: JSON Schema of the start variables. }
         canStart: { type: boolean }
         canRead: { type: boolean }
+        runAs: { type: string, description: The role that instances started by a trigger run as. }
+        triggers:
+          type: array
+          items: { $ref: "#/components/schemas/WorkflowTrigger" }
+
+    WorkflowTrigger:
+      type: object
+      description: A trigger that starts the workflow without a user (Sprint 27).
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [schedule, webhook, event] }
+        schedule: { type: string, description: Cron expression (minute, hour, day of month, month, day of week). }
+        timezone: { type: string, description: Time zone of the schedule; empty is the time zone of the server. }
+        overlap: { type: boolean, description: A run may start while an instance of the last one hasn't ended. }
+        webhook: { type: string, description: "The webhook of workflows.webhooks (POST /api/v1/webhooks/{name})." }
+        event: { type: string, description: "The audit action of an event trigger; a trailing * matches a prefix." }
+        when: { type: string, description: The condition of a webhook or event trigger. }
+        next: { type: string, format: date-time, description: The next planned run of a schedule. }
+        last: { type: string, format: date-time, description: The start of the last instance that a trigger of this kind started. }
 
     WorkflowDetail:
       allOf:
@@ -6398,9 +6597,76 @@ components:
       type: object
       required: [username, source]
       properties:
-        username: { type: string }
+        username: { type: string, description: "The user, workflow:<name> for an instance a trigger started, or token:<name> for one an API token started." }
         displayName: { type: string }
-        source: { type: string }
+        source: { type: string, description: "ldap, local, system for an instance a trigger started, or token." }
+        role: { type: string, description: "The role an unattended instance runs as: the workflow's run_as, or the API token's role." }
+        trigger: { type: string, description: "The kind of trigger that started the instance: schedule, webhook, event or api." }
+        depth: { type: integer, description: "The place of an instance started by an event in a chain of events: 1 if a user's instance (or no instance) caused the event." }
+
+    WebhookResult:
+      type: object
+      required: [started, failed]
+      properties:
+        started:
+          type: array
+          items:
+            type: object
+            required: [workflow, instance]
+            properties:
+              workflow: { type: string }
+              instance: { type: string }
+        failed:
+          type: array
+          description: Workflows whose condition or input mapping failed, or whose start was refused.
+          items:
+            type: object
+            required: [workflow, error]
+            properties:
+              workflow: { type: string }
+              error: { type: string }
+
+    WorkflowTokenStart:
+      type: object
+      properties:
+        input: { type: object, additionalProperties: true, description: The start variables. }
+
+    APIToken:
+      type: object
+      required: [id, name, role, workflows, created, createdBy, expires]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        role: { type: string, description: The role the instances run as. }
+        workflows: { type: array, items: { type: string }, description: The workflows the token may start. }
+        created: { type: string, format: date-time }
+        createdBy: { type: string }
+        expires: { type: string, format: date-time }
+        revoked: { type: string, format: date-time }
+        lastUsed: { type: string, format: date-time }
+
+    APITokenList:
+      type: object
+      required: [tokens, roles]
+      properties:
+        tokens: { type: array, items: { $ref: "#/components/schemas/APIToken" } }
+        roles: { type: array, items: { type: string }, description: The roles a new token may be bound to. }
+
+    APITokenCreate:
+      type: object
+      required: [name, role, workflows]
+      properties:
+        name: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,63}$", description: "Lower case letters, digits, dashes and underscores." }
+        role: { type: string }
+        workflows: { type: array, items: { type: string } }
+        days: { type: integer, minimum: 1, maximum: 366, default: 90, description: The lifetime in days. }
+
+    APITokenCreated:
+      type: object
+      required: [token, secret]
+      properties:
+        token: { $ref: "#/components/schemas/APIToken" }
+        secret: { type: string, description: Shown only once. }
 
     WorkflowInstance:
       type: object

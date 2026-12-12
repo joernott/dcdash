@@ -11,6 +11,8 @@ export interface NavItem {
   permission?: string
   /** Shown only with at least `module.action` on any instance of the module. */
   module?: { name: string; action: Action }
+  /** Shown only to the root role. */
+  root?: boolean
 }
 
 /**
@@ -38,6 +40,7 @@ export const adminNavigation: NavItem[] = [
   { name: 'audit', label: 'nav.audit', permission: PERMISSIONS.auditRead },
   { name: 'sessions', label: 'nav.sessions', permission: PERMISSIONS.sessionsRead },
   { name: 'backup-keys', label: 'nav.backupKeys', permission: PERMISSIONS.backupKeysRead },
+  { name: 'api-tokens', label: 'nav.apiTokens', root: true },
 ]
 
 /** Returns the entries the user may see. */
@@ -45,9 +48,12 @@ export function visibleNavigation(
   items: NavItem[],
   can: (permission: string) => boolean,
   canAny: (module: string, action: Action) => boolean,
+  isRoot = false,
 ): NavItem[] {
   return items.filter(
     (i) =>
-      (!i.permission || can(i.permission)) && (!i.module || canAny(i.module.name, i.module.action)),
+      (!i.permission || can(i.permission)) &&
+      (!i.module || canAny(i.module.name, i.module.action)) &&
+      (!i.root || isRoot),
   )
 }

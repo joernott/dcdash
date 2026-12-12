@@ -206,13 +206,14 @@ var typeNames = strings.NewReplacer(
 	"in type workflow.Definition", "at the top level",
 	"in type workflow.Element", "in an element",
 	"in type workflow.Flow", "in a flow",
+	"in type workflow.Trigger", "in a trigger",
 )
 
 func cleanYAMLError(err error) error {
 	return errors.New(strings.TrimPrefix(typeNames.Replace(err.Error()), "yaml: "))
 }
 
-// setLines records the line of each element, which the decoder into structs doesn't keep.
+// setLines records the line of each element and trigger, which the decoder into structs doesn't keep.
 func setLines(d *Definition, data []byte) {
 	var root yaml.Node
 	if yaml.Unmarshal(data, &root) != nil || len(root.Content) == 0 {
@@ -220,12 +221,18 @@ func setLines(d *Definition, data []byte) {
 	}
 	doc := root.Content[0]
 	for i := 0; i+1 < len(doc.Content); i += 2 {
-		if doc.Content[i].Value != "elements" {
-			continue
-		}
-		for j, n := range doc.Content[i+1].Content {
-			if j < len(d.Elements) {
-				d.Elements[j].Line = n.Line
+		switch doc.Content[i].Value {
+		case "elements":
+			for j, n := range doc.Content[i+1].Content {
+				if j < len(d.Elements) {
+					d.Elements[j].Line = n.Line
+				}
+			}
+		case "triggers":
+			for j, n := range doc.Content[i+1].Content {
+				if j < len(d.Triggers) {
+					d.Triggers[j].Line = n.Line
+				}
 			}
 		}
 	}
@@ -294,4 +301,43 @@ type noLoader struct{}
 
 func (noLoader) Load(url string) (any, error) {
 	return nil, fmt.Errorf("%s: references to other files or URLs are not allowed", url)
+}
+
+// CheckWebhooks checks that the webhooks of the triggers are configured (task 27.4).
+// Definitions with errors are left out.
+func CheckWebhooks(defs []*Definition, webhooks []string) ([]*Definition, []error) {
+	var (
+		kept []*Definition
+		errs []error
+	)
+	for _, d := range defs {
+		ok := true
+		for _, t := range d.Triggers {
+			if t.Webhook != "" && !slices.Contains(webhooks, t.Webhook) {
+				errs = append(errs, fmt.Errorf("%s: line %d: webhook: %q isn't configured in workflows.webhooks", d.File, t.Line, t.Webhook))
+				ok = false
+			}
+		}
+		if ok {
+			kept = append(kept, d)
+		}
+	}
+	return kept, errs
+}
+
+// CheckRunAs checks that the role of run_as is one of roles, the configured roles (task
+// 27.1). Definitions with errors are left out.
+func CheckRunAs(defs []*Definition, roles []string) ([]*Definition, []error) {
+	var (
+		kept []*Definition
+		errs []error
+	)
+	for _, d := range defs {
+		if d.RunAs != "" && !slices.Contains(roles, d.RunAs) {
+			errs = append(errs, fmt.Errorf("%s: run_as: the role %q isn't configured", d.File, d.RunAs))
+			continue
+		}
+		kept = append(kept, d)
+	}
+	return kept, errs
 }

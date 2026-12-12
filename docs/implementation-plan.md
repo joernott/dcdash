@@ -55,10 +55,11 @@ These apply to every task:
 | 21 | `sprint/21-switch-ui-console` | Switch overview spacing; unsaved configuration indicator; text input for the Proxmox console; NetBox VMID lookup check; templates on the NetBox page; switch dependency tree | v0.8.0 | done |
 | 22 | `sprint/22-switch-tree-graph` | Switch dependency tree as a graph; encrypted backups; switch overview layout | v0.9.0 | done |
 | 23 | `sprint/23-bind-key-files` | BIND key files for TSIG; key material as secrets; graph display modes, full screen and PNG | v0.10.0 | done |
-| 24 | `sprint/24-workflow-engine` | Workflow engine: BPMN subset in YAML/JSON, action registry, persistent instances | v0.11.0 | in progress |
-| 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | in progress |
-| 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view | v0.11.0 | in progress |
-| 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events, manual tests, **v0.11.0** | v0.11.0 | planned |
+| 24 | `sprint/24-workflow-engine` | Workflow engine: BPMN subset in YAML/JSON, action registry, persistent instances | v0.11.0 | done |
+| 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | done |
+| 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view | v0.11.0 | done |
+| 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events | v0.11.0 | done |
+| 28 | `sprint/28-workflow-editors` | Workflow and form editors (code and graph side by side), manual tests, **v0.11.0** | v0.11.0 | planned |
 
 ---
 
@@ -1073,24 +1074,79 @@ changed decision amends the sprints.
 - [x] **26.6** Documentation of the sprint (`workflows.md`, user and admin guide, `CHANGELOG.md`);
   no release: the workflow feature, triggers included, ships as a whole in v0.11.0 (Sprint 27)
 
-## Sprint 27 — Workflow triggers, release v0.11.0
+## Sprint 27 — Workflow triggers
 
-- [ ] **27.1** Service identity: `run_as` role in workflow definitions, actor
+- [x] **27.1** Service identity: `run_as` role in workflow definitions, actor
   `workflow:<name>` with the source `system`; `validate` rejects user tasks in workflows
   with non-manual triggers (W9)
-- [ ] **27.2** Schedules: cron expressions with time zone, no overlapping runs unless allowed,
+  - [x] **27.1.1** A workflow with `run_as` has no user tasks (triggers will require
+    `run_as`); a user task in a called workflow is the incident `not_supported`
+  - [x] **27.1.2** Roles may have no groups: such a role is given to no user
+- [x] **27.2** Schedules: cron expressions with time zone, no overlapping runs unless allowed,
   next and last run on the workflows page
-- [ ] **27.3** API tokens: create (by `root`, web interface and `dcdash token` CLI), bound to a
+- [x] **27.3** API tokens: create (by `root`, web interface and `dcdash token` CLI), bound to a
   role and to the workflows they may start, stored hashed, expiry, revoke, audit of every use;
   `POST /api/v1/workflows/{name}/start` with a bearer token, input checked against the input
   schema
-- [ ] **27.4** Webhooks: per-workflow endpoints with an HMAC secret (for example NetBox
+  - [x] **27.3.1** Decision: a token is a service account; its instances run as the token's
+    role, not as `run_as` (ADR 0011 amended); no user tasks
+  - [x] **27.3.2** Admin page **API tokens** (root only) with the secret shown once
+- [x] **27.4** Webhooks: per-workflow endpoints with an HMAC secret (for example NetBox
   webhooks), mapping of the payload to start variables by expressions
-- [ ] **27.5** Events: audit entries of successful actions published to subscribed
+  - [x] **27.4.1** Decision: the secrets are in the configuration (`workflows.webhooks`,
+    type secret), not in the workflow files, which users with `definition:read` see; one
+    webhook can start several workflows, each with a condition `when`
+  - [x] **27.4.2** `triggers` in `docs/workflow.schema.json` (schedules were missing)
+- [x] **27.5** Events: audit entries of successful actions published to subscribed
   workflows, with conditions; instance ID in events caused by workflows, depth limit
-- [ ] **27.6** Permissions and audit, tests (schedules, tokens, webhook signatures, event
+  - [x] **27.5.1** Decision: delivered in memory, in order, at most once; the depth is
+    kept in the starter of an instance (`workflows.max_event_depth`, default 3)
+- [x] **27.6** Permissions and audit, tests (schedules, tokens, webhook signatures, event
   loops), OpenAPI, documentation (`workflows.md`, security, configuration)
-- [ ] **27.7** Manual test of `create-guest` and the example workflows against the real
-  Proxmox, NetBox, Kea and bind9
-- [ ] **27.8** Review of the documentation of the whole workflow feature (Sprints 24–27),
-  `CHANGELOG.md`, dependency updates, tag `v0.11.0`
+  - [x] **27.6.1** The workflow actions in the audit reference of `security.md`; the
+    triggers and tokens in `permissions.md`, the user guide and the admin guide
+- [x] **27.7** Manual test of `create-guest` and the example workflows against the real
+  Proxmox, NetBox, Kea and bind9 — *moved to 28.8*: the test environment isn't available
+  before the editors are done, and the release now comes with Sprint 28
+- [x] **27.8** Review of the documentation of the whole workflow feature (Sprints 24–27),
+  `CHANGELOG.md`, dependency updates, tag `v0.11.0` — review and updates done; the final
+  checks and the tag *moved to 28.9*
+
+## Sprint 28 — Workflow and form editors, release v0.11.0
+
+Design tools in the browser: they check what is written and show the result, but don't save
+(decided 2026-12-12). The files on the server stay the only source (ADR 0011, W2); designers
+download or copy the result and deploy it as before. Both editors need
+`workflow:*:definition:read`, like the form preview.
+
+- [ ] **28.1** Code editor component: CodeMirror 6 (MIT) with YAML highlighting, line numbers,
+  search, lint markers, light and dark theme, keyboard and screen reader use; the `yaml`
+  library (ISC) for the positions of elements; `NOTICE.md`
+- [ ] **28.2** Server check for the editor: `POST /api/v1/workflow-editor/check` with the
+  content returns the problems with their lines (the published schema, the parser, actions,
+  forms, data sources, `run_as`, webhooks, called workflows) and the diagram;
+  `GET /api/v1/workflow-editor/catalog` lists the actions with their input and output
+  fields, the forms, roles, webhooks, slots and workflows for the dialogs
+- [ ] **28.3** Workflow editor page: the editor on the left, the diagram on the right (one
+  below the other on narrow screens); checked while typing, problems as lint markers and in a
+  list; the last valid diagram stays while the text is invalid; new from a template, open a
+  loaded workflow, download, copy; the text is kept in the browser until it is discarded
+- [ ] **28.4** Element palette: a button per element type (start and end events, service
+  and user tasks, gateways, timer, boundary and throw events, call activity) and for
+  triggers; each opens a dialog for the element's properties (ID, names in English and
+  German, next elements, action with its input fields, form, flows with conditions, ...)
+  and inserts the element as YAML
+- [ ] **28.5** Diagram and text together: clicking an element of the diagram (or pressing
+  Enter on it) selects its YAML and opens its dialog with the current properties; the
+  dialog replaces the element's text; the element at the cursor is marked in the diagram
+- [ ] **28.6** Form editor: the code editor on the left, the rendered form on the right
+  (with live data sources), checked while typing with lint markers; replaces the form
+  preview page and keeps its check of entered values; new, open a loaded form, download,
+  copy
+- [ ] **28.7** Tests (Go, vitest, e2e with accessibility checks), English and German texts,
+  light and dark mode, OpenAPI, documentation (`workflows.md`, user guide), ADR 0011 and
+  0012 amended: editors are design tools, the files remain the source
+- [ ] **28.8** Manual test of `create-guest`, the example workflows and the triggers against
+  the real Proxmox, NetBox (including a webhook), Kea and bind9 (from 27.7)
+- [ ] **28.9** Review of the documentation, `CHANGELOG.md`, dependency updates (Go modules,
+  npm packages, GitHub Actions, container base images), tag `v0.11.0` (from 27.8)

@@ -54,9 +54,12 @@ func TestPublishedSchema(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatal(files, err)
 	}
-	for _, f := range append(files, "minimal") {
+	triggers := map[string]string{"scheduled": wfScheduled, "hooked": wfHooked, "hooked-all": wfHookedAll, "on-record": wfOnRecord, "looper": wfLooper}
+	for _, f := range append(files, "minimal", "scheduled", "hooked", "hooked-all", "on-record", "looper") {
 		src := []byte(minimal)
-		if f != "minimal" {
+		if s, ok := triggers[f]; ok {
+			src = []byte(s)
+		} else if f != "minimal" {
 			if src, err = os.ReadFile(f); err != nil { // #nosec G304 -- test data
 				t.Fatal(err)
 			}
@@ -73,6 +76,10 @@ func TestPublishedSchema(t *testing.T) {
 		"bad duration":          "title: T\nelements:\n  - {id: a, type: intermediateTimerEvent, wait: soon, next: b}\n",
 		"title without en":      "title: {de: T}\nelements:\n  - {id: a, type: endEvent}\n",
 		"unknown slot":          "title: T\nui: [{slot: nope, label: L}]\nelements:\n  - {id: a, type: endEvent}\n",
+		"schedule and webhook":  "title: T\ntriggers: [{schedule: '@daily', webhook: x}]\nelements:\n  - {id: a, type: endEvent}\n",
+		"webhook with overlap":  "title: T\ntriggers: [{webhook: x, overlap: true}]\nelements:\n  - {id: a, type: endEvent}\n",
+		"event and webhook":     "title: T\ntriggers: [{event: dns.record.create, webhook: x}]\nelements:\n  - {id: a, type: endEvent}\n",
+		"bad event":             "title: T\ntriggers: [{event: 'dns.*.create'}]\nelements:\n  - {id: a, type: endEvent}\n",
 	} {
 		if err := schema.Validate(asJSON(t, []byte(src))); err == nil {
 			t.Errorf("%s: accepted", name)

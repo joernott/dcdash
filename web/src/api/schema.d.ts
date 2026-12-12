@@ -300,6 +300,52 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/admin/api-tokens': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * List the API tokens
+     * @description Root only (task 27.3). The secrets are never returned; newest first.
+     */
+    get: operations['listAPITokens']
+    put?: never
+    /**
+     * Create an API token
+     * @description Root only. The secret is returned once and only its SHA-256 hash is stored.
+     *     Audited as `api_token.create`.
+     */
+    post: operations['createAPIToken']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/admin/api-tokens/{id}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * Revoke an API token
+     * @description Root only. The token can't start workflows any more, and its running instances
+     *     stop with an incident at their next action. Audited as `api_token.revoke`.
+     */
+    delete: operations['revokeAPIToken']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/admin/sessions': {
     parameters: {
       query?: never
@@ -2575,6 +2621,55 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/workflows/{name}/start': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Start a workflow with an API token
+     * @description For scripts and CI (task 27.3): authenticated with an API token instead of a session.
+     *     The instance runs as the token's role (starter `token:<name>`, source `token`, trigger
+     *     `api`); the workflow's `run_as` doesn't apply. The token must list the workflow, and
+     *     the workflow can't have user tasks. A start form is checked with the data sources the
+     *     token's role may read. Every attempt is audited as `api_token.use`.
+     */
+    post: operations['startWorkflowWithToken']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/webhooks/{name}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Receive a webhook
+     * @description For other systems, e.g. NetBox (task 27.4). `name` is a webhook of
+     *     `workflows.webhooks`; the request is authenticated by the HMAC of its body in the
+     *     configured header (default `X-Hook-Signature`, HMAC-SHA512 in hex, as NetBox sends it).
+     *     Every workflow with a trigger on this webhook whose `when` holds starts as its
+     *     `run_as` role, with the input mapped from the payload. Audited as `webhook.receive`;
+     *     each start as `workflow.start` with the actor `workflow:<name>`.
+     */
+    post: operations['receiveWebhook']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/workflow-instances': {
     parameters: {
       query?: never
@@ -4676,6 +4771,36 @@ export interface components {
       }
       canStart: boolean
       canRead: boolean
+      /** @description The role that instances started by a trigger run as. */
+      runAs?: string
+      triggers?: components['schemas']['WorkflowTrigger'][]
+    }
+    /** @description A trigger that starts the workflow without a user (Sprint 27). */
+    WorkflowTrigger: {
+      /** @enum {string} */
+      kind: 'schedule' | 'webhook' | 'event'
+      /** @description Cron expression (minute */
+      schedule?: string
+      /** @description Time zone of the schedule; empty is the time zone of the server. */
+      timezone?: string
+      /** @description A run may start while an instance of the last one hasn't ended. */
+      overlap?: boolean
+      /** @description The webhook of workflows.webhooks (POST /api/v1/webhooks/{name}). */
+      webhook?: string
+      /** @description The audit action of an event trigger; a trailing * matches a prefix. */
+      event?: string
+      /** @description The condition of a webhook or event trigger. */
+      when?: string
+      /**
+       * Format: date-time
+       * @description The next planned run of a schedule.
+       */
+      next?: string
+      /**
+       * Format: date-time
+       * @description The start of the last instance that a trigger of this kind started.
+       */
+      last?: string
     }
     WorkflowDetail: components['schemas']['WorkflowInfo'] & {
       /** @description The file (YAML or JSON); only with definition:read. */
@@ -4739,9 +4864,72 @@ export interface components {
       }
     }
     WorkflowStarter: {
+      /** @description The user, workflow:<name> for an instance a trigger started, or token:<name> for one an API token started. */
       username: string
       displayName?: string
+      /** @description ldap, local, system for an instance a trigger started, or token. */
       source: string
+      /** @description The role an unattended instance runs as: the workflow's run_as, or the API token's role. */
+      role?: string
+      /** @description The kind of trigger that started the instance: schedule, webhook, event or api. */
+      trigger?: string
+      /** @description The place of an instance started by an event in a chain of events: 1 if a user's instance (or no instance) caused the event. */
+      depth?: number
+    }
+    WebhookResult: {
+      started: {
+        workflow: string
+        instance: string
+      }[]
+      /** @description Workflows whose condition or input mapping failed, or whose start was refused. */
+      failed: {
+        workflow: string
+        error: string
+      }[]
+    }
+    WorkflowTokenStart: {
+      /** @description The start variables. */
+      input?: {
+        [key: string]: unknown
+      }
+    }
+    APIToken: {
+      id: string
+      name: string
+      /** @description The role the instances run as. */
+      role: string
+      /** @description The workflows the token may start. */
+      workflows: string[]
+      /** Format: date-time */
+      created: string
+      createdBy: string
+      /** Format: date-time */
+      expires: string
+      /** Format: date-time */
+      revoked?: string
+      /** Format: date-time */
+      lastUsed?: string
+    }
+    APITokenList: {
+      tokens: components['schemas']['APIToken'][]
+      /** @description The roles a new token may be bound to. */
+      roles: string[]
+    }
+    APITokenCreate: {
+      /** @description Lower case letters, digits, dashes and underscores. */
+      name: string
+      role: string
+      workflows: string[]
+      /**
+       * @description The lifetime in days.
+       * @default 90
+       */
+      days: number
+    }
+    APITokenCreated: {
+      token: components['schemas']['APIToken']
+      /** @description Shown only once. */
+      secret: string
     }
     WorkflowInstance: {
       id: string
@@ -5851,6 +6039,101 @@ export interface operations {
       }
       401: components['responses']['Unauthorized']
       403: components['responses']['Forbidden']
+      default: components['responses']['Error']
+    }
+  }
+  listAPITokens: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The tokens and the roles a new token may be bound to (all but root). */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['APITokenList']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      default: components['responses']['Error']
+    }
+  }
+  createAPIToken: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['APITokenCreate']
+      }
+    }
+    responses: {
+      /** @description The token with its secret. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['APITokenCreated']
+        }
+      }
+      /** @description Invalid name, role, workflows or lifetime (invalid_input). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      /** @description A token with this name exists (conflict). */
+      409: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  revokeAPIToken: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description The ID or the name of the token. */
+        id: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The revoked token. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['APIToken']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
       default: components['responses']['Error']
     }
   }
@@ -9836,6 +10119,136 @@ export interface operations {
       404: components['responses']['NotFound']
       /** @description Too many running instances, of the user or in all (limit). */
       429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  startWorkflowWithToken: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description Workflow name (file name without extension). */
+        name: components['parameters']['WorkflowName']
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkflowTokenStart']
+      }
+    }
+    responses: {
+      /** @description The instance. */
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowInstance']
+        }
+      }
+      /** @description Invalid request (invalid_request), or input that doesn't match the input schema or start form, or a workflow with user tasks (invalid_input). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description No token (not_authenticated), or an invalid, revoked or expired one (invalid_token). */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description The token may not start the workflow, or it doesn't exist (not_found). */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description Too many running instances (limit). */
+      429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  receiveWebhook: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description The HMAC of the body (the header name, hash and prefix are configurable). */
+        'X-Hook-Signature'?: string
+      }
+      path: {
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': unknown
+      }
+    }
+    responses: {
+      /** @description The instances started and the workflows that didn't start. */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WebhookResult']
+        }
+      }
+      /** @description The body is not JSON (invalid_request). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description A missing or wrong signature (invalid_signature). */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description No such webhook (not_found). */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description The body is larger than 1 MiB (too_large). */
+      413: {
         headers: {
           [name: string]: unknown
         }

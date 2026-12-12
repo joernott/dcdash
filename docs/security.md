@@ -284,6 +284,39 @@ A user holds every role whose groups they're a member of, including nested group
 mode. Group names without `=` are compared with the group's CN. Values with `=` are compared
 as DNs. Both comparisons ignore case.
 
+A role without groups is held by no user. Workflows that a trigger starts run as such a role
+(`run_as`, see [workflows.md](workflows.md#service-identity)): give it only the permissions
+the workflow needs. The actor of their actions in the audit log is `workflow:<name>` with the
+source `system`.
+
+### Webhooks
+
+Webhooks (`workflows.webhooks`, see [workflows.md](workflows.md#webhooks)) accept requests
+without a login. A request is only processed if the HMAC of its body with the configured
+secret (at least 16 characters, SHA-512 or SHA-256) matches the signature header; the
+comparison takes constant time. A valid request can only start the workflows whose triggers
+name the webhook, with their `run_as` role. The signature doesn't contain a time, so a
+recorded request can be sent again; keep the secret like a password and use HTTPS. Every
+request is audited as `webhook.receive`, a wrong signature with the result `denied`.
+
+### Events
+
+Workflows can subscribe to the successful entries of the audit log (see
+[workflows.md](workflows.md#events)). An instance started by an event runs as the workflow's
+`run_as` role, not as the actor of the event, and sees the event's details. Chains of
+workflows that start each other are limited by `workflows.max_event_depth`.
+
+### API tokens
+
+API tokens start workflows from scripts (see [workflows.md](workflows.md#api-tokens)). Only
+`root` creates and revokes them, in the web interface or with `dcdash token`. A token is bound
+to one role other than `root` and to a list of workflows; it can do nothing else, not even
+read. Its instances run with the permissions of the role as configured now, with the actor
+`token:<name>` and the source `token`. dcdash stores only the SHA-256 hash of the secret and
+compares it in constant time. Tokens expire (90 days by default, at most 366); a revoked or
+expired token also stops its running instances at their next action. Every use, also a
+refused one, is audited as `api_token.use`.
+
 ### The root role
 
 Members of `auth.root_group` hold the built-in `root` role. It has every permission
@@ -553,6 +586,13 @@ entry can't be stored, it is written to the application log as an error instead.
 | `switch.backup`, `firewall.backup` | A configuration backup; `target` is the device, `details` contain the file, the commit, whether it changed and was pushed, the push error and the error. Scheduled backups have the actor `dcdash` and `details.scheduled` |
 | `switch.backup.download`, `firewall.backup.download` | A user downloaded a stored backup; `target` is the device |
 | `backup.key.add`, `backup.key.delete` | A key was added to or deleted from the keyring of the backups; `target` is its fingerprint, `details` contain the user IDs and, for additions, the source (`upload`, `keyserver`) |
+| `workflow.start` | An instance was started (or a start refused); `target` is the workflow, the actor its starter (a user, `workflow:<name>` for a trigger, `token:<name>`), `details` contain `workflowInstance` and for triggers `trigger` and the schedule, webhook, token or event |
+| `workflow.end`, `workflow.cancel` | An instance ended (`result` is its outcome) or was canceled; `details.workflowInstance` |
+| `workflow.incident`, `workflow.retry` | An instance stopped with an incident (`details` contain the element and the error) or a user retried it |
+| `workflow.task.complete` | A user filled in the form of a user task; `details` name the fields, never their values |
+| `webhook.receive` | A webhook request (`POST /api/v1/webhooks/<name>`); actor `webhook:<name>`, `result` `denied` for a wrong signature, `failure` for an unreadable body, `success` with the started instances and the workflows that failed in `details` |
+| `api_token.create`, `api_token.revoke` | `root` created or revoked an API token in the web interface or with `dcdash token`; `target` is its name, `details` contain the ID, the role, the workflows and the expiry |
+| `api_token.use` | A start with an API token; actor `token:<name>` (or anonymous for an unknown token), `target` is the workflow, `result` `success`, `denied` (invalid token, workflow not allowed) or `failure`, `details` contain the instance or the error |
 | `project.tags` | dcdash created or changed project tags in NetBox; actor `dcdash`, `details` list the created, changed and renamed tags |
 
 ## Security review

@@ -15,6 +15,17 @@
       "required": ["type"],
       "properties": {"type": {"const": "object"}}
     },
+    "run_as": {
+      "description": "The role of the configuration that instances started by a trigger run as (not root); such workflows have no user tasks",
+      "type": "string",
+      "minLength": 1,
+      "not": {"const": "root"}
+    },
+    "triggers": {
+      "description": "Schedules, webhooks and events that start the workflow as run_as (workflows.md, Triggers)",
+      "type": "array",
+      "items": {"oneOf": [{"$ref": "#/$defs/schedule"}, {"$ref": "#/$defs/webhook"}, {"$ref": "#/$defs/event"}]}
+    },
     "ui": {
       "description": "Buttons that start the workflow on dcdash pages (slots, see workflows.md)",
       "type": "array",
@@ -28,6 +39,37 @@
     }
   },
   "$defs": {
+    "schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schedule"],
+      "properties": {
+        "schedule": {"description": "Cron expression with five fields, or @yearly, @monthly, @weekly, @daily, @hourly", "type": "string", "minLength": 1},
+        "timezone": {"description": "IANA time zone, e.g. Europe/Berlin; default: the server's", "type": "string"},
+        "overlap": {"description": "Start even while an instance of an earlier run hasn't ended", "type": "boolean"},
+        "input": {"description": "The start variables", "type": "object"}
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event"],
+      "properties": {
+        "event": {"description": "An audit action (dns.record.create), or a prefix ending with * (dns.*)", "type": "string", "pattern": "^([a-z0-9_]+\\.)*([a-z0-9_]+|\\*)$"},
+        "when": {"description": "Condition over event; default: every successful entry", "type": "string"},
+        "input": {"description": "The start variables: templates over event", "type": "object"}
+      }
+    },
+    "webhook": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["webhook"],
+      "properties": {
+        "webhook": {"description": "A webhook of workflows.webhooks in the configuration", "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"},
+        "when": {"description": "Condition over payload and headers; default: every request", "type": "string"},
+        "input": {"description": "The start variables: templates over payload and headers", "type": "object"}
+      }
+    },
     "ui": {
       "type": "object",
       "additionalProperties": false,

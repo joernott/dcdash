@@ -48,6 +48,9 @@ var (
 	ErrLimit           = errors.New("too many running instances")
 	ErrEnded           = errors.New("the instance has ended")
 	ErrNoIncident      = errors.New("the instance has no incident")
+	// ErrOverlap: a trigger's run is skipped because an instance of its last run hasn't
+	// ended (Trigger.Overlap).
+	ErrOverlap = errors.New("an instance of the last run hasn't ended")
 	// ErrIdentityUnavailable means that the directory can't tell the starter's roles right
 	// now; the engine waits and tries again.
 	ErrIdentityUnavailable = errors.New("the directory can't be reached")
@@ -190,6 +193,11 @@ type StartRequest struct {
 	Starter Starter
 	// Audit is the base of the start's audit entry (client IP, request ID).
 	Audit audit.Entry
+	// NoOverlap refuses the start of a trigger with ErrOverlap while an instance that the
+	// same kind of trigger started hasn't ended.
+	NoOverlap bool
+	// Details are added to the details of the start's audit entry (the trigger's data).
+	Details map[string]any
 }
 
 // Start starts an instance of a loaded workflow with the current version of its file.
@@ -198,9 +206,17 @@ func (e *Engine) Start(ctx context.Context, req StartRequest) (Instance, error) 
 	if !ok {
 		return Instance{}, ErrUnknownWorkflow
 	}
+	if req.Starter.System() && (def.RunAs == "" || req.Starter.Role != def.RunAs) {
+		return Instance{}, fmt.Errorf("workflow %s: a trigger can only start a workflow with run_as", def.Name)
+	}
+	if req.Starter.Unattended() && slices.ContainsFunc(def.Elements, func(e Element) bool { return e.Type == TypeUserTask }) {
+		return Instance{}, &InputError{Err: errors.New("the workflow has user tasks and needs a user")}
+	}
 	in := req.Input
 	var err error
-	if f, ok := def.StartForm(); ok {
+	// A trigger's start doesn't use the start form, which is for users; an API token's does,
+	// with the options of the data sources for the token's role.
+	if f, ok := def.StartForm(); ok && (!req.Starter.Unattended() || req.Sources != nil) {
 		// The data sources ask the systems: not under the lock.
 		if in, err = startValues(ctx, f, in, req.Sources); err != nil {
 			return Instance{}, err
@@ -222,15 +238,65 @@ func (e *Engine) Start(ctx context.Context, req StartRequest) (Instance, error) 
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if req.NoOverlap && e.triggered(def.Name, req.Starter.Trigger) {
+		return Instance{}, ErrOverlap
+	}
 	if err := e.admit(req.Starter.Username); err != nil {
 		return Instance{}, err
 	}
 	r := e.newRun(def, input, reqCtx, req.Starter, "", "")
 	base := req.Audit
 	base.Details = map[string]any{"workflowInstance": r.inst.ID}
-	e.audit.RecordFor(ctx, base, AuditStart, target(r), audit.ResultSuccess, map[string]any{"version": def.Hash})
+	details := map[string]any{"version": def.Hash}
+	if req.Starter.Trigger != "" {
+		details["trigger"] = req.Starter.Trigger
+	}
+	maps.Copy(details, req.Details)
+	e.audit.RecordFor(ctx, base, AuditStart, target(r), audit.ResultSuccess, details)
 	e.advance(r)
 	return cloneSnapshot(r.snapshot()).Instance, nil
+}
+
+// triggered reports whether an instance of the workflow that a trigger of the kind started
+// hasn't ended. Called with e.mu held.
+func (e *Engine) triggered(workflow, kind string) bool {
+	for _, r := range e.runs {
+		if r.inst.Workflow == workflow && r.inst.Parent == "" && r.inst.Starter.System() && r.inst.Starter.Trigger == kind {
+			return true
+		}
+	}
+	return false
+}
+
+// StartTrigger starts an instance for a trigger of the kind (schedule, webhook, event),
+// as the role run_as of the workflow (task 27.1). Without overlap, a start while an
+// instance of the same kind of trigger runs is refused with ErrOverlap. A start that fails
+// otherwise is audited as a failed workflow.start; details are added to the audit entries.
+func (e *Engine) StartTrigger(ctx context.Context, name, kind string, input map[string]any, overlap bool, details map[string]any) (Instance, error) {
+	return e.startTrigger(ctx, name, kind, input, overlap, details, 0)
+}
+
+// startTrigger is StartTrigger with the depth of the instance in a chain of events.
+func (e *Engine) startTrigger(ctx context.Context, name, kind string, input map[string]any, overlap bool, details map[string]any, depth int) (Instance, error) {
+	def, ok := e.defs.Get(name)
+	if !ok {
+		return Instance{}, ErrUnknownWorkflow
+	}
+	st := SystemStarter(def)
+	st.Trigger, st.Depth = kind, depth
+	base := audit.Entry{Actor: st.Username, ActorSource: st.Source}
+	inst, err := e.Start(ctx, StartRequest{Workflow: name, Input: input, Starter: st, Audit: base, NoOverlap: !overlap, Details: details})
+	if err != nil && !errors.Is(err, ErrOverlap) {
+		d := map[string]any{"trigger": kind, "error": err.Error()}
+		maps.Copy(d, details)
+		e.audit.RecordFor(ctx, base, AuditStart, name, audit.ResultFailure, d)
+	}
+	return inst, err
+}
+
+// Subject returns the permissions of a starter as they are now.
+func (e *Engine) Subject(ctx context.Context, s Starter) (*rbac.Subject, error) {
+	return e.identity.Subject(ctx, s)
 }
 
 // admit checks the limits of running instances; child instances don't count.
@@ -478,6 +544,12 @@ func (e *Engine) step(r *live, t *Token) {
 	case TypeServiceTask:
 		e.startTask(r, t, el)
 	case TypeUserTask:
+		if r.inst.Starter.Unattended() {
+			// No user waits for the form of an instance a trigger or a token started (a
+			// called workflow with a user task).
+			e.incident(r, t, CodeNotSupported, "user tasks can't run in an instance without a user")
+			return
+		}
 		e.enterUserTask(r, t, el)
 	case TypeExclusiveGateway:
 		e.choose(r, t, el)

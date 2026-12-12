@@ -8,6 +8,7 @@ in a subset of BPMN, written in YAML or JSON. The design is described in
 
 - [Running workflows](#running-workflows)
 - [Workflow files](#workflow-files)
+- [Triggers](#triggers)
 - [Elements](#elements)
 - [Expressions](#expressions)
 - [Errors, retries and incidents](#errors-retries-and-incidents)
@@ -40,7 +41,9 @@ An instance runs **as the user who started it**. Before every action dcdash chec
 user's permissions as they are now, with the groups the user has in the directory now: a
 workflow can't do more than its starter may, and a user who loses a permission can't
 finish a running workflow with it. Every action writes its usual audit entry, with the
-instance ID in the details (`workflowInstance`).
+instance ID in the details (`workflowInstance`). Instances that start without a user (a
+schedule, a webhook, an event or an API token, see [Triggers](#triggers)) run as a role
+instead.
 
 **Diagram.** dcdash draws a workflow as a read-only diagram: the elements from left to right
 by their order in the flow, service tasks as boxes with their action, gateways as diamonds
@@ -102,6 +105,7 @@ input:                                                    # optional: the start 
     name: {type: string, title: Host name}
 ui:                                                       # optional: buttons on pages
   - {slot: dns.zone.toolbar, label: {en: Add a record, de: Eintrag anlegen}, icon: add}
+run_as: dns-automation                                    # optional: the role of triggers
 elements:                                                 # required: the process
   - {id: start, type: startEvent, next: create}
   - ...
@@ -177,6 +181,201 @@ database (with the key of `security.encryption_key`), shown as `[secret]` everyw
 deleted when the instance ends. Pass them only to action inputs; a value copied into an
 instance variable is not protected. Secret action inputs (the `password` of
 `proxmox.guest.create`) are not kept with the completed task either.
+
+## Triggers
+
+Besides the start by a user (the Workflows page and the buttons on pages), triggers start a
+workflow without a user.
+
+### Service identity
+
+An instance started by a trigger has no user. It runs as the role named by `run_as`, a role
+of the configuration (`roles`, see [security.md](security.md#roles-and-permissions)); `root`
+can't be used. Its starter is `workflow:<name>` with the source `system`: the audit log shows
+this actor for the start, the actions and the end. Before every action dcdash checks the
+permissions of the role as configured now; a role that was removed gives the incident
+`forbidden`.
+
+```yaml
+run_as: dns-automation
+```
+
+```yaml
+# 30_roles.yaml
+roles:
+  - name: dns-automation
+    groups: []                       # no user gets the role by a group
+    permissions: ["dns:cf:*.example.net:write"]
+```
+
+A workflow with `run_as` can't have user tasks: they wait for the user who started the
+instance, and there is none. A called workflow runs with the same identity; a user task in it
+stops with the incident `not_supported`. dcdash refuses a `run_as` role that isn't
+configured when it loads the files, and `dcdash workflow validate` without arguments checks
+it against the configuration. A user who starts such a workflow from the Workflows page
+still runs it as themselves. Instances of a trigger are seen by the users with
+`workflow:<name>:instance:admin`.
+
+### Schedules
+
+`triggers` lists the triggers of the workflow: schedules, [webhooks](#webhooks) and
+[events](#events); they need `run_as`. A schedule starts the workflow at the times of a cron expression:
+
+```yaml
+run_as: dns-automation
+triggers:
+  - schedule: "0 6 * * 1-5"      # minute, hour, day of month, month, day of week
+    timezone: Europe/Berlin       # optional; default: the time zone of the server
+    overlap: false                # optional; see below
+    input: {zone: example.net}    # optional: the start variables
+```
+
+- `schedule` has the five fields of cron: numbers, `*`, lists (`1,15`), ranges (`1-5`), steps
+  (`*/10`) and the names of months and days (`JAN`, `MON`), or one of `@yearly`,
+  `@monthly`, `@weekly`, `@daily` and `@hourly`. A time that the change to summer time
+  skips is left out. A time that the change back repeats runs once if the hour is fixed
+  (`30 2 * * *`), but in both hours if the schedule runs every hour (`*/15 * * * *`).
+- `input` is checked against the input schema when dcdash loads the file. The start form
+  is for users and isn't used.
+- Without `overlap: true`, a run is skipped (and logged) while an instance that a schedule
+  started hasn't ended, for example when it waits with an incident.
+- dcdash checks the schedules every 15 seconds: a run starts up to 15 seconds late. The next
+  run is planned when dcdash starts and when the file changes; runs missed while dcdash
+  didn't run aren't repeated.
+- A start that fails (invalid input, the limit of instances) is audited as a failed
+  `workflow.start` with the actor `workflow:<name>`; a successful one has the details
+  `trigger` and `schedule`.
+
+The Workflows page shows each schedule with its next and last run.
+
+### Webhooks
+
+Other systems start workflows with a signed request, for example a NetBox webhook when a
+virtual machine is created. The webhook is configured in `workflows.webhooks` (see
+[configuration.md](configuration.md#workflows)) with a secret; a workflow names it in a
+trigger:
+
+```yaml
+run_as: netbox-automation
+input:
+  type: object
+  required: [name]
+  properties:
+    name: {type: string}
+    cluster: {type: string}
+triggers:
+  - webhook: netbox
+    when: 'payload.event == "created" and payload.model == "virtualmachine"'
+    input:
+      name: "${payload.data.name}"
+      cluster: "${payload.data.cluster?.name ?? ''}"
+```
+
+- The sender posts JSON to `https://<dcdash>/api/v1/webhooks/<name>` with the HMAC of the
+  body in a header: by default `X-Hook-Signature` with HMAC-SHA512 in hex, as NetBox sends
+  it. In NetBox, create a webhook with this URL, the method `POST`, the content type
+  `application/json` and the secret, and an event rule that uses it.
+- `when` and `input` see `payload`, the JSON body, and `headers`, the request headers by
+  lower-case name (without `Authorization` and `Cookie`). Without `when` every request
+  starts the workflow. `input` is checked against the input schema for every request.
+- Every workflow with a trigger on the webhook whose condition holds starts, as its
+  `run_as` role; the instances may run at the same time. The answer (`202`) lists the
+  started instances and the workflows that failed: a failed condition or mapping, input
+  that the schema refuses, the limit of instances.
+- A request with a missing or wrong signature gets `401`; one for an unknown webhook `404`.
+  The body may have at most 1 MiB.
+- Every request is audited as `webhook.receive` with the actor `webhook:<name>`; the starts
+  as `workflow.start` with the details `trigger: webhook` and `webhook`.
+- The signature proves the sender, not that the request is new: someone who recorded a
+  signed request could send it again. Use HTTPS, and design workflows that a repeated
+  request doesn't harm (for example, check whether the record exists).
+- A trigger on a webhook that isn't configured makes the file invalid; `dcdash workflow
+  validate` without arguments checks it against the configuration.
+
+### Events
+
+A workflow can react to what happens in dcdash: every successful entry of the
+[audit log](security.md#recorded-actions) is an event. A trigger names the action, exactly or
+as a prefix with `*`:
+
+```yaml
+run_as: dns-automation
+input:
+  type: object
+  required: [name]
+  properties:
+    name: {type: string}
+triggers:
+  - event: dns.record.create        # or dns.record.*, dns.*
+    when: 'event.target == "cf/example.net" and event.details.type == "A"'
+    input: {name: "${event.details.name}"}
+```
+
+`when` and `input` see `event`:
+
+| Field | Value |
+|---|---|
+| `event.action`, `event.target`, `event.result` | As in the audit log (`result` is always `success`) |
+| `event.actor`, `event.actorSource` | Who did it: a user, `workflow:<name>`, `token:<name>`, ... |
+| `event.details` | The details of the entry, see [security.md](security.md#recorded-actions) |
+| `event.time`, `event.id` | The time (RFC 3339) and the ID of the entry |
+| `event.instance`, `event.workflow` | The workflow instance that caused the entry, and its workflow; empty if none |
+
+- Only successful entries are events. Every workflow with a matching trigger whose
+  condition holds starts as its `run_as` role; the instances may run at the same time.
+- Events are delivered right after the entry is written, in order, at most once: they are
+  kept in memory, so events of the last moments before dcdash stops are lost. Use a
+  schedule to catch up where that matters.
+- An event that an instance caused (its actions, its start and end) links to it. An
+  instance started by such an event comes one step later in a chain; a chain of at most
+  `workflows.max_event_depth` instances (default 3) is started, so a workflow that reacts
+  to its own events (`workflow.start`) can't loop forever. A start refused by the limit is
+  audited as a failed `workflow.start` with the error.
+- The details of an event may contain what the role of the workflow couldn't read itself
+  (for example the name of a record in another zone). Only administrators write workflow
+  files; check what a workflow passes on.
+- The starts are audited as `workflow.start` with the details `trigger: event`, `event`
+  (the action), `eventId`, `depth` and `causedBy` (the instance that caused the event).
+
+### API tokens
+
+Scripts and CI pipelines start workflows with an API token:
+
+```sh
+curl -X POST https://dcdash.example.com/api/v1/workflows/add-dns-record/start \
+  -H "Authorization: Bearer dcd_0123456789abcdef_..." \
+  -H "Content-Type: application/json" \
+  -d '{"input": {"zone": "example.net", "name": "www", "address": "192.0.2.10"}}'
+```
+
+The answer is the instance (`201`), with its `id` for `GET /api/v1/workflow-instances/{id}`
+in a session. Only `root` creates tokens: on the page **API tokens** of the administration,
+or on the server with `dcdash token create`:
+
+```sh
+sudo -u dcdash dcdash token create ci-dns --role dns-automation \
+  --workflow add-dns-record --workflow delete-dns-record --days 90
+sudo -u dcdash dcdash token list
+sudo -u dcdash dcdash token revoke ci-dns
+```
+
+- A token is bound to a role (any configured role but `root`) and to the workflows it may
+  start. Its instances run as that role, like a service account: the starter is
+  `token:<name>` with the source `token` and the trigger `api`. The workflow's `run_as`
+  doesn't apply; it is the identity of the schedules.
+- The secret is shown once; dcdash stores only its SHA-256 hash. A token expires after 90
+  days by default (`--days`, at most 366).
+- A workflow with user tasks can't be started with a token: nobody could fill in the form.
+  A workflow it calls that reaches a user task stops with the incident `not_supported`.
+- The input is checked against the input schema and, if the start event has a form, against
+  the form with the data sources the token's role may read.
+- A revoked or expired token can't start workflows; its running instances stop with the
+  incident `forbidden` at their next action.
+- Every use is audited as `api_token.use` with the actor `token:<name>`: successful starts,
+  refused tokens (`denied`) and failed starts (`failure`). The instances' actions have the
+  same actor.
+- A token that doesn't list the workflow, or a workflow that doesn't exist, gets `404`;
+  a missing, invalid, revoked or expired token gets `401`.
 
 ## Elements
 
@@ -815,9 +1014,12 @@ The examples show patterns that the reference above describes one by one:
 | Timers, `after`, `poll.timeout` | 30 days |
 | Instance variables | 1 MiB per instance |
 | Expressions | 1000 nodes, a memory budget per evaluation |
-| Running instances | `workflows.max_instances` (200), per user `workflows.max_instances_per_user` (10) |
+| Running instances | `workflows.max_instances` (200), per user `workflows.max_instances_per_user` (10); the instances a workflow's triggers start (`workflow:<name>`) and those of an API token (`token:<name>`) count as one user each |
 | Steps per instance | `workflows.max_steps` (1000) |
 | Lifetime of an instance | `workflows.max_lifetime` (30 days) |
+| Chains of events | `workflows.max_event_depth` (3) |
+| Webhook request body | 1 MiB |
+| API token lifetime | 366 days |
 
 ## Example
 

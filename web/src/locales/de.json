@@ -33,7 +33,8 @@
     "switches": "Switches",
     "firewalls": "Firewalls",
     "directories": "Verzeichnisse",
-    "workflows": "Workflows"
+    "workflows": "Workflows",
+    "apiTokens": "API-Tokens"
   },
   "home": {
     "welcome": "Willkommen, {name}",
@@ -324,6 +325,42 @@
     "deleteText": "Den Schlüssel von {name} ({fingerprint}) aus dem Schlüsselbund löschen? Sicherungen, die für ihn verschlüsselt wurden, bleiben mit seinem privaten Schlüssel lesbar.",
     "deleteButton": "Löschen",
     "deleted": "Der Schlüssel von {name} wurde gelöscht."
+  },
+  "apiTokens": {
+    "hint": "Mit API-Tokens starten Skripte und CI-Pipelines Workflows über POST /api/v1/workflows/{name}/start mit dem Header Authorization: Bearer <Token>. Eine Instanz läuft mit den Berechtigungen der Rolle des Tokens; Workflows mit Benutzeraufgaben können nicht gestartet werden. Nur root verwaltet Tokens.",
+    "name": "Name",
+    "nameHint": "Kleinbuchstaben, Ziffern, Binde- und Unterstriche.",
+    "role": "Rolle",
+    "workflows": "Workflows",
+    "expires": "Läuft ab",
+    "lastUsed": "Zuletzt benutzt",
+    "state": "Zustand",
+    "actions": "Aktionen",
+    "never": "nie",
+    "createdBy": "angelegt von {user} am {date}",
+    "empty": "Keine API-Tokens",
+    "states": {
+      "valid": "gültig",
+      "revoked": "widerrufen",
+      "expired": "abgelaufen"
+    },
+    "createTitle": "Token anlegen",
+    "days": "Gültigkeit in Tagen",
+    "daysHint": "Höchstens 366.",
+    "create": "Token anlegen",
+    "noRoles": "Keine Rolle kann an ein Token gebunden werden: Konfigurieren Sie eine Rolle außer root.",
+    "noWorkflows": "Es sind keine Workflows geladen.",
+    "secretTitle": "Das Token {name}",
+    "secretHint": "Kopieren Sie das Token jetzt: Es wird nur einmal angezeigt und kann nicht wiederhergestellt werden.",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "copyFailed": "Kopieren fehlgeschlagen; markieren und kopieren Sie das Token.",
+    "revoke": "{name} widerrufen",
+    "revokeTitle": "Token widerrufen",
+    "revokeText": "Das API-Token {name} widerrufen? Es kann keine Workflows mehr starten, und seine laufenden Instanzen halten bei ihrer nächsten Aktion mit einem Vorfall an.",
+    "revokeButton": "Widerrufen",
+    "revoked": "Das Token {name} wurde widerrufen.",
+    "done": "Fertig"
   },
   "forbidden": {
     "title": "Kein Zugriff",
@@ -1666,6 +1703,18 @@
       "modified": "Geändert",
       "file": "Datei",
       "noAccess": "Sie dürfen die Definition dieses Workflows nicht lesen."
+    },
+    "triggers": {
+      "title": "Auslöser",
+      "schedule": "Zeitplan",
+      "overlap": "darf sich überschneiden",
+      "next": "nächster Lauf",
+      "last": "letzter Lauf",
+      "never": "nie",
+      "runAs": "Rolle der Auslöser",
+      "webhook": "Webhook",
+      "when": "wenn",
+      "event": "Ereignis"
     }
   },
   "forms": {

@@ -52,6 +52,24 @@ elements:
   - {id: end, type: endEvent}
 WORKFLOW
 
+# A workflow started by the webhook e2e (task 27.4) as the role e2e-automation; it does nothing.
+cat > "$DIR/workflows/e2e-hook.yaml" <<'WORKFLOW'
+title: {en: Webhook receiver, de: Webhook-Empfänger}
+run_as: e2e-automation
+input:
+  type: object
+  required: [name]
+  properties:
+    name: {type: string}
+triggers:
+  - webhook: e2e
+    when: 'payload.event == "created"'
+    input: {name: "${payload.name}"}
+elements:
+  - {id: start, type: startEvent, next: end}
+  - {id: end, type: endEvent}
+WORKFLOW
+
 # A workflow with forms (task 25.9): a start form with every kind of element and a user task
 # whose ports depend on the chosen switch (data sources).
 cat > "$DIR/workflows/e2e-forms.yaml" <<'WORKFLOW'
@@ -290,6 +308,9 @@ roles:
     groups: [dcdash-vm]
     require_totp: false
     permissions: ["system:core:backupkeys:write"]
+  - name: e2e-automation
+    groups: []
+    permissions: ["workflow:e2e-hook:instance:operate"]
   - name: workflow-user
     groups: [dcdash-vm]
     require_totp: false
@@ -358,6 +379,8 @@ projects:
 workflows:
   dir: "$DIR/workflows"
   forms_dir: "$DIR/forms"
+  webhooks:
+    - {name: e2e, secret: "e2e-webhook-secret-test-only"}
 security:
   encryption_key: "file:$DIR/encryption.key"
 log: {level: warn, format: console}

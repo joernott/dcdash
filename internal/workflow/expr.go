@@ -98,6 +98,8 @@ func orEmpty(m map[string]any) map[string]any {
 type compiler struct {
 	known []string
 	open  bool
+	// only leaves out the reserved names: only known can be used (webhook triggers).
+	only bool
 }
 
 // options returns the compile options; result adds the result of an action.
@@ -107,6 +109,9 @@ func (c compiler) options(result bool) []expr.Option {
 		env[n] = types.Any
 	}
 	for _, n := range reservedVars {
+		if c.only {
+			break
+		}
 		if n != VarResult || result {
 			env[n] = types.Any
 		}

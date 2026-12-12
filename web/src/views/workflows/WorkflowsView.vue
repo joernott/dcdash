@@ -8,6 +8,7 @@ import { api, unwrap } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import DataTable from '@/components/ui/DataTable.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import WorkflowTriggers from '@/components/workflows/WorkflowTriggers.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import { PERMISSIONS } from '@/auth/permissions'
 import { useSessionStore } from '@/stores/session'
@@ -174,6 +175,11 @@ onMounted(() => {
       </template>
       <template #cell-description="{ row }">
         {{ localized((row as WorkflowInfo).description, locale) }}
+        <WorkflowTriggers
+          v-if="(row as WorkflowInfo).triggers?.length"
+          :triggers="(row as WorkflowInfo).triggers!"
+          class="mt-1"
+        />
       </template>
       <template #cell-actions="{ row }">
         <RouterLink

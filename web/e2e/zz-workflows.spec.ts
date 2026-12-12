@@ -3,7 +3,9 @@
 // record in the Cloudflare fake; e2e-forms does it with a start form and a user task whose
 // options come from data sources. bob may start both, see his own instances and preview
 // forms.
-import { expect, test, type Page } from '@playwright/test'
+import { createHmac } from 'node:crypto'
+
+import { expect, request, test, type Page } from '@playwright/test'
 
 import { expectAccessible } from './a11y'
 
@@ -92,6 +94,50 @@ test('workflows: start, follow, cancel', async ({ page }) => {
   await expect(instances.getByRole('row', { name: /Add a DNS record/ })).toHaveCount(2)
   await expect(instances).toContainText('Completed')
   await expect(instances).toContainText('Canceled')
+})
+
+test('workflows: a webhook starts a workflow', async ({ page, baseURL }) => {
+  const hook = await request.newContext({ baseURL, ignoreHTTPSErrors: true })
+  const send = (body: string, signature: string) =>
+    hook.post('/api/v1/webhooks/e2e', {
+      headers: { 'Content-Type': 'application/json', 'X-Hook-Signature': signature },
+      data: body,
+    })
+  const sign = (body: string) =>
+    createHmac('sha512', 'e2e-webhook-secret-test-only').update(body).digest('hex')
+
+  const created = JSON.stringify({ event: 'created', name: 'from-e2e' })
+  let res = await send(created, sign(created))
+  expect(res.status()).toBe(202)
+  const result = await res.json()
+  expect(result.started).toHaveLength(1)
+  expect(result.started[0].workflow).toBe('e2e-hook')
+  const updated = JSON.stringify({ event: 'updated', name: 'from-e2e' })
+  res = await send(updated, sign(updated))
+  expect((await res.json()).started).toHaveLength(0)
+  res = await send(created, sign(updated))
+  expect(res.status()).toBe(401)
+  await hook.dispose()
+
+  // bob may read every definition: the workflow shows its trigger with the last run.
+  await page.goto('/')
+  await page.getByLabel('User name').fill('bob')
+  await page.getByLabel(/^Password$/).fill('bob-test-only')
+  await page.getByRole('button', { name: 'Log in' }).click()
+  await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible()
+  await page
+    .getByRole('navigation', { name: 'Main navigation' })
+    .getByRole('link', { name: 'Workflows' })
+    .click()
+  const row = page
+    .getByRole('table', { name: 'Workflows' })
+    .getByRole('row', { name: /Webhook receiver/ })
+  await expect(row.locator('[data-trigger="webhook"]')).toContainText('Webhook e2e')
+  await expect(row.locator('[data-trigger="webhook"]')).toContainText(
+    'if payload.event == "created"',
+  )
+  await expect(row.locator('[data-trigger="webhook"]')).not.toContainText('never')
+  await expectAccessible(page, 'Workflows with a webhook')
 })
 
 /** Chooses an option of a Vueform select (a searchable combobox). */

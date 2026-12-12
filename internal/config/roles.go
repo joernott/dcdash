@@ -14,6 +14,8 @@ import (
 type Role struct {
 	Name string `yaml:"name"`
 	// Groups are directory groups by CN ("dcdash-dns") or DN ("CN=dcdash-dns,OU=...").
+	// A role without groups is given to no user; workflows started by a trigger run as one
+	// (run_as, task 27.1).
 	Groups []string `yaml:"groups"`
 	// RequireTOTP (default true): members must use TOTP. If any role of a user
 	// requires TOTP, the user must use it.
@@ -40,9 +42,6 @@ func validateRoles(roles []Role, add func(string, ...any)) {
 			add("%s.name %q: duplicate", p, r.Name)
 		}
 		seen[r.Name] = true
-		if len(r.Groups) == 0 {
-			add("%s.groups: at least one group required", p)
-		}
 		for j, g := range r.Groups {
 			if strings.TrimSpace(g) == "" {
 				add("%s.groups[%d]: empty", p, j)
