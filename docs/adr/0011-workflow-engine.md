@@ -17,7 +17,7 @@ Administrators should define such processes themselves, as BPMN workflows in YAM
 files, using the actions that dcdash offers, with forms (Vueform, Sprint 25) that ask the
 user for input. A workflow can wait for a form for days, so its state must survive a
 restart. Workflows start by hand, from buttons on the module pages, by schedule, by API call
-or by dcdash events (Sprint 28).
+or by dcdash events (Sprint 27).
 
 ## Decision
 
@@ -201,7 +201,7 @@ call the same code, so permission checks and audit entries exist once. Long-runn
   and at most every 5 minutes, and maps them with the current role configuration. A user
   who lost a role, or who no longer exists, gets a `forbidden` incident. The break-glass
   account keeps `root`. If the directory can't be reached, the action waits and retries.
-- **Started by a trigger** (W9, Sprint 28): the definition names a `run_as` role; the actor in
+- **Started by a trigger** (W9, Sprint 27): the definition names a `run_as` role; the actor in
   the audit log is `workflow:<name>` with the source `system`. Such workflows can't contain
   user tasks.
 - A started instance doesn't grant anything: a workflow can only do what its subject may do.
