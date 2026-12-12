@@ -196,7 +196,7 @@ func TestVLANActions(t *testing.T) {
 	if err != nil || again.(switches.VLANOutput).Changed {
 		t.Errorf("create again: %+v %v", again, err)
 	}
-	if _, err := create.UndoInput(in, again); err != action.ErrNothingToUndo {
+	if _, err := create.UndoInput(in, again); !errors.Is(err, action.ErrNothingToUndo) {
 		t.Errorf("undo of nothing: %v", err)
 	}
 	undo, err := create.UndoInput(in, out)

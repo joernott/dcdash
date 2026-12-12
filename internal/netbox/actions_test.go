@@ -98,7 +98,7 @@ func TestTagActions(t *testing.T) {
 	if err != nil || again.(netbox.TagOutput).Changed {
 		t.Errorf("again: %+v %v", again, err)
 	}
-	if _, err := create.UndoInput(in, again); err != action.ErrNothingToUndo {
+	if _, err := create.UndoInput(in, again); !errors.Is(err, action.ErrNothingToUndo) {
 		t.Errorf("undo of an existing tag: %v", err)
 	}
 	undo, err := create.UndoInput(in, out)

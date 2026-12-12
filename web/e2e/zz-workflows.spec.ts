@@ -68,7 +68,8 @@ test('workflows: start, follow, cancel', async ({ page }) => {
   // Both instances are in the list.
   await page.goto('/workflows')
   const instances = page.getByRole('table', { name: 'Instances' })
-  await expect(instances.getByRole('row')).toHaveCount(3) // header + 2
+  // Other specs (the creation of a guest) leave instances of other workflows.
+  await expect(instances.getByRole('row', { name: /Add a DNS record/ })).toHaveCount(2)
   await expect(instances).toContainText('Completed')
   await expect(instances).toContainText('Canceled')
 })
