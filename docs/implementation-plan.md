@@ -1057,7 +1057,7 @@ changed decision amends the sprints.
   NetBox, projects, start) with compensation, in the slot `proxmox.cluster.toolbar`. Remove
   the static "Create" button, the creation wizard and the hard-coded creation job (the
   actions of 24.5 stay); packages install the shipped workflows like `config.d`
-- [ ] **26.3** Further example workflows: "onboard new hardware" (find the switch port by MAC,
+- [x] **26.3** Further example workflows: "onboard new hardware" (find the switch port by MAC,
   set its VLAN by purpose, DHCP reservation, DNS, add the addresses to firewall aliases,
   NetBox), "delete a guest with its DNS, DHCP and NetBox entries", "new project: AD group,
   NetBox tag, VLAN"

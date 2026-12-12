@@ -50,6 +50,11 @@ All notable changes to dcdash are listed here. The format follows
   `directory.group.members`, `switch.vlan.create`, `switch.vlan.delete`, `netbox.tag.create`,
   `netbox.tag.delete`, `dns.record.find` and `proxmox.guest.get`. Creating a VLAN or tag that
   exists already is no error and isn't undone by compensation.
+- Example workflows with forms in `configs/examples` (in the packages in
+  `/usr/share/doc/dcdash/examples`): `delete-guest` deletes a guest with its DNS records and
+  DHCP reservations, `new-project` creates a directory group, a NetBox tag and a VLAN,
+  `onboard-hardware` puts a device's switch port into the VLAN of its purpose and adds its
+  reservation, DNS record and firewall alias entry.
 
 ### Changed
 

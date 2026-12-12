@@ -1,0 +1,82 @@
+# The start form of the example workflow onboard-hardware (see docs/workflows.md,
+# "Examples"). The button on the page of a switch fills in the switch.
+title: {en: Onboard new hardware, de: Neue Hardware anbinden}
+elements:
+  deviceHeading:
+    type: static
+    tag: h2
+    content: {en: Device, de: Gerät}
+  mac:
+    type: text
+    label: {en: MAC address, de: MAC-Adresse}
+    rules: [required, mac]
+    columns: 6
+  purpose:
+    type: radiogroup
+    label: {en: Purpose, de: Zweck}
+    items: {server: Server, printer: {en: Printer, de: Drucker}, camera: {en: Camera, de: Kamera}}
+    default: server
+    rules: [required]
+    columns: 6
+  switch:
+    type: select
+    label: {en: Switch (optional), de: Switch (optional)}
+    description: {en: Empty searches all switches., de: Leer sucht auf allen Switches.}
+    items: {source: switches}
+  hostname:
+    type: text
+    label: {en: Host name, de: Hostname}
+    description: {en: Without the zone., de: Ohne die Zone.}
+    rules: [required, "regex:^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"]
+    columns: 6
+  address:
+    type: text
+    label: {en: IPv4 address, de: IPv4-Adresse}
+    rules: [required, ipv4]
+    columns: 6
+
+  dhcpHeading:
+    type: static
+    tag: h2
+    content: {en: DHCP and DNS, de: DHCP und DNS}
+  dhcpServer:
+    type: select
+    label: {en: DHCP server, de: DHCP-Server}
+    items: {source: dhcp.servers}
+    rules: [required]
+    columns: 6
+  dhcpSubnet:
+    type: select
+    label: Subnet
+    items: {source: dhcp.subnets, params: {server: dhcpServer}}
+    rules: [required]
+    columns: 6
+  dnsProvider:
+    type: select
+    label: {en: DNS provider, de: DNS-Provider}
+    items: {source: dns.providers}
+    rules: [required]
+    columns: 6
+  dnsZone:
+    type: select
+    label: {en: Zone, de: Zone}
+    items: {source: dns.zones, params: {provider: dnsProvider}}
+    rules: [required]
+    columns: 6
+
+  firewallHeading:
+    type: static
+    tag: h2
+    content: Firewall
+  firewall:
+    type: select
+    label: {en: Firewall (optional), de: Firewall (optional)}
+    items: {source: firewalls}
+    columns: 6
+  alias:
+    type: select
+    label: Alias
+    items: {source: firewall.aliases, params: {firewall: firewall}}
+    conditions: [[firewall, not_empty]]
+    rules: [required]
+    columns: 6

@@ -36,6 +36,8 @@ archives:
       - configs/config.d/*.yaml
       - configs/workflows/*.yaml
       - configs/forms/*.yaml
+      - configs/examples/workflows/*.yaml
+      - configs/examples/forms/*.yaml
       - packaging/systemd/dcdash.service
       - docs/*.md
       - docs/adr/*.md
@@ -92,6 +94,13 @@ nfpms:
         file_info: {mode: 0o644}
       - src: configs/config.d/*.yaml
         dst: /usr/share/doc/dcdash/config.d/
+        file_info: {mode: 0o644}
+      # The example workflows and their forms (task 26.3), to copy into /etc/dcdash.
+      - src: configs/examples/workflows/*.yaml
+        dst: /usr/share/doc/dcdash/examples/workflows/
+        file_info: {mode: 0o644}
+      - src: configs/examples/forms/*.yaml
+        dst: /usr/share/doc/dcdash/examples/forms/
         file_info: {mode: 0o644}
       - src: LICENSE
         dst: /usr/share/doc/dcdash/copyright

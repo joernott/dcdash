@@ -55,7 +55,9 @@ The package:
   [configuration.md](configuration.md#upgrading-from-dcdash-03)).
 - installs the shipped workflows into `/etc/dcdash/workflows` and their forms into
   `/etc/dcdash/forms` (the guest creation `create-guest`, see
-  [workflows.md](workflows.md#creating-guests)), also as configuration files
+  [workflows.md](workflows.md#creating-guests)), also as configuration files, and the
+  example workflows with their forms into `/usr/share/doc/dcdash/examples` (see
+  [workflows.md](workflows.md#examples)); they are not active until you copy them
 - creates the encryption key `/etc/dcdash/encryption.key` at the first installation
 - doesn't enable or start the service: the configuration needs editing first
 

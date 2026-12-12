@@ -13,6 +13,8 @@ in a subset of BPMN, written in YAML or JSON. The design is described in
 - [Errors, retries and incidents](#errors-retries-and-incidents)
 - [Compensation](#compensation)
 - [Actions](#actions)
+- [Creating guests](#creating-guests)
+- [Examples](#examples)
 - [Limits](#limits)
 - [Example](#example)
 
@@ -745,6 +747,50 @@ A form is flat (ADR 0012): the shipped form has two network devices, one reserva
 pair of records. To offer more, or other defaults, copy both files under a new name (for
 example `create-guest-web.yaml`, with `form: create-guest-web`) and change the copy; give the
 original no button by removing its `ui` entry, or remove its permission from the roles.
+
+## Examples
+
+`configs/examples` (in the release archive; the packages install it into
+`/usr/share/doc/dcdash/examples`) has example workflows with their start forms. They are
+not active: copy a workflow into `workflows.dir` and its form into `workflows.forms_dir`,
+adapt it, check it with `dcdash workflow validate`, and give the users
+`workflow:<name>:instance:operate`.
+
+| Workflow | Button | What it does |
+|---|---|---|
+| `delete-guest` | "Delete with records" on the page of a guest | Reads the guest, deletes it (stopping it, and removing it from backup jobs, replication, HA and NetBox), then deletes the DNS records with the first label of its name in a zone, the PTR records in a reverse zone that point to that name, and the DHCP reservations of its MAC addresses in a subnet. The form asks for a confirmation. |
+| `new-project` | "New project" on the page of a directory | Creates the security group `prj-<project>` in a container of the directory and adds members, creates the NetBox tag `<project>`, and creates the VLAN `prj-<project>` on a switch. If a step fails, the steps done so far are undone. |
+| `onboard-hardware` | "Onboard device" on the page of a switch | Asks the switches every 30 seconds (for up to 30 minutes) until the device's MAC address is seen on an access port, puts the port into the VLAN of the device's purpose (server 10, printer 20, camera 40: change them in the file), reserves the address, adds the A record, and adds the address to a firewall alias. If a step after the port change fails, the steps done so far are undone, the port included. |
+
+The examples show patterns that the reference above describes one by one:
+
+- **Loops over a list** (`delete-guest`): there is no loop element, but a flow may lead back.
+  A find action stores the list in a variable; a gateway takes the first entry while the list
+  isn't empty, and the task that handles it sets the variable to the rest:
+
+  ```yaml
+  - id: records-left
+    type: exclusiveGateway
+    flows:
+      - {when: "len(records) > 0", to: delete-record}
+      - {to: with-ptr, default: true}
+  - id: delete-record
+    type: serviceTask
+    action: dns.record.delete
+    input: {provider: "${input.dnsProvider}", zone: "${input.dnsZone}", id: "${records[0].id}"}
+    output: {records: "${records[1:]}"}
+    next: records-left
+  ```
+
+  Every pass counts towards `workflows.max_steps`.
+- **Waiting for a state** (`onboard-hardware`): `poll` repeats an idempotent action until its
+  result says so; an error boundary event catches the timeout.
+- **Values by a choice** (`onboard-hardware`): a map in an expression,
+  `${{"server": 10, "camera": 40}[input.purpose]}`, instead of a gateway with one task per
+  choice.
+- **Undo on failure** (`new-project`, `onboard-hardware`): error boundary events on the later
+  steps lead to a compensation throw event; the first step leads to an end of its own,
+  because there is nothing to undo yet.
 
 ## Limits
 
