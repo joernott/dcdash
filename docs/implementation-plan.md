@@ -1070,7 +1070,7 @@ changed decision amends the sprints.
   - [x] **26.5.3** NetBox: `netbox.tag.create` (undo `netbox.tag.delete`), `netbox.tag.delete`
   - [x] **26.5.4** DNS `dns.record.find`, Proxmox `proxmox.guest.get` (lookups for the examples)
   - [x] **26.5.5** `action.ErrNothingToUndo`: a run that changed nothing counts as undone
-- [ ] **26.6** Documentation of the sprint (`workflows.md`, user and admin guide, `CHANGELOG.md`);
+- [x] **26.6** Documentation of the sprint (`workflows.md`, user and admin guide, `CHANGELOG.md`);
   no release: the workflow feature, triggers included, ships as a whole in v0.11.0 (Sprint 27)
 
 ## Sprint 27 — Workflow triggers, release v0.11.0
