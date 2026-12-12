@@ -95,7 +95,7 @@ func TestCheckCallsWithoutDrop(t *testing.T) {
 func TestService(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"a.yaml": minimal})
-	s := New(config.Workflows{Dir: dir}, action.Specs{}, nil, zerolog.Nop())
+	s := New(config.Workflows{Dir: dir}, action.Specs{}, nil, nil, zerolog.Nop())
 	if d, ok := s.Get("a"); !ok || d.Title.In("en") != "T" {
 		t.Fatalf("a: %v %v", d, ok)
 	}
@@ -129,7 +129,7 @@ func TestService(t *testing.T) {
 }
 
 func TestServiceRunStops(t *testing.T) {
-	s := New(config.Workflows{Dir: t.TempDir(), ReloadInterval: config.Duration(1)}, action.Specs{}, nil, zerolog.Nop())
+	s := New(config.Workflows{Dir: t.TempDir(), ReloadInterval: config.Duration(1)}, action.Specs{}, nil, nil, zerolog.Nop())
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := s.Run(ctx); err != nil {
@@ -180,5 +180,22 @@ func TestCheckActions(t *testing.T) {
 		if !strings.Contains(msgs, want) {
 			t.Errorf("errors %q lack %q", msgs, want)
 		}
+	}
+}
+
+// TestCheckRunAs checks that run_as names a configured role (task 27.1).
+func TestCheckRunAs(t *testing.T) {
+	ops, err := Parse("ops", []byte("title: T\nrun_as: ops\nelements:\n  - {id: start, type: startEvent, next: end}\n  - {id: end, type: endEvent}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, _ := Parse("plain", []byte(minimal))
+	kept, errs := CheckRunAs([]*Definition{ops, plain}, []string{"root", "ops"})
+	if len(kept) != 2 || len(errs) != 0 {
+		t.Errorf("configured role: %d %v", len(kept), errs)
+	}
+	kept, errs = CheckRunAs([]*Definition{ops, plain}, []string{"root"})
+	if len(kept) != 1 || kept[0] != plain || len(errs) != 1 || !strings.Contains(errs[0].Error(), `the role "ops" isn't configured`) {
+		t.Errorf("unknown role: %d %v", len(kept), errs)
 	}
 }

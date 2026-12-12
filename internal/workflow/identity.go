@@ -52,6 +52,14 @@ func (d *DirectoryIdentity) Subject(ctx context.Context, s Starter) (*rbac.Subje
 	if s.Source == session.SourceLocal {
 		return d.roles.Resolve(s.Username, nil, true), nil
 	}
+	if s.System() {
+		// A trigger's instance has the permissions of its role as configured now.
+		role, ok := d.roles.Role(s.Role)
+		if !ok || s.Role == rbac.RootRole {
+			return nil, fmt.Errorf("the role %q of run_as isn't configured", s.Role)
+		}
+		return &rbac.Subject{Username: s.Username, Roles: []string{role.Name}, Permissions: role.Permissions}, nil
+	}
 	if s.Source != session.SourceLDAP {
 		return nil, fmt.Errorf("instances of %s users can't run actions", s.Source)
 	}

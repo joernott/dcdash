@@ -1075,9 +1075,12 @@ changed decision amends the sprints.
 
 ## Sprint 27 — Workflow triggers, release v0.11.0
 
-- [ ] **27.1** Service identity: `run_as` role in workflow definitions, actor
+- [x] **27.1** Service identity: `run_as` role in workflow definitions, actor
   `workflow:<name>` with the source `system`; `validate` rejects user tasks in workflows
   with non-manual triggers (W9)
+  - [x] **27.1.1** A workflow with `run_as` has no user tasks (triggers will require
+    `run_as`); a user task in a called workflow is the incident `not_supported`
+  - [x] **27.1.2** Roles may have no groups: such a role is given to no user
 - [ ] **27.2** Schedules: cron expressions with time zone, no overlapping runs unless allowed,
   next and last run on the workflows page
 - [ ] **27.3** API tokens: create (by `root`, web interface and `dcdash token` CLI), bound to a

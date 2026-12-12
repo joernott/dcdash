@@ -198,6 +198,9 @@ func (e *Engine) Start(ctx context.Context, req StartRequest) (Instance, error) 
 	if !ok {
 		return Instance{}, ErrUnknownWorkflow
 	}
+	if req.Starter.System() && (def.RunAs == "" || req.Starter.Role != def.RunAs) {
+		return Instance{}, fmt.Errorf("workflow %s: a trigger can only start a workflow with run_as", def.Name)
+	}
 	in := req.Input
 	var err error
 	if f, ok := def.StartForm(); ok {
@@ -478,6 +481,12 @@ func (e *Engine) step(r *live, t *Token) {
 	case TypeServiceTask:
 		e.startTask(r, t, el)
 	case TypeUserTask:
+		if r.inst.Starter.System() {
+			// No user waits for the form of an instance a trigger started (a called workflow
+			// with a user task).
+			e.incident(r, t, CodeNotSupported, "user tasks can't run in an instance that a trigger started")
+			return
+		}
 		e.enterUserTask(r, t, el)
 	case TypeExclusiveGateway:
 		e.choose(r, t, el)

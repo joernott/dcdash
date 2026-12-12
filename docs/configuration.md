@@ -282,7 +282,7 @@ listed in [permissions.md](permissions.md).
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `roles[].name` | string | none | Unique name: lower-case letters, digits, `-` and `_`, at most 64 characters, starting with a letter or digit. `root` is reserved. Required. |
-| `roles[].groups` | list of strings | none | Directory groups by CN (`dcdash-dns`) or DN (anything containing `=`). Compared without regard to case. At least one, none empty. |
+| `roles[].groups` | list of strings | none | Directory groups by CN (`dcdash-dns`) or DN (anything containing `=`). Compared without regard to case. None empty. A role without groups is given to no user; workflows started by a trigger run as one (`run_as`, see [workflows.md](workflows.md#service-identity)). |
 | `roles[].require_totp` | bool | `true` | Members must use TOTP. A user needs TOTP if any of their roles requires it. |
 | `roles[].permissions` | list of strings | empty | Permissions as `module:instance:resource:action`, for example `dns:cloudflare-prod:*:write`. See [security.md](security.md#permission-format). |
 

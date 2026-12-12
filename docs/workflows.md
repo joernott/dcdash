@@ -8,6 +8,7 @@ in a subset of BPMN, written in YAML or JSON. The design is described in
 
 - [Running workflows](#running-workflows)
 - [Workflow files](#workflow-files)
+- [Triggers](#triggers)
 - [Elements](#elements)
 - [Expressions](#expressions)
 - [Errors, retries and incidents](#errors-retries-and-incidents)
@@ -102,6 +103,7 @@ input:                                                    # optional: the start 
     name: {type: string, title: Host name}
 ui:                                                       # optional: buttons on pages
   - {slot: dns.zone.toolbar, label: {en: Add a record, de: Eintrag anlegen}, icon: add}
+run_as: dns-automation                                    # optional: the role of triggers
 elements:                                                 # required: the process
   - {id: start, type: startEvent, next: create}
   - ...
@@ -177,6 +179,40 @@ database (with the key of `security.encryption_key`), shown as `[secret]` everyw
 deleted when the instance ends. Pass them only to action inputs; a value copied into an
 instance variable is not protected. Secret action inputs (the `password` of
 `proxmox.guest.create`) are not kept with the completed task either.
+
+## Triggers
+
+Besides the start by a user (the Workflows page and the buttons on pages), triggers start a
+workflow without a user.
+
+### Service identity
+
+An instance started by a trigger has no user. It runs as the role named by `run_as`, a role
+of the configuration (`roles`, see [security.md](security.md#roles-and-permissions)); `root`
+can't be used. Its starter is `workflow:<name>` with the source `system`: the audit log shows
+this actor for the start, the actions and the end. Before every action dcdash checks the
+permissions of the role as configured now; a role that was removed gives the incident
+`forbidden`.
+
+```yaml
+run_as: dns-automation
+```
+
+```yaml
+# 30_roles.yaml
+roles:
+  - name: dns-automation
+    groups: []                       # no user gets the role by a group
+    permissions: ["dns:cf:*.example.net:write"]
+```
+
+A workflow with `run_as` can't have user tasks: they wait for the user who started the
+instance, and there is none. A called workflow runs with the same identity; a user task in it
+stops with the incident `not_supported`. dcdash refuses a `run_as` role that isn't
+configured when it loads the files, and `dcdash workflow validate` without arguments checks
+it against the configuration. A user who starts such a workflow from the Workflows page
+still runs it as themselves. Instances of a trigger are seen by the users with
+`workflow:<name>:instance:admin`.
 
 ## Elements
 

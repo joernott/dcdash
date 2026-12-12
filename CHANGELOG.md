@@ -60,8 +60,13 @@ All notable changes to dcdash are listed here. The format follows
   `onboard-hardware` puts a device's switch port into the VLAN of its purpose and adds its
   reservation, DNS record and firewall alias entry.
 
+- Workflows: `run_as` names the role that instances started by a trigger run as; their actor
+  in the audit log is `workflow:<name>` with the source `system`. Such workflows can't have
+  user tasks.
+
 ### Changed
 
+- Roles may have no groups: such a role is given to no user and is meant for `run_as`.
 - Proxmox: "Create" on the page of a cluster starts the workflow `create-guest` instead of
   the creation wizard. The NetBox hints of the wizard (VLAN names, free addresses) are gone.
 

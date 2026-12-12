@@ -301,7 +301,11 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	registerFormSources(sources, formSourceDeps{dns: dnsSvc, dhcp: dhcpSvc, switches: switchSvc, firewalls: firewallSvc,
 		netbox: nb, proxmox: pve, directories: dirSvc, projects: projects})
 	a.routes = append(a.routes, sources.RegisterRoutes)
-	workflows := workflow.New(cfg.Workflows, actions, sources.Specs(), log)
+	roleNames := []string{}
+	for _, r := range roles.Roles() {
+		roleNames = append(roleNames, r.Name)
+	}
+	workflows := workflow.New(cfg.Workflows, actions, sources.Specs(), roleNames, log)
 	a.runners = append(a.runners, workflows.Run)
 	// The engine (tasks 24.6, 24.7) runs the instances as their starters, with the groups
 	// they have in the directory now.

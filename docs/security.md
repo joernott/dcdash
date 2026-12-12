@@ -284,6 +284,11 @@ A user holds every role whose groups they're a member of, including nested group
 mode. Group names without `=` are compared with the group's CN. Values with `=` are compared
 as DNs. Both comparisons ignore case.
 
+A role without groups is held by no user. Workflows that a trigger starts run as such a role
+(`run_as`, see [workflows.md](workflows.md#service-identity)): give it only the permissions
+the workflow needs. The actor of their actions in the audit log is `workflow:<name>` with the
+source `system`.
+
 ### The root role
 
 Members of `auth.root_group` hold the built-in `root` role. It has every permission

@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/joernott/dcdash/internal/rbac"
 )
 
 // Limits of a definition.
@@ -109,6 +111,7 @@ func (d *Definition) validate() error {
 		d.secretInputs = secretProperties(d.Input)
 	}
 	d.validateUI(&p)
+	d.validateRunAs(&p)
 	switch {
 	case len(d.Elements) == 0:
 		p.add(nil, "elements: required")
@@ -477,4 +480,20 @@ func walk(from []string, next func(string) []string) map[string]bool {
 		queue = append(queue, next(id)...)
 	}
 	return seen
+}
+
+// validateRunAs checks the role of instances started by a trigger: not root, and no user
+// tasks, because they wait for the user who started the instance (task 27.1).
+func (d *Definition) validateRunAs(p *problems) {
+	if d.RunAs == "" {
+		return
+	}
+	if d.RunAs == rbac.RootRole {
+		p.add(nil, "run_as: %s can't be used; give the workflow a role with the permissions it needs", rbac.RootRole)
+	}
+	for i := range d.Elements {
+		if e := &d.Elements[i]; e.Type == TypeUserTask {
+			p.add(e, "a workflow with run_as runs without a user and can't have user tasks")
+		}
+	}
 }

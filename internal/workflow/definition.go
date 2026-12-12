@@ -52,7 +52,10 @@ type Definition struct {
 	// Input is the JSON Schema of the start variables (type object).
 	Input map[string]any `yaml:"input"`
 	// UI are the buttons of the workflow on dcdash pages (Sprint 26).
-	UI       []UIEntry `yaml:"ui"`
+	UI []UIEntry `yaml:"ui"`
+	// RunAs is the role an instance started by a trigger runs as (ADR 0011, "Identity",
+	// task 27.1); such workflows have no user tasks.
+	RunAs    string    `yaml:"run_as"`
 	Elements []Element `yaml:"elements"`
 
 	inputSchema *jsonschema.Schema

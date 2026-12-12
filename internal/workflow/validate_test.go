@@ -81,6 +81,9 @@ func TestParseErrors(t *testing.T) {
 		{"empty", "", "", "empty"},
 		{"two documents", "", minimal + "---\ntitle: x\n", "one document"},
 		{"unknown field", "", minimal + "owner: me\n", "field owner not found at the top level"},
+		{"run_as root", "", minimal + "run_as: root\n", "run_as: root can't be used"},
+		{"run_as with a user task", "", "title: T\nrun_as: ops\nelements:\n" + start +
+			"  - {id: a, type: userTask, form: f, next: end}\n" + end, "can't have user tasks"},
 		{"unknown element field", "", elements("  - {id: start, type: startEvent, nxt: end}\n" + end), "field nxt not found in an element"},
 		{"no title", "", "elements:\n  - {id: start, type: startEvent, next: end}\n" + end, "title: required"},
 		{"title language", "", strings.Replace(minimal, "title: T", "title: {fr: T}", 1), `unknown language "fr"`},

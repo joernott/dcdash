@@ -295,3 +295,20 @@ type noLoader struct{}
 func (noLoader) Load(url string) (any, error) {
 	return nil, fmt.Errorf("%s: references to other files or URLs are not allowed", url)
 }
+
+// CheckRunAs checks that the role of run_as is one of roles, the configured roles (task
+// 27.1). Definitions with errors are left out.
+func CheckRunAs(defs []*Definition, roles []string) ([]*Definition, []error) {
+	var (
+		kept []*Definition
+		errs []error
+	)
+	for _, d := range defs {
+		if d.RunAs != "" && !slices.Contains(roles, d.RunAs) {
+			errs = append(errs, fmt.Errorf("%s: run_as: the role %q isn't configured", d.File, d.RunAs))
+			continue
+		}
+		kept = append(kept, d)
+	}
+	return kept, errs
+}

@@ -6398,9 +6398,10 @@ components:
       type: object
       required: [username, source]
       properties:
-        username: { type: string }
+        username: { type: string, description: "The user, or workflow:<name> for an instance a trigger started." }
         displayName: { type: string }
-        source: { type: string }
+        source: { type: string, description: "ldap, local, or system for an instance a trigger started." }
+        role: { type: string, description: "The role (run_as) of an instance a trigger started." }
 
     WorkflowInstance:
       type: object

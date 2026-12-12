@@ -55,7 +55,6 @@ roles:
 	for _, want := range []string{
 		`roles[0].name: "root" is built in`,
 		`roles[1].name "Bad Name"`,
-		"roles[2].groups: at least one group",
 		`roles[2].permissions: permission "dns:cf:write"`,
 		`unknown action "delete"`,
 		`roles[3].name "ops": duplicate`,

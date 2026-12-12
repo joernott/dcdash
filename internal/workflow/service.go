@@ -24,7 +24,10 @@ type Service struct {
 	cfg     config.Workflows
 	actions action.Catalog
 	sources []formsource.Spec
-	log     zerolog.Logger
+	// roles are the names of the configured roles, which run_as may name; nil doesn't
+	// check them.
+	roles []string
+	log   zerolog.Logger
 
 	mu   sync.RWMutex
 	defs []*Definition
@@ -32,9 +35,9 @@ type Service struct {
 }
 
 // New loads the workflow files; actions are the actions they may use, sources the data
-// sources their forms may use.
-func New(cfg config.Workflows, actions action.Catalog, sources []formsource.Spec, log zerolog.Logger) *Service {
-	s := &Service{cfg: cfg, actions: actions, sources: sources, log: log.With().Str("component", "workflows").Logger()}
+// sources their forms may use, roles the roles that run_as may name.
+func New(cfg config.Workflows, actions action.Catalog, sources []formsource.Spec, roles []string, log zerolog.Logger) *Service {
+	s := &Service{cfg: cfg, actions: actions, sources: sources, roles: roles, log: log.With().Str("component", "workflows").Logger()}
 	s.Reload()
 	return s
 }
@@ -43,6 +46,11 @@ func New(cfg config.Workflows, actions action.Catalog, sources []formsource.Spec
 // with; new ones use the reloaded definitions.
 func (s *Service) Reload() {
 	defs, errs := Load(s.cfg.Dir, s.cfg.FormsDir, s.actions, s.sources)
+	if s.roles != nil {
+		var roleErrs []error
+		defs, roleErrs = CheckRunAs(defs, s.roles)
+		errs = append(errs, roleErrs...)
+	}
 	msgs := make([]string, 0, len(errs))
 	for _, err := range errs {
 		msgs = append(msgs, err.Error())

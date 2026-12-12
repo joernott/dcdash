@@ -1278,3 +1278,58 @@ func TestNothingToUndo(t *testing.T) {
 		t.Errorf("path %s", p)
 	}
 }
+
+const wfSystem = `
+title: System
+run_as: ops
+elements:
+  - {id: start, type: startEvent, next: echo}
+  - {id: echo, type: serviceTask, action: test.item.echo, input: {value: 1}, next: ask}
+  - {id: ask, type: callActivity, workflow: user, next: end}
+  - {id: end, type: endEvent}
+`
+
+// TestSystemStarter starts an instance as a trigger does (task 27.1): it runs as the
+// actor workflow:<name> with the source system, and a user task stops with an incident.
+func TestSystemStarter(t *testing.T) {
+	env := newTestEnv(t, "sys", wfSystem, "user", wfUserTask, "seq", wfSequence)
+	ctx := context.Background()
+	def, _ := env.defs.Get("sys")
+	starter := SystemStarter(def)
+	if starter != (Starter{Username: "workflow:sys", Source: audit.SourceSystem, Role: "ops"}) || !starter.System() {
+		t.Fatalf("starter %+v", starter)
+	}
+	inst, err := env.e.Start(ctx, StartRequest{Workflow: "sys", Starter: starter,
+		Audit: audit.Entry{Actor: starter.Username, ActorSource: starter.Source}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	env.settle()
+	s := env.get(t, inst.ID)
+	// The parent waits for its child.
+	if s.Instance.Starter != starter || s.Instance.State != StateRunning || s.Tokens[0].State != TokenCalling {
+		t.Fatalf("instance %+v", s.Instance)
+	}
+	// The called workflow has a user task, which no user can fill in.
+	children, _ := env.store.List(ctx, Filter{Workflow: "user"})
+	if len(children) != 1 || children[0].Starter != starter {
+		t.Fatalf("children %+v", children)
+	}
+	child := env.get(t, children[0].ID)
+	if child.Instance.State != StateIncident || child.Tokens[0].Error.Code != CodeNotSupported {
+		t.Errorf("child %+v", child.Tokens)
+	}
+	// The parent and the child are started by workflow:sys.
+	if l := env.audited(t, AuditStart); len(l) != 2 || l[0].Actor != "workflow:sys" || l[1].ActorSource != audit.SourceSystem {
+		t.Errorf("start audit %+v", l)
+	}
+
+	// Only a workflow with run_as, and only with its role.
+	if _, err := env.e.Start(ctx, StartRequest{Workflow: "seq", Starter: Starter{Username: "workflow:seq", Source: audit.SourceSystem},
+		Input: map[string]any{"name": "a"}}); err == nil {
+		t.Error("system start of a workflow without run_as")
+	}
+	if _, err := env.e.Start(ctx, StartRequest{Workflow: "sys", Starter: Starter{Username: "workflow:sys", Source: audit.SourceSystem, Role: "other"}}); err == nil {
+		t.Error("system start with another role")
+	}
+}

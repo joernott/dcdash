@@ -4739,9 +4739,13 @@ export interface components {
       }
     }
     WorkflowStarter: {
+      /** @description The user, or workflow:<name> for an instance a trigger started. */
       username: string
       displayName?: string
+      /** @description ldap, local, or system for an instance a trigger started. */
       source: string
+      /** @description The role (run_as) of an instance a trigger started. */
+      role?: string
     }
     WorkflowInstance: {
       id: string

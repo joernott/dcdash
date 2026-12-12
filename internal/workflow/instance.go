@@ -10,6 +10,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/joernott/dcdash/internal/audit"
 )
 
 // Instance states.
@@ -62,9 +64,20 @@ const (
 type Starter struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName,omitempty"`
-	// Source is where the user comes from (ldap, local, ...), as in the audit log.
+	// Source is where the user comes from (ldap, local, ...), as in the audit log; system
+	// for an instance started by a trigger, which runs as Role (task 27.1).
 	Source string `json:"source"`
+	Role   string `json:"role,omitempty"`
 }
+
+// SystemStarter is the starter of an instance that a trigger starts: the actor
+// workflow:<name> with the source system, running as the role run_as of the definition.
+func SystemStarter(d *Definition) Starter {
+	return Starter{Username: "workflow:" + d.Name, Source: audit.SourceSystem, Role: d.RunAs}
+}
+
+// System reports whether a trigger started the instance.
+func (s Starter) System() bool { return s.Source == audit.SourceSystem }
 
 // Instance is a run of a workflow.
 type Instance struct {

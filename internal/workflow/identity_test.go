@@ -70,6 +70,16 @@ func TestDirectoryIdentity(t *testing.T) {
 	if _, err := id.Subject(ctx, Starter{Username: "x", Source: "system"}); err == nil {
 		t.Error("system starter")
 	}
+	// A trigger's instance runs as the role of run_as (task 27.1), as configured now.
+	s, err = id.Subject(ctx, Starter{Username: "workflow:w", Source: "system", Role: "dns"})
+	if err != nil || s.Username != "workflow:w" || !s.Can(rbac.P("dns", "cf", "zone/x", rbac.ActionWrite)) || s.IsRoot() {
+		t.Errorf("run_as: %+v %v", s, err)
+	}
+	for _, role := range []string{"root", "gone"} {
+		if _, err := id.Subject(ctx, Starter{Username: "workflow:w", Source: "system", Role: role}); err == nil {
+			t.Errorf("run_as %s", role)
+		}
+	}
 	var none *ldapauth.Client
 	if _, err := NewDirectoryIdentity(none, rbac.NewResolver("", nil)).Subject(ctx, Starter{Username: "a", Source: "ldap"}); err == nil {
 		t.Error("no LDAP")

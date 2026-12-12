@@ -81,6 +81,15 @@ func (r *Resolver) Resolve(username string, groups []string, local bool) *Subjec
 // Roles returns the configured roles, root first.
 func (r *Resolver) Roles() []Role { return slices.Clone(r.roles) }
 
+// Role returns the configured role with the name.
+func (r *Resolver) Role(name string) (Role, bool) {
+	i := slices.IndexFunc(r.roles, func(x Role) bool { return x.Name == name })
+	if i < 0 {
+		return Role{}, false
+	}
+	return r.roles[i], true
+}
+
 type parsedGroup struct {
 	dn   *ldap.DN
 	name string // value of the first RDN
