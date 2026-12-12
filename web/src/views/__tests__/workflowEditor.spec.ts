@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { flushPromises } from '@vue/test-utils'
+import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 const fake = vi.hoisted(() => ({ api: undefined as unknown }))
@@ -97,6 +97,28 @@ async function mountEditor(path = '/workflows/editor') {
   return { w, r }
 }
 
+/** The input or select of a label in a wrapper. */
+function field(w: VueWrapper, label: string) {
+  const l = w.findAll('label').find((x) => x.text() === label)
+  if (!l) throw new Error(`no label ${label}`)
+  return w.get(`[id="${l.attributes('for')}"]`)
+}
+
+function button(w: VueWrapper, name: string) {
+  const b = w.findAll('button').find((x) => x.text() === name)
+  if (!b) throw new Error(`no button ${name}`)
+  return b
+}
+
+/** Waits for the check of a text that contains a part. */
+async function checked(part: string) {
+  await vi.waitFor(async () => {
+    await flushPromises()
+    if (!checks.some((c) => c.content.includes(part))) throw new Error(`not checked: ${part}`)
+  })
+  return checks.filter((c) => c.content.includes(part)).slice(-1)[0]!.content
+}
+
 describe('WorkflowEditorView', () => {
   it('checks a new workflow and shows its diagram', async () => {
     const { w } = await mountEditor()
@@ -164,6 +186,64 @@ describe('WorkflowEditorView', () => {
     expect(w.text()).toContain('Lower-case letters, digits and -, at most 64.')
     const dl = w.findAll('button').find((b) => b.text() === 'Download')!
     expect(dl.attributes('disabled')).toBeDefined()
+    w.unmount()
+  })
+  it('inserts elements from the palette with their dialogs', async () => {
+    const { w } = await mountEditor()
+    const palette = w.get('[data-palette]')
+    expect(palette.attributes('role')).toBe('toolbar')
+    await button(w, 'End event').trigger('click')
+    expect(w.get('dialog').text()).toContain('New: End event')
+    expect((field(w, 'ID').element as HTMLInputElement).value).toBe('end-2')
+    await w.get('form#element-dialog').trigger('submit')
+    let text = await checked('end-2')
+    expect(text).toBe(NEW_WORKFLOW + '  - {id: end-2, type: endEvent}\n')
+
+    await button(w, 'Service task').trigger('click')
+    await w.get('form#element-dialog').trigger('submit')
+    expect(w.get('[data-dialog-problems]').text()).toBe('Please check: Action.')
+    await field(w, 'Action').setValue('dns.record.create')
+    await flushPromises()
+    const rows = w.findAll('[data-row="input"]')
+    expect(rows.map((r) => (r.find('input').element as HTMLInputElement).value)).toEqual([
+      'zone',
+      'ttl',
+    ])
+    expect(rows[1]!.text()).toContain('integer, optional')
+    expect(w.text()).toContain('Instance variables set from the result: ${result.id}.')
+    await rows[0]!.findAll('input')[1]!.setValue('example.com')
+    await field(w, 'Next elements').setValue('end')
+    await w.get('form#element-dialog').trigger('submit')
+    text = await checked('dns.record.create')
+    expect(text).toContain(
+      '  - {id: end-2, type: endEvent}\n  - {id: task, type: serviceTask, action: dns.record.create, input: {zone: example.com}, next: end}\n',
+    )
+
+    await button(w, 'Trigger').trigger('click')
+    await field(w, 'Kind').setValue('webhook')
+    await field(w, 'Webhook').setValue('netbox')
+    await w.get('form#element-dialog').trigger('submit')
+    text = await checked('webhook')
+    expect(text).toContain('triggers:\n  - {webhook: netbox}\nelements:\n')
+    w.unmount()
+  })
+
+  it('edits an element chosen in the diagram or at the cursor', async () => {
+    const { w } = await mountEditor()
+    const start = w.get('svg[data-drawing] [data-element="start"]')
+    expect(start.attributes('role')).toBe('button')
+    await start.trigger('keydown', { key: 'Enter' })
+    expect(w.get('dialog').text()).toContain('Edit: Start event')
+    expect((field(w, 'Next elements').element as HTMLInputElement).value).toBe('end')
+    await field(w, 'Name (English)').setValue('Begin')
+    await w.get('form#element-dialog').trigger('submit')
+    const text = await checked('Begin')
+    expect(text).toContain('  - {id: start, type: startEvent, name: Begin, next: end}\n')
+    // The edited element is at the cursor: it is marked and can be edited again.
+    await flushPromises()
+    expect(w.get('[data-element="start"]').attributes('data-selected')).toBe('true')
+    await button(w, 'Edit the element at the cursor').trigger('click')
+    expect((field(w, 'Name (English)').element as HTMLInputElement).value).toBe('Begin')
     w.unmount()
   })
 })

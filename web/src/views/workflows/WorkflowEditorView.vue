@@ -3,7 +3,7 @@
      and its diagram on the right. A design tool: nothing is stored on the server; the draft
      stays in the browser and is downloaded or copied. -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
@@ -13,6 +13,7 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import CodeEditor from '@/components/ui/CodeEditor.vue'
+import ElementDialog from '@/components/workflows/ElementDialog.vue'
 import WorkflowDiagram from '@/components/workflows/WorkflowDiagram.vue'
 import { useToastStore } from '@/stores/toast'
 import {
@@ -23,6 +24,19 @@ import {
   saveDraft,
   validName,
 } from '@/workflows/editor'
+import {
+  ELEMENT_TYPES,
+  insertItem,
+  itemAt,
+  items,
+  newElement,
+  newTrigger,
+  readItem,
+  replaceItem,
+  type ElementType,
+  type Item,
+  type ItemRange,
+} from '@/workflows/elements'
 
 const DRAFT_KEY = 'dcdash.workflowEditor'
 const CHECK_DELAY = 400
@@ -52,6 +66,62 @@ const openOptions = computed(() => [
   { value: '', label: t('workflows.editor.choose') },
   ...(catalog.value?.workflows ?? []).map((w) => ({ value: w, label: w })),
 ])
+
+// The elements and triggers of the text, and the one at the cursor (task 28.5).
+const places = computed(() => items(content.value))
+const ids = computed(() => places.value.flatMap((r) => (r.id ? [r.id] : [])))
+const cursor = ref(0)
+const atCursor = computed(() => itemAt(places.value, cursor.value))
+
+// The dialog of an element or trigger (tasks 28.4 and 28.5).
+const dialogOpen = ref(false)
+const dialogItem = ref<Item | null>(null)
+const dialogMode = ref<'insert' | 'edit'>('insert')
+let editing: ItemRange | null = null
+
+function insert(type: ElementType | 'trigger') {
+  cursor.value = editor.value?.cursor() ?? cursor.value
+  dialogItem.value =
+    type === 'trigger'
+      ? { kind: 'trigger', values: newTrigger('schedule') }
+      : { kind: 'element', values: newElement(type, ids.value) }
+  dialogMode.value = 'insert'
+  editing = null
+  dialogOpen.value = true
+}
+
+/** Selects an item's text and opens its dialog. */
+function edit(r: ItemRange | undefined) {
+  if (!r) return
+  const item = readItem(content.value, r)
+  if (!item) return
+  editor.value?.select(r.from, r.to)
+  dialogItem.value = item
+  dialogMode.value = 'edit'
+  editing = r
+  dialogOpen.value = true
+}
+
+function editElement(id: string) {
+  const r = places.value.find((x) => x.id === id)
+  if (r) edit(r)
+  else toast.error(t('workflows.editor.notInText', { id }))
+}
+
+function editAtCursor() {
+  cursor.value = editor.value?.cursor() ?? cursor.value
+  edit(atCursor.value)
+}
+
+async function applyDialog(kind: 'element' | 'trigger', o: Record<string, unknown>) {
+  const e = editing
+    ? replaceItem(content.value, editing, o)
+    : insertItem(content.value, kind, o, cursor.value)
+  content.value = e.text
+  await nextTick()
+  editor.value?.select(e.from, e.to)
+  editor.value?.focus()
+}
 
 let timer: ReturnType<typeof setTimeout> | undefined
 // Only the answer to the latest check counts.
@@ -195,12 +265,35 @@ onBeforeUnmount(() => clearTimeout(timer))
         <h2 id="editor-source" class="text-lg font-semibold">
           {{ t('workflows.editor.source') }}
         </h2>
+        <div
+          role="toolbar"
+          :aria-label="t('workflows.editor.palette')"
+          class="flex flex-wrap gap-2"
+          data-palette
+        >
+          <BaseButton
+            v-for="type in ELEMENT_TYPES"
+            :key="type"
+            variant="secondary"
+            size="sm"
+            @click="insert(type)"
+          >
+            {{ t(`workflows.diagram.types.${type}`) }}
+          </BaseButton>
+          <BaseButton variant="secondary" size="sm" @click="insert('trigger')">
+            {{ t('workflows.editor.trigger') }}
+          </BaseButton>
+          <BaseButton size="sm" :disabled="!atCursor" @click="editAtCursor">
+            {{ t('workflows.editor.editAtCursor') }}
+          </BaseButton>
+        </div>
         <CodeEditor
           ref="editor"
           v-model="content"
           :label="t('workflows.editor.source')"
           :problems="problems"
           height="36rem"
+          @cursor="cursor = $event"
         />
       </section>
 
@@ -238,9 +331,23 @@ onBeforeUnmount(() => clearTimeout(timer))
           </li>
         </ul>
         <p v-if="stale" class="text-sm text-warning">{{ t('workflows.editor.stale') }}</p>
-        <WorkflowDiagram v-if="diagram" :diagram="diagram" />
+        <WorkflowDiagram
+          v-if="diagram"
+          :diagram="diagram"
+          selectable
+          :selected="atCursor?.id"
+          @select="editElement"
+        />
         <p v-else-if="result" class="text-fg-muted">{{ t('workflows.editor.noDiagram') }}</p>
       </section>
     </div>
+    <ElementDialog
+      v-model:open="dialogOpen"
+      :item="dialogItem"
+      :catalog="catalog"
+      :ids="ids"
+      :mode="dialogMode"
+      @apply="applyDialog"
+    />
   </div>
 </template>

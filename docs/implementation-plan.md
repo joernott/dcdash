@@ -1131,12 +1131,12 @@ download or copy the result and deploy it as before. Both editors need
   below the other on narrow screens); checked while typing, problems as lint markers and in a
   list; the last valid diagram stays while the text is invalid; new from a template, open a
   loaded workflow, download, copy; the text is kept in the browser until it is discarded
-- [ ] **28.4** Element palette: a button per element type (start and end events, service
+- [x] **28.4** Element palette: a button per element type (start and end events, service
   and user tasks, gateways, timer, boundary and throw events, call activity) and for
   triggers; each opens a dialog for the element's properties (ID, names in English and
   German, next elements, action with its input fields, form, flows with conditions, ...)
   and inserts the element as YAML
-- [ ] **28.5** Diagram and text together: clicking an element of the diagram (or pressing
+- [x] **28.5** Diagram and text together: clicking an element of the diagram (or pressing
   Enter on it) selects its YAML and opens its dialog with the current properties; the
   dialog replaces the element's text; the element at the cursor is marked in the diagram
 - [ ] **28.6** Form editor: the code editor on the left, the rendered form on the right
