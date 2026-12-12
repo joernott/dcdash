@@ -4,6 +4,7 @@ package switches_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 

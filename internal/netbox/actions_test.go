@@ -4,6 +4,7 @@ package netbox_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/joernott/dcdash/internal/action"
