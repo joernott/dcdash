@@ -7,6 +7,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import MacResults from '@/components/switches/MacResults.vue'
+import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import OverviewPanel from '@/components/switches/OverviewPanel.vue'
 import PortsPanel from '@/components/switches/PortsPanel.vue'
 import UnsavedMark from '@/components/switches/UnsavedMark.vue'
@@ -154,6 +155,7 @@ onMounted(() => load())
               <UnsavedMark v-if="configStates.unsaved[current.name]" :name="current.name" />
             </template>
           </LinkButtons>
+          <WorkflowButtons at="switches.switch.toolbar" :context="{ switch: current.name }" />
         </template>
       </div>
       <form

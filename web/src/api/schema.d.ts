@@ -2757,6 +2757,48 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/workflow-slots': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * The UI slots
+     * @description The places on dcdash pages where workflows can put buttons, with the keys of their context.
+     */
+    get: operations['listWorkflowSlots']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/v1/workflow-buttons': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * The buttons of a slot
+     * @description The buttons of the workflows the user may start in a slot, for several places of a
+     *     page at once (the rows of a table): each button lists the indexes of the contexts its
+     *     condition holds for. Buttons shown for none are left out.
+     */
+    post: operations['listWorkflowButtons']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/workflow-forms/preview': {
     parameters: {
       query?: never
@@ -4825,7 +4867,9 @@ export interface components {
       input?: {
         [key: string]: unknown
       }
-      /** @description Page context of a UI slot. */
+      /** @description The UI slot the workflow is started from; the workflow must have a button there, shown for the context. */
+      slot?: string
+      /** @description Page context of the slot: exactly its keys, with text, numbers or booleans. Only with slot. */
       context?: {
         [key: string]: unknown
       }
@@ -4965,6 +5009,28 @@ export interface components {
       values: {
         [key: string]: unknown
       }
+    }
+    WorkflowSlot: {
+      /** @example proxmox.cluster.toolbar */
+      name: string
+      /** @description The keys of the context the page passes. */
+      context: string[]
+      description: string
+    }
+    WorkflowButtonsRequest: {
+      slot: string
+      contexts: {
+        [key: string]: unknown
+      }[]
+    }
+    WorkflowButton: {
+      workflow: string
+      title: components['schemas']['WorkflowText']
+      label: components['schemas']['WorkflowText']
+      /** @description The name of a dcdash icon. */
+      icon?: string
+      /** @description Indexes of the contexts the button is shown for. */
+      contexts: number[]
     }
     WorkflowFormPreviewRequest: {
       /** @description The form file (YAML or JSON). */
@@ -10183,6 +10249,63 @@ export interface operations {
       401: components['responses']['Unauthorized']
       404: components['responses']['NotFound']
       409: components['responses']['WorkflowConflict']
+      default: components['responses']['Error']
+    }
+  }
+  listWorkflowSlots: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The slots. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowSlot'][]
+        }
+      }
+      401: components['responses']['Unauthorized']
+      default: components['responses']['Error']
+    }
+  }
+  listWorkflowButtons: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkflowButtonsRequest']
+      }
+    }
+    responses: {
+      /** @description The buttons. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowButton'][]
+        }
+      }
+      /** @description invalid_request: unknown slot, too many contexts (at most 1000), or a context without the keys of the slot. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      401: components['responses']['Unauthorized']
       default: components['responses']['Error']
     }
   }

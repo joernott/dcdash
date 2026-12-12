@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import BackupDialog from '@/components/proxmox/BackupDialog.vue'
+import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import GuestActions from '@/components/proxmox/GuestActions.vue'
 import PowerActionDialog from '@/components/proxmox/PowerActionDialog.vue'
 import SnapshotDialog from '@/components/proxmox/SnapshotDialog.vue'
@@ -176,6 +177,7 @@ onBeforeUnmount(() => clearInterval(timer))
           :loading="loading"
           @click="load"
         />
+        <WorkflowButtons v-if="cluster" at="proxmox.cluster.toolbar" :context="{ cluster }" />
         <RouterLink
           v-if="canCreate"
           :to="{ name: 'proxmox-create', params: { cluster } }"

@@ -4,6 +4,12 @@
 title: {en: Onboard new hardware, de: Neue Hardware anbinden}
 description: {en: Connects a device to its VLAN and firewall aliases}
 
+ui:
+  - slot: switches.port.actions
+    label: {en: Onboard device, de: Gerät anbinden}
+    icon: add
+    when: 'context.switch != "core"'
+
 input:
   type: object
   required: [mac, purpose, address]

@@ -292,6 +292,10 @@ cause was fixed), **Cancel instance** ends the workflow. Canceling doesn't undo 
 completed steps did. Below the workflows, you see your instances (administrators of a
 workflow see everyone's). See [workflows.md](workflows.md).
 
+Workflows can also put buttons on other pages, for example **Onboard device** in the row of
+a switch port. Such a button opens the start form of its workflow with the objects of the
+page filled in (the switch and the port); you see it only if you may start the workflow.
+
 Some steps wait for you to fill in a form (a user task), for example the port of a switch or
 an approval. The instance page links to it with **Fill in the form**. If you closed the
 browser, **My open tasks** at the top of the Workflows page lists every form that waits for

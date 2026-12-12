@@ -13,6 +13,7 @@ import DcForm from '@/forms/DcForm.vue'
 import { fieldMessages } from '@/forms/errors'
 import type { FormDefinition } from '@/forms/schema'
 import { loadSourceItems } from '@/forms/sources'
+import { slotFromQuery } from '@/workflows/buttons'
 import { FieldError, formFields, localized, startInput } from '@/workflows/workflows'
 
 const i18n = useI18n()
@@ -21,6 +22,14 @@ const route = useRoute()
 const router = useRouter()
 
 const name = computed(() => String(route.params.name))
+// Started from a button on a page: its slot and context, which prefill the fields of the
+// same names and are sent with the start.
+const fromSlot = computed(() => slotFromQuery(route.query))
+const prefill = computed(() => {
+  const ctx = fromSlot.value?.context ?? {}
+  const elements = workflow.value?.startForm?.elements ?? {}
+  return Object.fromEntries(Object.entries(ctx).filter(([k]) => k in elements))
+})
 const workflow = ref<Schemas['WorkflowDetail'] | null>(null)
 const error = ref('')
 const submitError = ref('')
@@ -40,7 +49,8 @@ async function load() {
     workflow.value = await unwrap(
       api.GET('/api/v1/workflows/{name}', { params: { path: { name: name.value } } }),
     )
-    for (const f of fields.value) values[f.name] = f.initial
+    const ctx = fromSlot.value?.context ?? {}
+    for (const f of fields.value) values[f.name] = f.name in ctx ? String(ctx[f.name]) : f.initial
     error.value = ''
   } catch (e) {
     workflow.value = null
@@ -55,7 +65,10 @@ async function start(input: Record<string, unknown>, failed: (e: unknown) => voi
     const inst = await unwrap(
       api.POST('/api/v1/workflows/{name}/instances', {
         params: { path: { name: name.value } },
-        body: { input },
+        body: {
+          input,
+          ...(fromSlot.value ? { slot: fromSlot.value.slot, context: fromSlot.value.context } : {}),
+        },
       }),
     )
     await router.push({ name: 'workflow-instance', params: { id: inst.id } })
@@ -112,6 +125,7 @@ watch(name, () => void load(), { immediate: true })
       <DcForm
         v-else-if="workflow.startForm"
         :form="workflow.startForm as FormDefinition"
+        :values="prefill"
         :load="loadSourceItems"
         :submit-label="t('workflows.start')"
         :busy="busy"

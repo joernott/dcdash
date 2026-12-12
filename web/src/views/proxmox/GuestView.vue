@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import GuestProjects from '@/components/projects/GuestProjects.vue'
+import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import BackupDialog from '@/components/proxmox/BackupDialog.vue'
 import BackupsPanel from '@/components/proxmox/BackupsPanel.vue'
 import DeleteGuestDialog from '@/components/proxmox/DeleteGuestDialog.vue'
@@ -200,6 +201,16 @@ onBeforeUnmount(() => clearInterval(timer))
           <StatusBadge :status="statusStyle(guest.status)" :label="statusLabel(guest.status)" />
         </div>
         <div class="flex flex-wrap items-start gap-1.5">
+          <WorkflowButtons
+            at="proxmox.guest.actions"
+            :context="{
+              cluster,
+              node: guest.node,
+              type: guest.type,
+              vmid: guest.vmid,
+              name: guest.name ?? '',
+            }"
+          />
           <GuestActions
             :cluster="cluster"
             :guest="guest"

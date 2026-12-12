@@ -4030,6 +4030,55 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/workflow-slots:
+    get:
+      tags: [workflows]
+      operationId: listWorkflowSlots
+      summary: The UI slots
+      description: The places on dcdash pages where workflows can put buttons, with the keys of their context.
+      responses:
+        "200":
+          description: The slots.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/WorkflowSlot" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default:
+          $ref: "#/components/responses/Error"
+
+  /api/v1/workflow-buttons:
+    post:
+      tags: [workflows]
+      operationId: listWorkflowButtons
+      summary: The buttons of a slot
+      description: |
+        The buttons of the workflows the user may start in a slot, for several places of a
+        page at once (the rows of a table): each button lists the indexes of the contexts its
+        condition holds for. Buttons shown for none are left out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkflowButtonsRequest" }
+      responses:
+        "200":
+          description: The buttons.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/WorkflowButton" }
+        "400":
+          description: "invalid_request: unknown slot, too many contexts (at most 1000), or a context without the keys of the slot."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default:
+          $ref: "#/components/responses/Error"
+
   /api/v1/workflow-forms/preview:
     post:
       tags: [workflows]
@@ -6479,7 +6528,8 @@ components:
       additionalProperties: false
       properties:
         input: { type: object, additionalProperties: true, description: Start variables, checked with the start form if there is one and the input schema. }
-        context: { type: object, additionalProperties: true, description: Page context of a UI slot. }
+        slot: { type: string, description: "The UI slot the workflow is started from; the workflow must have a button there, shown for the context." }
+        context: { type: object, additionalProperties: true, description: "Page context of the slot: exactly its keys, with text, numbers or booleans. Only with slot." }
 
     WorkflowStarter:
       type: object
@@ -6589,6 +6639,32 @@ components:
       properties:
         values: { type: object, additionalProperties: true, description: The values of the form by field. }
 
+    WorkflowSlot:
+      type: object
+      required: [name, context, description]
+      properties:
+        name: { type: string, example: proxmox.cluster.toolbar }
+        context: { type: array, items: { type: string }, description: The keys of the context the page passes. }
+        description: { type: string }
+    WorkflowButtonsRequest:
+      type: object
+      additionalProperties: false
+      required: [slot, contexts]
+      properties:
+        slot: { type: string }
+        contexts:
+          type: array
+          maxItems: 1000
+          items: { type: object, additionalProperties: true }
+    WorkflowButton:
+      type: object
+      required: [workflow, title, label, contexts]
+      properties:
+        workflow: { type: string }
+        title: { $ref: "#/components/schemas/WorkflowText" }
+        label: { $ref: "#/components/schemas/WorkflowText" }
+        icon: { type: string, description: The name of a dcdash icon. }
+        contexts: { type: array, items: { type: integer }, description: Indexes of the contexts the button is shown for. }
     WorkflowFormPreviewRequest:
       type: object
       additionalProperties: false

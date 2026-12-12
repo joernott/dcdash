@@ -175,6 +175,32 @@ describe('Workflows', () => {
     expect(queries[queries.length - 1]).toEqual({ active: true, mine: undefined })
   })
 
+  it('starts a workflow from a button with the context of its page', async () => {
+    api.on('GET /api/v1/workflows/{name}', () => [200, createUser])
+    let body: unknown
+    api.on('POST /api/v1/workflows/{name}/instances', (b) => {
+      body = b
+      return [201, instance]
+    })
+    api.on('GET /api/v1/workflow-instances/{id}', () => [200, detail()])
+    const r = router()
+    await r.push({
+      path: '/workflows/create-user/start',
+      query: { slot: 'directories.directory.toolbar', context: '{"name":"lab"}' },
+    })
+    const w = mountWith(StartWorkflowView, { global: { plugins: [r] } })
+    await flushPromises()
+    // The field of the same name is filled in from the context.
+    expect((w.findAll('input')[0]!.element as HTMLInputElement).value).toBe('lab')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(body).toEqual({
+      input: { name: 'lab' },
+      slot: 'directories.directory.toolbar',
+      context: { name: 'lab' },
+    })
+  })
+
   it('starts a workflow with the generated form', async () => {
     api.on('GET /api/v1/workflows/{name}', () => [200, createUser])
     let body: unknown

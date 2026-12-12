@@ -180,7 +180,9 @@ func (e *Engine) Run(ctx context.Context) error {
 type StartRequest struct {
 	Workflow string
 	Input    map[string]any
-	// Context is the page context of a UI slot.
+	// Slot is the UI slot the workflow was started from, Context the page context it passed
+	// (keys of the slot); both empty for a start from the workflows page.
+	Slot    string
 	Context map[string]any
 	// Sources loads the options of the data sources of the start form with the starter's
 	// permissions.
@@ -212,6 +214,9 @@ func (e *Engine) Start(ctx context.Context, req StartRequest) (Instance, error) 
 	if err != nil {
 		return Instance{}, &InputError{Err: fmt.Errorf("context: %w", err)}
 	}
+	if err := checkSlot(def, req.Slot, reqCtx, req.Starter); err != nil {
+		return Instance{}, &InputError{Err: err}
+	}
 	if err := e.store.PutDefinition(ctx, def.Name, def.Hash, def.Content()); err != nil {
 		return Instance{}, fmt.Errorf("storing the workflow version: %w", err)
 	}
@@ -242,6 +247,29 @@ func (e *Engine) admit(user string) error {
 	}
 	if total >= e.cfg.MaxInstances || mine >= e.cfg.MaxInstancesPerUser {
 		return ErrLimit
+	}
+	return nil
+}
+
+// checkSlot checks the slot a workflow is started from: the workflow has a button there,
+// shown for the context. Without a slot there is no context.
+func checkSlot(def *Definition, slot string, context map[string]any, starter Starter) error {
+	if slot == "" {
+		if len(context) > 0 {
+			return errors.New("context: only with a slot")
+		}
+		return nil
+	}
+	u, ok := def.UIFor(slot)
+	if !ok {
+		return fmt.Errorf("slot: the workflow has no button in %s", slot)
+	}
+	shown, err := u.Shown(context, starter)
+	if err != nil {
+		return err
+	}
+	if !shown {
+		return fmt.Errorf("slot: the button in %s is not shown for this context", slot)
 	}
 	return nil
 }
@@ -333,7 +361,7 @@ func (r *live) base() audit.Entry {
 func (r *live) env() Env {
 	return Scope{
 		Input: r.inst.Input, Vars: r.inst.Vars, Context: r.inst.Context,
-		Starter:  map[string]any{"username": r.inst.Starter.Username, "displayName": r.inst.Starter.DisplayName},
+		Starter:  starterVars(r.inst.Starter),
 		Instance: map[string]any{"id": r.inst.ID, "workflow": r.inst.Workflow, "started": r.inst.Started.Format(time.RFC3339)},
 	}.Env()
 }

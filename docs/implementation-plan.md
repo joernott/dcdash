@@ -1048,7 +1048,7 @@ changed decision amends the sprints.
 
 ## Sprint 26 — Guest creation as a workflow, diagram
 
-- [ ] **26.1** UI slots: the slot model (name, context, documented per slot), `ui` entries in
+- [x] **26.1** UI slots: the slot model (name, context, documented per slot), `ui` entries in
   workflow definitions (slot, label en/de, icon, condition), an API that returns the buttons
   of a page for the user, a `WorkflowButtons` component in the slots of the Proxmox, DNS,
   DHCP, NetBox, switch, firewall, directory and project pages; validation of slot names

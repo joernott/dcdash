@@ -84,6 +84,8 @@ input:                                                    # optional: the start 
   required: [name]
   properties:
     name: {type: string, title: Host name}
+ui:                                                       # optional: buttons on pages
+  - {slot: dns.zone.toolbar, label: {en: Add a record, de: Eintrag anlegen}, icon: add}
 elements:                                                 # required: the process
   - {id: start, type: startEvent, next: create}
   - ...
@@ -91,6 +93,48 @@ elements:                                                 # required: the proces
 
 **Texts** (`title`, `description` and the `name` of an element) are a string or a text per
 language, `{en: ..., de: ...}`; `en` is required, a missing `de` falls back to it.
+
+### Buttons on pages
+
+Besides the Workflows page, a workflow can put a button on the pages of dcdash. The pages
+offer **slots**; `ui` lists the slots of the workflow:
+
+```yaml
+ui:
+  - slot: switches.port.actions                # required: one of the slots below, once each
+    label: {en: Onboard device, de: Gerät anbinden}   # required
+    icon: add                                  # optional: an icon of dcdash
+    when: 'context.switch != "core"'           # optional: show it only if this holds
+```
+
+The button is shown to users who may start the workflow (`instance:operate`) and for whom
+`when` holds. It opens the start page with the **context** of the page: the objects it
+shows, by the keys of the slot. Fields of the start form (or the generated form) with the
+name of a key are filled in with its value; the user can change them. The instance keeps
+the context as `context` (for expressions, `${context.switch}`), and dcdash refuses a start
+from a slot whose button the workflow doesn't have or that isn't shown for the context.
+
+`when` sees `context` and `starter` (`username`, `displayName`); a condition that fails at
+run time hides the button. dcdash checks the slots, icons and conditions when it loads the
+file (and `dcdash workflow validate`).
+
+| Slot | Place | Context |
+|---|---|---|
+| `proxmox.cluster.toolbar` | Proxmox page, above the guests of a cluster | `cluster` |
+| `proxmox.guest.actions` | Page of a guest, next to its actions | `cluster`, `node`, `type` (`qemu` or `lxc`), `vmid` (a number), `name` |
+| `dns.zone.toolbar` | Page of a DNS zone | `provider`, `zone` |
+| `dhcp.subnet.actions` | DHCP page, in the row of a subnet | `server`, `subnet` (its ID), `prefix` |
+| `netbox.toolbar` | NetBox page | `netbox` (the name of the instance) |
+| `switches.switch.toolbar` | Switches page of one switch, next to its links | `switch` |
+| `switches.port.actions` | Switches page, in the row of a port | `switch`, `port` |
+| `firewalls.firewall.toolbar` | Firewalls page of one firewall, next to its links | `firewall` |
+| `directories.directory.toolbar` | Directories page of one directory, next to its links | `directory` |
+| `projects.project.toolbar` | Page of a project | `project` |
+
+Icons: `add`, `backup`, `close`, `console`, `ctrlAltDel`, `delete`, `download`, `edit`,
+`exitFullscreen`, `file`, `fit`, `folder`, `fullscreen`, `leases`, `members`, `password`,
+`power`, `reboot`, `refresh`, `restore`, `search`, `send`, `snapshot`, `stop`, `suspend`,
+`tree`, `unlock`, `unsaved`, `zoomIn`, `zoomOut`.
 
 ### Start variables
 
@@ -392,7 +436,7 @@ Names an expression can use:
 | `result` | The result of the action or the called workflow; only in `output` and `poll.until` |
 | `starter` | `username`, `displayName` of the user who started the instance |
 | `instance` | `id`, `workflow`, `started` (RFC 3339) |
-| `context` | The page context when a workflow is started from a page (Sprint 26) |
+| `context` | The context of the page when the workflow is started from a button (see [Buttons on pages](#buttons-on-pages)); empty otherwise |
 
 Instance variable names start with a lower-case letter, followed by letters, digits or `_`
 (at most 64), and can't be one of the names above or a function name. An expression may only

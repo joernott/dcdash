@@ -51,6 +51,7 @@ var apiUsers = map[string][]string{
 	"frank": {"workflow:ask:instance:operate"},
 	"grace": {"workflow:start:instance:operate", "workflow:ask:instance:operate"},
 	"hank":  {"workflow:*:definition:read", "workflow:ask:instance:operate"},
+	"ivan":  {"workflow:zone:instance:operate"},
 	"dave":  {"workflow:user:definition:read"},
 	"eve":   {"dns:*:*:read"},
 }
@@ -464,4 +465,46 @@ func TestAPIPreview(t *testing.T) {
 			t.Errorf("%s %q: %d %s", c.user, c.content, st, code)
 		}
 	}
+}
+
+func TestAPIButtons(t *testing.T) {
+	a := serveAPI(t, newTestEnv(t, "zone", wfSlot, "user", wfAPI), nil)
+	ctx := func(zone string) map[string]any { return map[string]any{"provider": "cf", "zone": zone} }
+	body := ButtonsRequest{Slot: "dns.zone.toolbar", Contexts: []map[string]any{ctx("a.example"), ctx("secret.example"), ctx("b.example")}}
+	var buttons []Button
+	if st, code := a.do(t, "ivan", "POST", "/api/v1/workflow-buttons", body, &buttons); st != http.StatusOK {
+		t.Fatalf("%d %s", st, code)
+	}
+	if len(buttons) != 1 || buttons[0].Workflow != "zone" || buttons[0].Icon != "search" || buttons[0].Label.In("de") != "Zone prüfen" ||
+		!slices.Equal(buttons[0].Contexts, []int{0, 2}) {
+		t.Errorf("buttons %+v", buttons)
+	}
+	var none []Button
+	if st, _ := a.do(t, "eve", "POST", "/api/v1/workflow-buttons", body, &none); st != http.StatusOK || none == nil || len(none) != 0 {
+		t.Errorf("eve: %d %+v", st, none)
+	}
+	for _, bad := range []ButtonsRequest{
+		{Slot: "nope"},
+		{Slot: "dns.zone.toolbar", Contexts: []map[string]any{{"zone": "x"}}},
+	} {
+		if st, code := a.do(t, "ivan", "POST", "/api/v1/workflow-buttons", bad, nil); st != http.StatusBadRequest || code != "invalid_request" {
+			t.Errorf("%+v: %d %s", bad, st, code)
+		}
+	}
+	var slots []Slot
+	if a.do(t, "eve", "GET", "/api/v1/workflow-slots", nil, &slots); len(slots) != len(Slots) {
+		t.Errorf("slots %+v", slots)
+	}
+
+	// Started from the slot, with its context.
+	var inst Instance
+	start := map[string]any{"input": map[string]any{"zone": "a.example"}, "slot": "dns.zone.toolbar", "context": ctx("a.example")}
+	if st, code := a.do(t, "ivan", "POST", "/api/v1/workflows/zone/instances", start, &inst); st != http.StatusCreated || inst.Context["provider"] != "cf" {
+		t.Errorf("start: %d %s %+v", st, code, inst)
+	}
+	start["context"] = ctx("secret.example")
+	if st, code := a.do(t, "ivan", "POST", "/api/v1/workflows/zone/instances", start, nil); st != http.StatusBadRequest || code != "invalid_input" {
+		t.Errorf("hidden button: %d %s", st, code)
+	}
+	a.settle()
 }

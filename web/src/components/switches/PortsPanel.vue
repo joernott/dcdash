@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import ProjectChips from '@/components/projects/ProjectChips.vue'
+import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import PortDialog from '@/components/switches/PortDialog.vue'
 import PortProjectsDialog from '@/components/switches/PortProjectsDialog.vue'
 import IconButton from '@/components/ui/IconButton.vue'
@@ -169,7 +170,11 @@ defineExpose({ load })
         </div>
       </template>
       <template #cell-actions="{ row }">
-        <div class="flex justify-end">
+        <div class="flex flex-wrap items-center justify-end gap-1">
+          <WorkflowButtons
+            at="switches.port.actions"
+            :context="{ switch: props.switchName, port: (row as SwitchPort).name }"
+          />
           <IconButton
             icon="edit"
             v-if="(row as SwitchPort).canOperate"

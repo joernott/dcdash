@@ -108,6 +108,7 @@ func (d *Definition) validate() error {
 		d.inputSchema = s
 		d.secretInputs = secretProperties(d.Input)
 	}
+	d.validateUI(&p)
 	switch {
 	case len(d.Elements) == 0:
 		p.add(nil, "elements: required")

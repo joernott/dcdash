@@ -5,6 +5,7 @@ package workflow
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -83,6 +84,8 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/workflow-instances/{id}/tasks/{token}", a.handleTask)
 	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/tasks/{token}", a.handleCompleteTask)
 	mux.HandleFunc("POST /api/v1/workflow-forms/preview", a.handlePreview)
+	mux.HandleFunc("GET /api/v1/workflow-slots", a.handleSlots)
+	mux.HandleFunc("POST /api/v1/workflow-buttons", a.handleButtons)
 }
 
 func perm(name, resource string, action rbac.Action) rbac.Permission {
@@ -204,7 +207,8 @@ func (a *API) handleGet(w http.ResponseWriter, r *http.Request) {
 // StartBody is the body of POST /api/v1/workflows/{name}/instances.
 type StartBody struct {
 	Input map[string]any `json:"input"`
-	// Context is the page context of a UI slot (Sprint 26).
+	// Slot is the UI slot the workflow is started from, Context the page context it passed.
+	Slot    string         `json:"slot,omitempty"`
 	Context map[string]any `json:"context,omitempty"`
 }
 
@@ -226,7 +230,7 @@ func (a *API) handleStart(w http.ResponseWriter, r *http.Request) {
 	if s := session.FromContext(r.Context()); s != nil {
 		starter.DisplayName, starter.Source = s.DisplayName, s.Source
 	}
-	inst, err := a.engine.Start(r.Context(), StartRequest{Workflow: d.Name, Input: body.Input, Context: body.Context,
+	inst, err := a.engine.Start(r.Context(), StartRequest{Workflow: d.Name, Input: body.Input, Slot: body.Slot, Context: body.Context,
 		Sources: a.sourcesFor(subj), Starter: starter, Audit: audit.FromRequest(r, "", "", "")})
 	if err != nil {
 		a.writeError(w, r, err)
@@ -526,6 +530,94 @@ func (a *API) handlePreview(w http.ResponseWriter, r *http.Request) {
 			return
 		default:
 			out.Values = values
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+// maxContexts limits the contexts of one buttons request (the rows of a table).
+const maxContexts = 1000
+
+// ButtonsRequest is the body of POST /api/v1/workflow-buttons: the slot of a page and the
+// contexts of its places (one per table row, for example).
+type ButtonsRequest struct {
+	Slot     string           `json:"slot"`
+	Contexts []map[string]any `json:"contexts"`
+}
+
+// Button is a workflow with a button in the slot, and the indexes of the contexts it is
+// shown for.
+type Button struct {
+	Workflow string `json:"workflow"`
+	Title    Text   `json:"title"`
+	Label    Text   `json:"label"`
+	Icon     string `json:"icon,omitempty"`
+	Contexts []int  `json:"contexts"`
+}
+
+func (a *API) handleSlots(w http.ResponseWriter, r *http.Request) {
+	if subject(w, r) == nil {
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, Slots)
+}
+
+// handleButtons returns the buttons of a slot for the user: of the workflows the user may
+// start, with their conditions evaluated for each context.
+func (a *API) handleButtons(w http.ResponseWriter, r *http.Request) {
+	subj := subject(w, r)
+	if subj == nil {
+		return
+	}
+	var body ButtonsRequest
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", err.Error())
+		return
+	}
+	if _, ok := SlotByName(body.Slot); !ok {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", "unknown slot")
+		return
+	}
+	if len(body.Contexts) > maxContexts {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_request", fmt.Sprintf("at most %d contexts", maxContexts))
+		return
+	}
+	starter := Starter{Username: subj.Username}
+	if s := session.FromContext(r.Context()); s != nil {
+		starter.DisplayName = s.DisplayName
+	}
+	contexts := make([]map[string]any, len(body.Contexts))
+	for i, c := range body.Contexts {
+		m, err := jsonMap(c)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid_request", fmt.Sprintf("contexts[%d]: %v", i, err))
+			return
+		}
+		if err := checkContext(body.Slot, m); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid_request", fmt.Sprintf("contexts[%d]: %v", i, err))
+			return
+		}
+		contexts[i] = m
+	}
+	out := []Button{}
+	for _, d := range a.defs.Definitions() {
+		u, ok := d.UIFor(body.Slot)
+		if !ok || !canStart(subj, d.Name) {
+			continue
+		}
+		b := Button{Workflow: d.Name, Title: d.Title, Label: u.Label, Icon: u.Icon, Contexts: []int{}}
+		for i, c := range contexts {
+			shown, err := u.Shown(c, starter)
+			if err != nil {
+				hlog.FromRequest(r).Debug().Err(err).Str("workflow", d.Name).Str("slot", body.Slot).Msg("condition of a button")
+				continue
+			}
+			if shown {
+				b.Contexts = append(b.Contexts, i)
+			}
+		}
+		if len(b.Contexts) > 0 {
+			out = append(out, b)
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)

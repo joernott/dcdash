@@ -7,6 +7,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
@@ -179,6 +180,7 @@ watch(name, () => void load(), { immediate: true })
         </h1>
         <p class="font-mono text-sm text-fg-muted">{{ page.tag }}</p>
         <p v-if="page.description">{{ page.description }}</p>
+        <WorkflowButtons at="projects.project.toolbar" :context="{ project: page.name }" />
       </div>
       <ul v-if="page.errors.length" role="alert" class="text-sm text-warning">
         <li v-for="e in page.errors" :key="e">{{ t('projects.sourceError', { error: e }) }}</li>
