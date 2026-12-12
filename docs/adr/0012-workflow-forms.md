@@ -109,7 +109,8 @@ Tailwind theme is a Tailwind 3 plugin and dcdash uses Tailwind 4. Its messages c
 English and German from its own locales; nothing is loaded from external URLs.
 
 Designers with `workflow:*:definition:read` can preview a form with live data sources and
-test the server-side validation without starting a workflow.
+test the server-side validation without starting a workflow. Since Sprint 28 this is the
+form editor (see the amendment below).
 
 ## Consequences
 
@@ -118,3 +119,13 @@ test the server-side validation without starting a workflow.
 - A form is flat; grouped or repeated input (several network devices) needs several fields
   or several tasks.
 - Vueform adds several hundred kilobytes to the bundle, loaded only on form pages.
+
+## Amendment: form editor (Sprint 28, 2026-12-12)
+
+The form preview became a form editor: a code editor (CodeMirror 6) on the left, the form on
+the right, checked while typing with the problems at their lines. It is a design tool like
+the workflow editor (ADR 0011, amendment of Sprint 28): the files in `workflows.forms_dir`
+remain the only source; nothing is stored on the server, the draft stays in the browser and
+is downloaded or copied. Designers can open the file of a loaded form
+(`GET /api/v1/workflow-editor/forms/{name}`), which needs `workflow:*:definition:read` like
+the preview.

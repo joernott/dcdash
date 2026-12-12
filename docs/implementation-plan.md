@@ -1143,7 +1143,7 @@ download or copy the result and deploy it as before. Both editors need
   (with live data sources), checked while typing with lint markers; replaces the form
   preview page and keeps its check of entered values; new, open a loaded form, download,
   copy
-- [ ] **28.7** Tests (Go, vitest, e2e with accessibility checks), English and German texts,
+- [x] **28.7** Tests (Go, vitest, e2e with accessibility checks), English and German texts,
   light and dark mode, OpenAPI, documentation (`workflows.md`, user guide), ADR 0011 and
   0012 amended: editors are design tools, the files remain the source
 - [ ] **28.8** Manual test of `create-guest`, the example workflows and the triggers against

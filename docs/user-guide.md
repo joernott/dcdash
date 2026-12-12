@@ -306,6 +306,15 @@ you; it only appears while there is one. The options of a selection are the obje
 see, and a selection that depends on another field (the ports of the chosen switch) loads
 its options again when you change that field.
 
+If you design workflows (permission `workflow:*:definition:read`), the Workflows page links
+to the **Workflow editor** and the **Form editor**. Both show the file on the left and the
+result on the right: the diagram of the workflow, or the form as users will see it. dcdash
+checks the file while you type and marks problems at their lines. In the workflow editor,
+the buttons above the file insert elements and triggers through a dialog, and choosing an
+element in the diagram opens its dialog again. Nothing is saved on the server: download or
+copy the file and give it to the administrator for the workflow or forms directory. See
+[workflows.md](workflows.md#workflow-editor).
+
 ## Administration
 
 Users with the corresponding permissions see more pages:

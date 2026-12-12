@@ -34,8 +34,17 @@ All notable changes to dcdash are listed here. The format follows
   and aliases. A selection that depends on another field loads its options again when that
   field changes. API: `GET /api/v1/form-sources/{source}`.
 - Start forms replace the form generated from the input schema.
-- Form preview for designers (`workflow:*:definition:read`): shows a form file with live data
-  sources and checks values on the server.
+- Form editor for designers (`workflow:*:definition:read`): the form file in a code editor,
+  checked while typing with the problems at their lines, next to the form with live data
+  sources; checks entered values on the server. New, open a loaded form, download, copy.
+- Workflow editor for designers (`workflow:*:definition:read`): the file in a code editor
+  next to its diagram, checked while typing against the published schema and the checks of
+  the loader. Buttons insert elements and triggers through dialogs with their properties
+  (actions with their fields, forms, flows, ...); choosing an element in the diagram selects
+  its text and opens its dialog. New, open a loaded workflow, download, copy; nothing is
+  stored on the server. API: `POST /api/v1/workflow-editor/check`,
+  `GET /api/v1/workflow-editor/catalog` and `GET /api/v1/workflow-editor/forms/{name}`.
+  Uses CodeMirror 6 (MIT) and yaml (ISC).
 - Buttons on pages: a workflow's `ui` entries put a button with label, icon and condition into
   named slots of the Proxmox, DNS, DHCP, NetBox, switch, firewall, directory and project
   pages; the button starts the workflow with the context of the page. API:

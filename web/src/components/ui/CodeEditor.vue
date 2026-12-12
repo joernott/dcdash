@@ -138,7 +138,13 @@ onMounted(() => {
         ...foldKeymap,
         indentWithTab,
       ]),
-      EditorView.contentAttributes.of({ 'aria-label': props.label, 'aria-describedby': hintId }),
+      // tabindex: the content is focusable anyway (contenteditable), but axe only counts
+      // elements with a tabindex as focusable content of the scrolling region.
+      EditorView.contentAttributes.of({
+        'aria-label': props.label,
+        'aria-describedby': hintId,
+        tabindex: '0',
+      }),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) {
           const text = u.state.doc.toString()

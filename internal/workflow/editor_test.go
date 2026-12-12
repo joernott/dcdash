@@ -59,7 +59,7 @@ func TestEditorCheck(t *testing.T) {
 		{"syntax", "title: x\nelements: [\n", 2, "check", "did not find expected", false},
 		{"empty", "", 1, "check", "the file is empty", false},
 		{"schema type", "title: x\nelements:\n  - {id: start, type: startEvent, next: end}\n  - {id: end, type: nope}\n", 4, "schema", "/elements/1", false},
-		{"schema unknown key", "title: x\ncolour: red\nelements:\n  - {id: start, type: startEvent, next: end}\n  - {id: end, type: endEvent}\n", 1, "schema", "colour", false},
+		{"schema unknown key", "title: x\nshade: red\nelements:\n  - {id: start, type: startEvent, next: end}\n  - {id: end, type: endEvent}\n", 1, "schema", "shade", false},
 		{"parser", "title: x\nelements:\n  - {id: start, type: startEvent, next: gone}\n  - {id: end, type: endEvent}\n", 3, "check", "gone", false},
 		{"action", "title: x\nelements:\n  - {id: start, type: startEvent, next: t}\n  - {id: t, type: serviceTask, action: test.item.nope, next: end}\n  - {id: end, type: endEvent}\n",
 			4, "check", "action: test.item.nope doesn't exist", true},

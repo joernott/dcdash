@@ -62,7 +62,7 @@ Who may do what (see [permissions.md](permissions.md#workflows)):
 
 | Permission | Allows |
 |---|---|
-| `workflow:<name>:definition:read` | Seeing the workflow and its file; `workflow:*:definition:read` also opens the form preview |
+| `workflow:<name>:definition:read` | Seeing the workflow and its file; `workflow:*:definition:read` also opens the workflow and form editors |
 | `workflow:<name>:instance:operate` | Starting it; seeing, retrying and canceling one's own instances |
 | `workflow:<name>:instance:admin` | Seeing, retrying and canceling the instances of all users |
 
@@ -113,6 +113,36 @@ elements:                                                 # required: the proces
 
 **Texts** (`title`, `description` and the `name` of an element) are a string or a text per
 language, `{en: ..., de: ...}`; `en` is required, a missing `de` falls back to it.
+
+### Workflow editor
+
+Designers with `workflow:*:definition:read` find **Workflow editor** on the workflows page
+(and **Open in the workflow editor** on the definition of a workflow). It is a design tool:
+the files in `workflows.dir` remain the only source, and nothing is stored on the server.
+
+- **Left:** the file, with line numbers, search (Ctrl+F) and undo. While you type, dcdash
+  checks it against the published schema ([workflow.schema.json](workflow.schema.json)) and
+  as it checks the files it loads: the parser, forms, data sources, actions, `run_as`,
+  webhooks and called workflows. Problems are marked at their lines and listed on the right;
+  a click on one selects its line. The **Name** is the file name; a loaded workflow of the
+  same name is replaced in the check, so that changing an existing workflow doesn't report
+  it as defined twice.
+- **Right:** the diagram. It stays at the last version dcdash could read while the text is
+  broken. Choosing an element (click, or Tab and Enter) selects its YAML and opens its
+  dialog; the element at the cursor is marked.
+- **Insert an element:** a button per element type and one for triggers. Each opens a dialog
+  for the properties of the element: ID, names in English and German, next elements, the
+  action with its input and output fields, forms, flows with conditions, durations, retries,
+  polling and compensation. The lists come from the running dcdash (its actions, forms,
+  roles, webhooks and workflows). **Insert** adds the element after the one at the cursor;
+  in an element's dialog, **Apply** replaces its text. Short elements are written on one
+  line, long ones as a block; comments inside a replaced element are lost.
+- **New**, **Open a workflow** (one that dcdash loaded), **Download** and **Copy**. The draft
+  stays in the browser until it is replaced.
+
+API: `POST /api/v1/workflow-editor/check` returns the problems with their lines and the
+diagram, `GET /api/v1/workflow-editor/catalog` the lists of the dialogs and
+`GET /api/v1/workflow-editor/forms/{name}` the file of a loaded form.
 
 ### Buttons on pages
 
@@ -504,13 +534,16 @@ browser shows it with [Vueform](https://vueform.com); dcdash checks the submitte
 again with the same rules, so a form can't be bypassed. The design is in
 [ADR 0012](adr/0012-workflow-forms.md).
 
-**Form preview.** Designers with `workflow:*:definition:read` find **Form preview** on the
-workflows page: paste or write a form file, **Show** displays it with the options of its
-data sources (with the designer's permissions), and **Check** sends the values to dcdash,
-which checks them as it checks a submitted form and shows the values a workflow would get.
-Nothing is stored; a form with errors (unknown elements, rules or data sources) is refused
-with the problems by line. `dcdash workflow validate --forms <dir>` checks the files before
-they are deployed.
+**Form editor.** Designers with `workflow:*:definition:read` find **Form editor** on the
+workflows page: the form file is on the left, the form as users will see it on the right,
+with the options of its data sources (with the designer's permissions). dcdash checks the
+file while it is typed; problems (unknown elements, rules or data sources) are marked at
+their lines, and the form stays at the last version dcdash could read. **Check** sends the
+entered values to dcdash, which checks them as it checks a submitted form and shows the
+values a workflow would get. **Open a form** loads a form of `workflows.forms_dir`. Nothing
+is stored on the server: the draft stays in the browser until it is replaced, and
+**Download** or **Copy** take it to the forms directory. `dcdash workflow validate --forms
+<dir>` checks the files before they are deployed.
 
 ```yaml
 title: {en: Onboard hardware, de: Hardware anbinden}
