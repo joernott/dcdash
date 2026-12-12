@@ -21,3 +21,13 @@ workflows:
   max_steps: 1000
   max_lifetime: 720h
   retention: 2160h
+  # Webhooks: POST /api/v1/webhooks/<name> with the HMAC of the body in a header starts the
+  # workflows whose triggers name the webhook. The defaults fit NetBox (header
+  # X-Hook-Signature, sha512); for GitHub use header X-Hub-Signature-256, algorithm sha256,
+  # prefix "sha256=".
+  webhooks: []
+  #  - name: netbox
+  #    secret: "file:/etc/dcdash/webhook-netbox.secret"   # at least 16 characters
+  #    header: X-Hook-Signature
+  #    algorithm: sha512
+  #    prefix: ""

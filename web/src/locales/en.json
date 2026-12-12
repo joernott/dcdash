@@ -1711,7 +1711,9 @@
       "next": "next run",
       "last": "last run",
       "never": "never",
-      "runAs": "Role of the triggers"
+      "runAs": "Role of the triggers",
+      "webhook": "Webhook",
+      "when": "if"
     }
   },
   "forms": {

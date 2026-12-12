@@ -1090,8 +1090,12 @@ changed decision amends the sprints.
   - [x] **27.3.1** Decision: a token is a service account; its instances run as the token's
     role, not as `run_as` (ADR 0011 amended); no user tasks
   - [x] **27.3.2** Admin page **API tokens** (root only) with the secret shown once
-- [ ] **27.4** Webhooks: per-workflow endpoints with an HMAC secret (for example NetBox
+- [x] **27.4** Webhooks: per-workflow endpoints with an HMAC secret (for example NetBox
   webhooks), mapping of the payload to start variables by expressions
+  - [x] **27.4.1** Decision: the secrets are in the configuration (`workflows.webhooks`,
+    type secret), not in the workflow files, which users with `definition:read` see; one
+    webhook can start several workflows, each with a condition `when`
+  - [x] **27.4.2** `triggers` in `docs/workflow.schema.json` (schedules were missing)
 - [ ] **27.5** Events: audit entries of successful actions published to subscribed
   workflows, with conditions; instance ID in events caused by workflows, depth limit
 - [ ] **27.6** Permissions and audit, tests (schedules, tokens, webhook signatures, event

@@ -113,6 +113,7 @@ The secret keys are: `server.tls.acme.eab.hmac_key`,
 `proxmox.clusters[].console.password`, `dns.providers[].cloudflare.api_token`,
 `dns.providers[].bind.tsig_secret`, `dns.providers[].bind.rndc.key`,
 `dns.providers[].bind.sftp.private_key`, `dhcp.servers[].password`, `metrics.token`,
+`workflows.webhooks[].secret`,
 `security.encryption_key` and `security.previous_encryption_keys[]`.
 
 **Durations.** Keys of type *duration* use Go's duration syntax: a number with a unit `ns`,
@@ -574,6 +575,11 @@ Secret start variables and secret form fields are encrypted with `security.encry
 | `workflows.max_steps` | int | `1000` | Elements an instance may enter, against endless loops; then the instance gets an incident. At least `10`. |
 | `workflows.max_lifetime` | duration | `720h` (30 days) | How long an instance may run; then it gets an incident, and a retry allows the same time again. At least `1h`. |
 | `workflows.retention` | duration | `2160h` (90 days) | How long ended instances and their history are kept; the audit log keeps its own entries. At least `24h`. |
+| `workflows.webhooks[].name` | string | | The webhook's URL is `POST /api/v1/webhooks/<name>`; workflow triggers name it (see [workflows.md](workflows.md#webhooks)). Lower case letters, digits, `-` and `_`; unique. |
+| `workflows.webhooks[].secret` | secret | | The key of the HMAC that signs the body; at least 16 characters. The same secret is configured in the sending system. |
+| `workflows.webhooks[].header` | string | `X-Hook-Signature` | The header with the signature. |
+| `workflows.webhooks[].algorithm` | string | `sha512` | The hash of the HMAC: `sha512` (NetBox) or `sha256` (GitHub). |
+| `workflows.webhooks[].prefix` | string | | Text before the hex signature in the header, e.g. `sha256=` for GitHub. |
 
 ## status
 

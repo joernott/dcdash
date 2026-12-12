@@ -12,7 +12,14 @@ import (
 // Kinds of triggers: how an instance was started without a user (Starter.Trigger).
 const (
 	TriggerSchedule = "schedule"
-	TriggerAPI      = "api" // an API token (task 27.3)
+	TriggerAPI      = "api"     // an API token (task 27.3)
+	TriggerWebhook  = "webhook" // a signed request (task 27.4)
+)
+
+// The names the expressions of a webhook trigger can use.
+const (
+	VarPayload = "payload" // the JSON body of the request
+	VarHeaders = "headers" // the request headers, by lower-case name
 )
 
 // Trigger starts a workflow without a user (ADR 0011, W3, Sprint 27). The instance runs as
@@ -24,12 +31,19 @@ type Trigger struct {
 	Timezone string `yaml:"timezone"`
 	// Overlap allows a run while an instance of an earlier run hasn't ended.
 	Overlap bool `yaml:"overlap"`
-	// Input are the start variables, checked against the input schema.
+	// Input are the start variables, checked against the input schema. For a webhook they
+	// are templates over payload and headers, checked when a request comes.
 	Input map[string]any `yaml:"input"`
+	// Webhook names a webhook of the configuration (workflows.webhooks); When is the
+	// condition under which a request starts the workflow (default: always).
+	Webhook string `yaml:"webhook"`
+	When    string `yaml:"when"`
 
 	Line     int `yaml:"-"`
 	schedule cron.Schedule
 	location *time.Location
+	when     *condition
+	input    evaluator
 }
 
 // allHours are the bits of the hours 0 to 23 of a cron.SpecSchedule.
@@ -39,7 +53,54 @@ const allHours = 1<<24 - 1
 var cronParser = cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow | cron.Descriptor)
 
 // Kind returns the kind of the trigger.
-func (t *Trigger) Kind() string { return TriggerSchedule }
+func (t *Trigger) Kind() string {
+	if t.Webhook != "" {
+		return TriggerWebhook
+	}
+	return TriggerSchedule
+}
+
+// WebhookInput evaluates a webhook trigger for a request: ok is false if its condition
+// doesn't hold; input are the start variables.
+func (t *Trigger) WebhookInput(payload any, headers map[string]any) (input map[string]any, ok bool, err error) {
+	env := Env{VarPayload: payload, VarHeaders: headers}
+	if t.when != nil {
+		if ok, err := t.when.Eval(env); err != nil || !ok {
+			return nil, false, err
+		}
+	}
+	if t.input == nil {
+		return map[string]any{}, true, nil
+	}
+	v, err := t.input(env)
+	if err != nil {
+		return nil, false, fmt.Errorf("input: %w", err)
+	}
+	input, _ = v.(map[string]any)
+	return input, true, nil
+}
+
+// validateWebhook checks and compiles a webhook trigger.
+func (t *Trigger) validateWebhook(p *problems, at string) {
+	if t.Schedule != "" || t.Timezone != "" || t.Overlap {
+		p.add(nil, "%s: a webhook has no schedule, timezone or overlap", at)
+	}
+	c := compiler{known: []string{VarPayload, VarHeaders}, only: true}
+	if t.When != "" {
+		w, err := c.condition(t.When, false)
+		if err != nil {
+			p.add(nil, "%s: when: %v", at, err)
+		}
+		t.when = w
+	}
+	if t.Input != nil {
+		ev, err := c.value(t.Input, false)
+		if err != nil {
+			p.add(nil, "%s: input: %v", at, err)
+		}
+		t.input = ev
+	}
+}
 
 // Next returns the first time after t at which the schedule fires. As in cron, a schedule
 // with fixed hours fires once at a wall-clock time that the change back from summer time
@@ -68,8 +129,9 @@ func repeated(n time.Time, s cron.Schedule) bool {
 	return s.Next(earlier.Add(-time.Second)).Equal(earlier)
 }
 
-// validateTriggers checks the triggers: they need run_as, a valid schedule and time zone,
-// and input that the input schema accepts.
+// validateTriggers checks the triggers: they need run_as; a schedule needs a valid cron
+// expression and time zone and input that the input schema accepts; a webhook valid
+// expressions.
 func (d *Definition) validateTriggers(p *problems) {
 	if len(d.Triggers) > 0 && d.RunAs == "" {
 		p.add(nil, "triggers: need run_as, the role the instances run as")
@@ -77,8 +139,15 @@ func (d *Definition) validateTriggers(p *problems) {
 	for i := range d.Triggers {
 		t := &d.Triggers[i]
 		at := fmt.Sprintf("triggers[%d] (line %d)", i, t.Line)
+		if t.Webhook != "" {
+			t.validateWebhook(p, at)
+			continue
+		}
+		if t.When != "" {
+			p.add(nil, "%s: when: only for webhooks", at)
+		}
 		if t.Schedule == "" {
-			p.add(nil, "%s: schedule: required", at)
+			p.add(nil, "%s: schedule or webhook: required", at)
 			continue
 		}
 		s, err := cronParser.Parse(t.Schedule)

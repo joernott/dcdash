@@ -3937,6 +3937,56 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/webhooks/{name}:
+    post:
+      tags: [workflows]
+      operationId: receiveWebhook
+      summary: Receive a webhook
+      description: |
+        For other systems, e.g. NetBox (task 27.4). `name` is a webhook of
+        `workflows.webhooks`; the request is authenticated by the HMAC of its body in the
+        configured header (default `X-Hook-Signature`, HMAC-SHA512 in hex, as NetBox sends it).
+        Every workflow with a trigger on this webhook whose `when` holds starts as its
+        `run_as` role, with the input mapped from the payload. Audited as `webhook.receive`;
+        each start as `workflow.start` with the actor `workflow:<name>`.
+      security: []
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+        - { name: X-Hook-Signature, in: header, schema: { type: string }, description: "The HMAC of the body (the header name, hash and prefix are configurable)." }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { description: Any JSON value; the expressions see it as payload. }
+      responses:
+        "202":
+          description: The instances started and the workflows that didn't start.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookResult" }
+        "400":
+          description: "The body is not JSON (invalid_request)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "401":
+          description: "A missing or wrong signature (invalid_signature)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "404":
+          description: "No such webhook (not_found)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        "413":
+          description: "The body is larger than 1 MiB (too_large)."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorBody" }
+        default:
+          $ref: "#/components/responses/Error"
+
   /api/v1/workflow-instances:
     get:
       tags: [workflows]
@@ -6470,10 +6520,12 @@ components:
       description: A trigger that starts the workflow without a user (Sprint 27).
       required: [kind]
       properties:
-        kind: { type: string, enum: [schedule] }
+        kind: { type: string, enum: [schedule, webhook] }
         schedule: { type: string, description: Cron expression (minute, hour, day of month, month, day of week). }
         timezone: { type: string, description: Time zone of the schedule; empty is the time zone of the server. }
         overlap: { type: boolean, description: A run may start while an instance of the last one hasn't ended. }
+        webhook: { type: string, description: "The webhook of workflows.webhooks (POST /api/v1/webhooks/{name})." }
+        when: { type: string, description: The condition of a webhook trigger over payload and headers. }
         next: { type: string, format: date-time, description: The next planned run of a schedule. }
         last: { type: string, format: date-time, description: The start of the last instance that a trigger of this kind started. }
 
@@ -6548,7 +6600,29 @@ components:
         displayName: { type: string }
         source: { type: string, description: "ldap, local, system for an instance a trigger started, or token." }
         role: { type: string, description: "The role an unattended instance runs as: the workflow's run_as, or the API token's role." }
-        trigger: { type: string, description: "The kind of trigger that started the instance: schedule or api." }
+        trigger: { type: string, description: "The kind of trigger that started the instance: schedule, webhook or api." }
+
+    WebhookResult:
+      type: object
+      required: [started, failed]
+      properties:
+        started:
+          type: array
+          items:
+            type: object
+            required: [workflow, instance]
+            properties:
+              workflow: { type: string }
+              instance: { type: string }
+        failed:
+          type: array
+          description: Workflows whose condition or input mapping failed, or whose start was refused.
+          items:
+            type: object
+            required: [workflow, error]
+            properties:
+              workflow: { type: string }
+              error: { type: string }
 
     WorkflowTokenStart:
       type: object

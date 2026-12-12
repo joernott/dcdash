@@ -2645,6 +2645,31 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/webhooks/{name}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /**
+     * Receive a webhook
+     * @description For other systems, e.g. NetBox (task 27.4). `name` is a webhook of
+     *     `workflows.webhooks`; the request is authenticated by the HMAC of its body in the
+     *     configured header (default `X-Hook-Signature`, HMAC-SHA512 in hex, as NetBox sends it).
+     *     Every workflow with a trigger on this webhook whose `when` holds starts as its
+     *     `run_as` role, with the input mapped from the payload. Audited as `webhook.receive`;
+     *     each start as `workflow.start` with the actor `workflow:<name>`.
+     */
+    post: operations['receiveWebhook']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/workflow-instances': {
     parameters: {
       query?: never
@@ -4753,13 +4778,17 @@ export interface components {
     /** @description A trigger that starts the workflow without a user (Sprint 27). */
     WorkflowTrigger: {
       /** @enum {string} */
-      kind: 'schedule'
+      kind: 'schedule' | 'webhook'
       /** @description Cron expression (minute */
       schedule?: string
       /** @description Time zone of the schedule; empty is the time zone of the server. */
       timezone?: string
       /** @description A run may start while an instance of the last one hasn't ended. */
       overlap?: boolean
+      /** @description The webhook of workflows.webhooks (POST /api/v1/webhooks/{name}). */
+      webhook?: string
+      /** @description The condition of a webhook trigger over payload and headers. */
+      when?: string
       /**
        * Format: date-time
        * @description The next planned run of a schedule.
@@ -4840,8 +4869,19 @@ export interface components {
       source: string
       /** @description The role an unattended instance runs as: the workflow's run_as, or the API token's role. */
       role?: string
-      /** @description The kind of trigger that started the instance: schedule or api. */
+      /** @description The kind of trigger that started the instance: schedule, webhook or api. */
       trigger?: string
+    }
+    WebhookResult: {
+      started: {
+        workflow: string
+        instance: string
+      }[]
+      /** @description Workflows whose condition or input mapping failed, or whose start was refused. */
+      failed: {
+        workflow: string
+        error: string
+      }[]
     }
     WorkflowTokenStart: {
       /** @description The start variables. */
@@ -10139,6 +10179,72 @@ export interface operations {
       }
       /** @description Too many running instances (limit). */
       429: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      default: components['responses']['Error']
+    }
+  }
+  receiveWebhook: {
+    parameters: {
+      query?: never
+      header?: {
+        /** @description The HMAC of the body (the header name, hash and prefix are configurable). */
+        'X-Hook-Signature'?: string
+      }
+      path: {
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': unknown
+      }
+    }
+    responses: {
+      /** @description The instances started and the workflows that didn't start. */
+      202: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WebhookResult']
+        }
+      }
+      /** @description The body is not JSON (invalid_request). */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description A missing or wrong signature (invalid_signature). */
+      401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description No such webhook (not_found). */
+      404: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['ErrorBody']
+        }
+      }
+      /** @description The body is larger than 1 MiB (too_large). */
+      413: {
         headers: {
           [name: string]: unknown
         }

@@ -216,8 +216,8 @@ still runs it as themselves. Instances of a trigger are seen by the users with
 
 ### Schedules
 
-`triggers` lists the triggers of the workflow; they need `run_as`. A schedule starts the
-workflow at the times of a cron expression:
+`triggers` lists the triggers of the workflow: schedules and [webhooks](#webhooks); they need
+`run_as`. A schedule starts the workflow at the times of a cron expression:
 
 ```yaml
 run_as: dns-automation
@@ -245,6 +245,50 @@ triggers:
   `trigger` and `schedule`.
 
 The Workflows page shows each schedule with its next and last run.
+
+### Webhooks
+
+Other systems start workflows with a signed request, for example a NetBox webhook when a
+virtual machine is created. The webhook is configured in `workflows.webhooks` (see
+[configuration.md](configuration.md#workflows)) with a secret; a workflow names it in a
+trigger:
+
+```yaml
+run_as: netbox-automation
+input:
+  type: object
+  required: [name]
+  properties:
+    name: {type: string}
+    cluster: {type: string}
+triggers:
+  - webhook: netbox
+    when: 'payload.event == "created" and payload.model == "virtualmachine"'
+    input:
+      name: "${payload.data.name}"
+      cluster: "${payload.data.cluster?.name ?? ''}"
+```
+
+- The sender posts JSON to `https://<dcdash>/api/v1/webhooks/<name>` with the HMAC of the
+  body in a header: by default `X-Hook-Signature` with HMAC-SHA512 in hex, as NetBox sends
+  it. In NetBox, create a webhook with this URL, the method `POST`, the content type
+  `application/json` and the secret, and an event rule that uses it.
+- `when` and `input` see `payload`, the JSON body, and `headers`, the request headers by
+  lower-case name (without `Authorization` and `Cookie`). Without `when` every request
+  starts the workflow. `input` is checked against the input schema for every request.
+- Every workflow with a trigger on the webhook whose condition holds starts, as its
+  `run_as` role; the instances may run at the same time. The answer (`202`) lists the
+  started instances and the workflows that failed: a failed condition or mapping, input
+  that the schema refuses, the limit of instances.
+- A request with a missing or wrong signature gets `401`; one for an unknown webhook `404`.
+  The body may have at most 1 MiB.
+- Every request is audited as `webhook.receive` with the actor `webhook:<name>`; the starts
+  as `workflow.start` with the details `trigger: webhook` and `webhook`.
+- The signature proves the sender, not that the request is new: someone who recorded a
+  signed request could send it again. Use HTTPS, and design workflows that a repeated
+  request doesn't harm (for example, check whether the record exists).
+- A trigger on a webhook that isn't configured makes the file invalid; `dcdash workflow
+  validate` without arguments checks it against the configuration.
 
 ### API tokens
 

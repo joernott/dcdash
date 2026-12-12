@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { Schemas } from '@/api/client'
 
-/** The triggers of a workflow with their next and last runs (task 27.2). */
+/** The triggers of a workflow with their next and last runs (tasks 27.2 and 27.4). */
 defineProps<{ triggers: Schemas['WorkflowTrigger'][] }>()
 const { t, d } = useI18n()
 
@@ -23,6 +23,15 @@ function when(v: string | undefined): string {
         <span v-if="tr.overlap">, {{ t('workflows.triggers.overlap') }}</span>
         · {{ t('workflows.triggers.next') }} {{ when(tr.next) }} ·
         {{ t('workflows.triggers.last') }}
+        {{ when(tr.last) }}
+      </template>
+      <template v-else-if="tr.kind === 'webhook'">
+        {{ t('workflows.triggers.webhook') }}
+        <code class="font-mono text-fg">{{ tr.webhook }}</code>
+        <span v-if="tr.when">
+          {{ t('workflows.triggers.when') }} <code class="font-mono text-fg">{{ tr.when }}</code>
+        </span>
+        · {{ t('workflows.triggers.last') }}
         {{ when(tr.last) }}
       </template>
     </li>

@@ -1711,7 +1711,9 @@
       "next": "nächster Lauf",
       "last": "letzter Lauf",
       "never": "nie",
-      "runAs": "Rolle der Auslöser"
+      "runAs": "Rolle der Auslöser",
+      "webhook": "Webhook",
+      "when": "wenn"
     }
   },
   "forms": {

@@ -57,7 +57,7 @@ func TestTriggerValidation(t *testing.T) {
 		{"six fields", `"0 6 * * 1-5"`, `"0 0 6 * * 1-5"`, "schedule"},
 		{"bad time zone", "Europe/Berlin", "Mars/Olympus", `timezone "Mars/Olympus": unknown`},
 		{"bad input", "{value: 7}", "{value: seven}", "triggers[0] (line 9): input:"},
-		{"no schedule", `schedule: "0 6 * * 1-5"`, "overlap: true", "schedule: required"},
+		{"no schedule", `schedule: "0 6 * * 1-5"`, "overlap: true", "schedule or webhook: required"},
 		{"unknown field", "timezone:", "zone:", "field zone not found in a trigger"},
 	} {
 		_, err := Parse("scheduled", []byte(strings.Replace(wfScheduled, c.from, c.to, 1)))

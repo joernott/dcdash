@@ -51,6 +51,8 @@ func (s *Service) Reload() {
 		defs, roleErrs = CheckRunAs(defs, s.roles)
 		errs = append(errs, roleErrs...)
 	}
+	defs, hookErrs := CheckWebhooks(defs, s.cfg.WebhookNames())
+	errs = append(errs, hookErrs...)
 	msgs := make([]string, 0, len(errs))
 	for _, err := range errs {
 		msgs = append(msgs, err.Error())

@@ -322,7 +322,8 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	// Schedules (task 27.2) start their workflows as the role run_as.
 	scheduler := workflow.NewScheduler(workflows, engine, log)
 	a.runners = append(a.runners, scheduler.Run)
-	a.routes = append(a.routes, workflow.NewAPI(workflows, engine, sources).WithScheduler(scheduler).WithTokens(tokens).Register)
+	a.routes = append(a.routes, workflow.NewAPI(workflows, engine, sources).WithScheduler(scheduler).WithTokens(tokens).
+		WithWebhooks(cfg.Workflows.Webhooks).Register)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
 	a.middleware = append(a.middleware,
 		httpx.ClientIPMiddleware(proxies), sessions.Middleware, authz.Middleware, session.CSRFExcept(auth.LoginPath, directories.ChangePasswordPath))

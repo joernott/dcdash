@@ -303,6 +303,28 @@ func (noLoader) Load(url string) (any, error) {
 	return nil, fmt.Errorf("%s: references to other files or URLs are not allowed", url)
 }
 
+// CheckWebhooks checks that the webhooks of the triggers are configured (task 27.4).
+// Definitions with errors are left out.
+func CheckWebhooks(defs []*Definition, webhooks []string) ([]*Definition, []error) {
+	var (
+		kept []*Definition
+		errs []error
+	)
+	for _, d := range defs {
+		ok := true
+		for _, t := range d.Triggers {
+			if t.Webhook != "" && !slices.Contains(webhooks, t.Webhook) {
+				errs = append(errs, fmt.Errorf("%s: line %d: webhook: %q isn't configured in workflows.webhooks", d.File, t.Line, t.Webhook))
+				ok = false
+			}
+		}
+		if ok {
+			kept = append(kept, d)
+		}
+	}
+	return kept, errs
+}
+
 // CheckRunAs checks that the role of run_as is one of roles, the configured roles (task
 // 27.1). Definitions with errors are left out.
 func CheckRunAs(defs []*Definition, roles []string) ([]*Definition, []error) {

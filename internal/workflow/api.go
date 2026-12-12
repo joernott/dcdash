@@ -16,6 +16,7 @@ import (
 	"github.com/joernott/dcdash/internal/apitoken"
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
+	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/formsource"
 	"github.com/joernott/dcdash/internal/httpx"
 	"github.com/joernott/dcdash/internal/rbac"
@@ -57,6 +58,7 @@ type API struct {
 	sources   FormSources
 	scheduler *Scheduler
 	tokens    Tokens
+	webhooks  map[string]config.Webhook
 }
 
 // Tokens verifies API tokens (apitoken.Store).
@@ -98,6 +100,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/workflows/{name}", a.handleGet)
 	mux.HandleFunc("POST /api/v1/workflows/{name}/instances", a.handleStart)
 	mux.HandleFunc("POST /api/v1/workflows/{name}/start", a.handleTokenStart)
+	mux.HandleFunc("POST /api/v1/webhooks/{name}", a.handleWebhook)
 	mux.HandleFunc("GET /api/v1/workflow-instances", a.handleInstances)
 	mux.HandleFunc("GET /api/v1/workflow-instances/{id}", a.handleInstance)
 	mux.HandleFunc("POST /api/v1/workflow-instances/{id}/retry", a.handleRetry)
@@ -176,6 +179,9 @@ type TriggerInfo struct {
 	Schedule string `json:"schedule,omitempty"`
 	Timezone string `json:"timezone,omitempty"`
 	Overlap  bool   `json:"overlap,omitempty"`
+	// Webhook names the webhook, When its condition (task 27.4).
+	Webhook string `json:"webhook,omitempty"`
+	When    string `json:"when,omitempty"`
 	// Next is the next planned run of a schedule, Last the start of the last instance that
 	// a trigger of this kind started.
 	Next *time.Time `json:"next,omitempty"`
@@ -202,7 +208,7 @@ func (a *API) triggers(ctx context.Context, d *Definition) []TriggerInfo {
 	out := make([]TriggerInfo, 0, len(d.Triggers))
 	for i := range d.Triggers {
 		t := &d.Triggers[i]
-		ti := TriggerInfo{Kind: t.Kind(), Schedule: t.Schedule, Timezone: t.Timezone, Overlap: t.Overlap}
+		ti := TriggerInfo{Kind: t.Kind(), Schedule: t.Schedule, Timezone: t.Timezone, Overlap: t.Overlap, Webhook: t.Webhook, When: t.When}
 		if n, ok := next[i]; ok && !n.IsZero() {
 			n = n.UTC()
 			ti.Next = &n
