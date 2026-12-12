@@ -8,8 +8,13 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { expectAccessible } from './a11y'
 
+/** The selection with the label; its accessible name starts with the chosen value. */
+function select(page: Page, label: string) {
+  return page.getByRole('combobox', { name: new RegExp(`(^| )${label}$`) })
+}
+
 async function choose(page: Page, label: string, option: string | RegExp) {
-  await page.getByRole('combobox', { name: label, exact: true }).click()
+  await select(page, label).click()
   await page.getByRole('option', { name: option }).first().click()
 }
 
@@ -27,7 +32,7 @@ test('create a VM from a template and delete it', async ({ page }) => {
   await page.getByRole('link', { name: 'Create' }).click()
   await expect(page.getByRole('heading', { name: 'Start Create a guest' })).toBeVisible()
   await expect(page.getByLabel('Virtual machine from a template')).toBeChecked({ timeout: 15_000 })
-  await expect(page.getByRole('combobox', { name: 'Cluster', exact: true })).toContainText('lab')
+  await expect(select(page, 'Cluster')).toHaveAccessibleName('lab Cluster')
   await choose(page, 'Node', 'pve1')
   await choose(page, 'Template', /9000/)
   await page.getByLabel('Name', { exact: true }).fill('e2e-app')
@@ -37,16 +42,18 @@ test('create a VM from a template and delete it', async ({ page }) => {
   await page.getByLabel('VLAN (optional)').fill('100')
   await choose(page, 'IPv4', 'Static')
   await page.getByLabel('IPv4 address with prefix length').first().fill('192.0.2.50/24')
-  await page.getByText('Second network device').click()
+  await page.getByRole('switch', { name: 'Second network device' }).click()
   await choose(page, 'Bridge of the second device', 'vmbr0')
   await page.getByLabel('VLAN of the second device (optional)').fill('150')
   await page.getByLabel('Public SSH keys').fill('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE2e e2e@test')
   // bob may add reservations in 192.0.2.0/24 of kea4 and records in the zones of cf.
-  await page.getByText('Reserve an address for the first network device').click()
+  await page
+    .getByRole('switch', { name: 'Reserve an address for the first network device' })
+    .click()
   await choose(page, 'DHCP server', 'kea4')
   await choose(page, 'Subnet', /192\.0\.2\.0\/24/)
   await page.getByLabel('Reserved address').fill('192.0.2.50')
-  await page.getByText(/^Add a DNS record for the address/).click()
+  await page.getByRole('switch', { name: /^Add a DNS record for the address/ }).click()
   await choose(page, 'DNS provider', 'cf')
   await choose(page, 'Zone', 'example.net')
   await expectAccessible(page, 'Create guest: form')

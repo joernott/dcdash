@@ -356,7 +356,7 @@ start of dcdash refuse a form that names an unknown source or other parameters.
 | `proxmox.clusters` | | Proxmox clusters |
 | `proxmox.nodes` | `cluster` | nodes of the cluster |
 | `proxmox.templates` | `cluster` | VM templates (VM ID); with provisioning only those that may be cloned |
-| `proxmox.storages` | `cluster`, `node` | storages of the node |
+| `proxmox.storages` | `cluster`, `node` | storages of the node; with provisioning the allowed ones for disks |
 | `proxmox.bridges` | `cluster`, `node` | bridges and SDN VNets of the node; with provisioning only the allowed ones |
 | `proxmox.isos` | `cluster`, `node` | ISO images on the image storages of the node (volume); only with provisioning |
 | `proxmox.ostemplates` | `cluster`, `node` | container templates on the image storages of the node (volume); only with provisioning |

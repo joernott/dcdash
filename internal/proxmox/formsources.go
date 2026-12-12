@@ -21,7 +21,8 @@ func FormSourceSpecs() []formsource.Spec {
 		{Name: "proxmox.nodes", Params: []string{"cluster"}, Description: "Nodes of a cluster"},
 		{Name: "proxmox.templates", Params: []string{"cluster"},
 			Description: "VM templates of a cluster (value: VM ID); with provisioning only those that may be cloned"},
-		{Name: "proxmox.storages", Params: []string{"cluster", "node"}, Description: "Storages of a node"},
+		{Name: "proxmox.storages", Params: []string{"cluster", "node"},
+			Description: "Storages of a node; with provisioning the allowed ones for disks"},
 		{Name: "proxmox.bridges", Params: []string{"cluster", "node"},
 			Description: "Network bridges and SDN VNets of a node; with provisioning only the allowed ones"},
 		{Name: "proxmox.isos", Params: []string{"cluster", "node"},
@@ -111,8 +112,31 @@ func (s *Service) sourceTemplates(ctx context.Context, subj *rbac.Subject, param
 	})
 }
 
+// sourceStorages returns the storages of a node; with provisioning, the active ones of
+// provisioning.storages that hold disks, like the creation wizard offered them.
 func (s *Service) sourceStorages(ctx context.Context, subj *rbac.Subject, params map[string]string) ([]formsource.Option, error) {
 	node := params["node"]
+	c, err := s.actionCluster(subj, params["cluster"])
+	if err == nil {
+		if p, on := c.Provisioning(); on {
+			if !nodeNamePattern.MatchString(node) || !subj.Can(rbac.P(Module, c.Name(), nodeResource(node), rbac.ActionRead)) {
+				return nil, nil
+			}
+			all, err := c.NodeStorages(ctx, node, "")
+			if err != nil {
+				return nil, err
+			}
+			var out []formsource.Option
+			for _, st := range all {
+				content := strings.Split(st.Content, ",")
+				if st.Active != 0 && slices.Contains(p.Storages, st.Storage) &&
+					(slices.Contains(content, "images") || slices.Contains(content, "rootdir")) {
+					out = append(out, formsource.Option{Value: st.Storage, Label: st.Storage})
+				}
+			}
+			return out, nil
+		}
+	}
 	return s.sourceResources(ctx, subj, params, func(_ *Cluster, x Resource) (string, bool) {
 		return "storage/" + x.Node + "/" + x.Storage, x.Type == "storage" && x.Node == node
 	})

@@ -34,6 +34,7 @@ func TestFormSources(t *testing.T) {
 		{"creator", "proxmox.nodes", map[string]string{"cluster": "lab"}, []any{"pve1", "pve2"}},
 		{"creator", "proxmox.templates", map[string]string{"cluster": "lab"}, []any{9000}},
 		{"creator", "proxmox.bridges", lab("pve1"), []any{"vmbr0"}},
+		{"creator", "proxmox.storages", lab("pve1"), []any{"local-lvm", "ceph"}},
 		{"creator", "proxmox.isos", lab("pve1"), []any{"local:iso/debian-13.4.0-amd64-netinst.iso", "local:iso/virtio-win.iso"}},
 		{"creator", "proxmox.ostemplates", lab("pve1"), []any{"local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst"}},
 		{"other", "proxmox.isos", lab("pve1"), []any{}},
