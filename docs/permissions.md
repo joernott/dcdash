@@ -148,7 +148,10 @@ need `admin`. The self-service password page needs no permission.
 Instance: the workflow name (the file name without its extension, see
 [workflows.md](workflows.md)). An instance runs as the user who started it: every action
 of the workflow checks that user's own permissions, so a workflow can't do more than its
-starter may.
+starter may. An instance that a schedule, a webhook or an event started runs as the role
+named by the workflow's `run_as`, one that an API token started as the token's role (see
+[workflows.md](workflows.md#triggers)); give such roles no groups and only the permissions
+the workflow needs. Their instances are seen by the users with `instance:admin`.
 
 | Permission | Allows |
 |---|---|
@@ -172,7 +175,8 @@ Instance: always `core`.
 | `system:core:backupkeys:read` | Seeing the keyring the backups are encrypted with ([backups.md](backups.md#encryption)) |
 | `system:core:backupkeys:write` | Adding keys to the keyring (file or keyserver) and deleting them |
 
-Resetting another user's authenticator app is reserved for the `root` role.
+Resetting another user's authenticator app and managing API tokens are reserved for the
+`root` role.
 
 ## Example roles
 

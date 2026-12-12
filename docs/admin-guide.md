@@ -78,6 +78,10 @@ apply them right away, terminate the user's sessions on the Sessions page.
   package installs the workflow `create-guest` (the creation of Proxmox guests); the examples
   in `/usr/share/doc/dcdash/examples` are only active once copied. Instances with an incident
   wait on the Workflows page for a retry or a cancel (see [workflows.md](workflows.md)).
+- **Automation:** workflows with `triggers` start by themselves (schedules, webhooks in
+  `workflows.webhooks`, events of the audit log) as the role of `run_as`; scripts start
+  workflows with API tokens (page **API tokens** or `dcdash token`). Review the tokens now
+  and then (`dcdash token list` shows the last use) and revoke those no longer needed.
 
 ## Command line
 
@@ -91,6 +95,8 @@ given with `--config` or `DCDASH_CONFIG`.
 | `dcdash serve` | Run the server (used by the systemd unit) |
 | `dcdash config validate` | Check the configuration and the files it references |
 | `dcdash workflow validate [--forms dir] [path...]` | Check workflow files or directories and their forms (without arguments `workflows.dir` and `workflows.forms_dir`; with arguments the forms from `--forms`) |
+| `dcdash token create NAME --role ROLE --workflow NAME... [--days N]` | Create an API token that starts the given workflows as the role; prints its secret once |
+| `dcdash token list`, `dcdash token revoke ID\|NAME` | List the API tokens with their state and last use; revoke one |
 | `dcdash version` | Show version, commit and build date (`--json` for JSON) |
 | `dcdash gen-key` | Create a new encryption key for `security.encryption_key` |
 | `dcdash hash-password` | Create the password hash of the break-glass account |

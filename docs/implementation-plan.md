@@ -1100,8 +1100,10 @@ changed decision amends the sprints.
   workflows, with conditions; instance ID in events caused by workflows, depth limit
   - [x] **27.5.1** Decision: delivered in memory, in order, at most once; the depth is
     kept in the starter of an instance (`workflows.max_event_depth`, default 3)
-- [ ] **27.6** Permissions and audit, tests (schedules, tokens, webhook signatures, event
+- [x] **27.6** Permissions and audit, tests (schedules, tokens, webhook signatures, event
   loops), OpenAPI, documentation (`workflows.md`, security, configuration)
+  - [x] **27.6.1** The workflow actions in the audit reference of `security.md`; the
+    triggers and tokens in `permissions.md`, the user guide and the admin guide
 - [ ] **27.7** Manual test of `create-guest` and the example workflows against the real
   Proxmox, NetBox, Kea and bind9
 - [ ] **27.8** Review of the documentation of the whole workflow feature (Sprints 24–27),

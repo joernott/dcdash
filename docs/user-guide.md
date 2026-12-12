@@ -285,7 +285,11 @@ red; **List** shows the same as a table), what each step did and the variables; 
 itself until the workflow ends. If you may read a workflow's definition, **Definition**
 shows its diagram and its file.
 
-A workflow runs with your permissions: a step you aren't allowed to do stops it. A step that
+A workflow you start runs with your permissions: a step you aren't allowed to do stops it.
+Some workflows also start by themselves: on a schedule, when another system calls a webhook,
+or when something happens in dcdash; the Workflows page shows these triggers with their last
+run. Such instances run with a role of their own, and administrators of the workflow see
+them. A step that
 failed shows an **incident** with the error; **Retry** runs it again (for example after the
 cause was fixed), **Cancel instance** ends the workflow. Canceling doesn't undo what the
 completed steps did. Below the workflows, you see your instances (administrators of a
@@ -304,7 +308,7 @@ its options again when you change that field.
 
 ## Administration
 
-Users with the corresponding permissions see two more pages:
+Users with the corresponding permissions see more pages:
 
 - **Audit log:** every login and every change, newest first. Filter by user, action (exactly,
   or a prefix ending with `*`, for example `dns.*`), target, result and time. "Details" shows
@@ -312,6 +316,11 @@ Users with the corresponding permissions see two more pages:
 - **Sessions:** the active sessions with user, state, client address and last activity.
   Terminate a single session or all sessions of a user. **Reset authenticator app** is for
   users who lost their phone and their recovery codes; it also ends all their sessions.
+- **API tokens** (only `root`): tokens for scripts and CI pipelines that start workflows
+  (`POST /api/v1/workflows/<name>/start`). Create one with a name, the role its workflows
+  run as, the workflows it may start and its lifetime; copy the token right away, it is
+  shown only once. **Revoke** stops it and its running instances. See
+  [workflows.md](workflows.md#api-tokens).
 - **Backup keys:** the OpenPGP public keys the switch and firewall backups can be encrypted
   to. A warning lists the keys the configuration (`encrypt_to`) names that are missing,
   revoked or expired: those backups fail until the key is there. Add keys by uploading a key
