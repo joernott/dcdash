@@ -61,6 +61,7 @@ function router() {
         name: 'workflow-form-preview',
         component: FormPreviewView,
       },
+      { path: '/workflows/editor', name: 'workflow-editor', component: { template: '<div />' } },
     ],
   })
 }
@@ -370,6 +371,12 @@ describe('Workflows', () => {
     expect(w.get('h1').text()).toBe('Create user')
     expect(w.findAll('svg[data-drawing] [data-element]')).toHaveLength(3)
     expect(w.get('pre').text()).toContain('title: Create user')
+    expect(
+      w
+        .findAll('a')
+        .find((a) => a.text() === 'Open in the workflow editor')
+        ?.attributes('href'),
+    ).toBe('/workflows/editor?open=create-user')
     // Without start permission there is no start link.
     expect(w.findAll('a').map((a) => a.text())).not.toContain('Start')
   })

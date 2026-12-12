@@ -170,6 +170,15 @@ export const routes = [
         meta: { title: 'nav.workflows', module: 'workflow' },
       },
       {
+        path: 'workflows/editor',
+        name: 'workflow-editor',
+        component: () => import('@/views/workflows/WorkflowEditorView.vue'),
+        meta: {
+          title: 'workflows.editor.title',
+          permission: PERMISSIONS.workflowDefinitionsRead,
+        },
+      },
+      {
         path: 'workflows/form-preview',
         name: 'workflow-form-preview',
         component: () => import('@/views/workflows/FormPreviewView.vue'),

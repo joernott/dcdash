@@ -1715,6 +1715,32 @@
       "webhook": "Webhook",
       "when": "if",
       "event": "Event"
+    },
+    "editor": {
+      "title": "Workflow editor",
+      "intro": "Write a workflow file and see its diagram. dcdash checks the file while you type, against the published schema and as it checks files it loads. Nothing is stored on the server: the draft stays in this browser; download it or copy it to put it into the workflow directory.",
+      "link": "Workflow editor",
+      "openIn": "Open in the workflow editor",
+      "name": "Name",
+      "nameHint": "The file name without .yaml; a loaded workflow of the same name is replaced in the check.",
+      "nameInvalid": "Lower-case letters, digits and -, at most 64.",
+      "new": "New",
+      "open": "Open a workflow",
+      "choose": "Choose…",
+      "load": "Open",
+      "download": "Download",
+      "copy": "Copy",
+      "copied": "The file is copied.",
+      "copyFailed": "The file could not be copied.",
+      "source": "Workflow file",
+      "result": "Check and diagram",
+      "checking": "Checking…",
+      "valid": "The file is valid.",
+      "problems": "No problems | One problem | {n} problems",
+      "line": "Line {line}",
+      "schema": "schema",
+      "stale": "The diagram shows the last version that dcdash could read.",
+      "noDiagram": "There is no diagram until dcdash can read the file."
     }
   },
   "forms": {

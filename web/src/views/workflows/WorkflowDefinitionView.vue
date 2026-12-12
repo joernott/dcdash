@@ -78,7 +78,17 @@ watch(name, () => void load(), { immediate: true })
           <WorkflowDiagram :diagram="workflow.diagram" />
         </section>
         <section aria-labelledby="wf-file" class="flex flex-col gap-3">
-          <h2 id="wf-file" class="text-lg font-semibold">{{ t('workflows.definition.file') }}</h2>
+          <div class="flex flex-wrap items-center gap-3">
+            <h2 id="wf-file" class="text-lg font-semibold">
+              {{ t('workflows.definition.file') }}
+            </h2>
+            <RouterLink
+              :to="{ name: 'workflow-editor', query: { open: name } }"
+              class="text-sm text-primary underline"
+            >
+              {{ t('workflows.editor.openIn') }}
+            </RouterLink>
+          </div>
           <pre
             class="max-h-[60vh] overflow-auto rounded-lg border border-border bg-surface-sunken p-3 text-xs"
             tabindex="0"

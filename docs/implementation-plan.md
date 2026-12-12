@@ -1127,7 +1127,7 @@ download or copy the result and deploy it as before. Both editors need
   forms, data sources, `run_as`, webhooks, called workflows) and the diagram;
   `GET /api/v1/workflow-editor/catalog` lists the actions with their input and output
   fields, the forms, roles, webhooks, slots and workflows for the dialogs
-- [ ] **28.3** Workflow editor page: the editor on the left, the diagram on the right (one
+- [x] **28.3** Workflow editor page: the editor on the left, the diagram on the right (one
   below the other on narrow screens); checked while typing, problems as lint markers and in a
   list; the last valid diagram stays while the text is invalid; new from a template, open a
   loaded workflow, download, copy; the text is kept in the browser until it is discarded

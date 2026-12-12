@@ -1715,6 +1715,32 @@
       "webhook": "Webhook",
       "when": "wenn",
       "event": "Ereignis"
+    },
+    "editor": {
+      "title": "Workflow-Editor",
+      "intro": "Schreiben Sie eine Workflow-Datei und sehen Sie ihr Diagramm. dcdash prüft die Datei während der Eingabe gegen das veröffentlichte Schema und so, wie es geladene Dateien prüft. Auf dem Server wird nichts gespeichert: Der Entwurf bleibt in diesem Browser; laden Sie ihn herunter oder kopieren Sie ihn, um ihn in das Workflow-Verzeichnis zu legen.",
+      "link": "Workflow-Editor",
+      "openIn": "Im Workflow-Editor öffnen",
+      "name": "Name",
+      "nameHint": "Der Dateiname ohne .yaml; ein geladener Workflow gleichen Namens wird bei der Prüfung ersetzt.",
+      "nameInvalid": "Kleinbuchstaben, Ziffern und -, höchstens 64.",
+      "new": "Neu",
+      "open": "Workflow öffnen",
+      "choose": "Auswählen…",
+      "load": "Öffnen",
+      "download": "Herunterladen",
+      "copy": "Kopieren",
+      "copied": "Die Datei ist kopiert.",
+      "copyFailed": "Die Datei konnte nicht kopiert werden.",
+      "source": "Workflow-Datei",
+      "result": "Prüfung und Diagramm",
+      "checking": "Wird geprüft…",
+      "valid": "Die Datei ist gültig.",
+      "problems": "Keine Probleme | Ein Problem | {n} Probleme",
+      "line": "Zeile {line}",
+      "schema": "Schema",
+      "stale": "Das Diagramm zeigt die letzte Fassung, die dcdash lesen konnte.",
+      "noDiagram": "Ein Diagramm gibt es erst, wenn dcdash die Datei lesen kann."
     }
   },
   "forms": {

@@ -111,13 +111,14 @@ onMounted(() => {
   <div class="flex flex-col gap-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <h1 class="text-2xl font-semibold">{{ t('nav.workflows') }}</h1>
-      <RouterLink
-        v-if="session.can(PERMISSIONS.workflowDefinitionsRead)"
-        :to="{ name: 'workflow-form-preview' }"
-        class="text-sm text-primary underline"
-      >
-        {{ t('workflows.preview.link') }}
-      </RouterLink>
+      <div v-if="session.can(PERMISSIONS.workflowDefinitionsRead)" class="flex gap-4 text-sm">
+        <RouterLink :to="{ name: 'workflow-editor' }" class="text-primary underline">
+          {{ t('workflows.editor.link') }}
+        </RouterLink>
+        <RouterLink :to="{ name: 'workflow-form-preview' }" class="text-primary underline">
+          {{ t('workflows.preview.link') }}
+        </RouterLink>
+      </div>
     </div>
     <p v-if="error" role="alert" class="text-danger">{{ error }}</p>
 
