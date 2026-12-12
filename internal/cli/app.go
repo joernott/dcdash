@@ -13,6 +13,7 @@ import (
 
 	"github.com/joernott/dcdash/docs"
 	"github.com/joernott/dcdash/internal/action"
+	"github.com/joernott/dcdash/internal/apitoken"
 	"github.com/joernott/dcdash/internal/audit"
 	"github.com/joernott/dcdash/internal/auth"
 	"github.com/joernott/dcdash/internal/backup"
@@ -309,13 +310,19 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	a.runners = append(a.runners, workflows.Run)
 	// The engine (tasks 24.6, 24.7) runs the instances as their starters, with the groups
 	// they have in the directory now.
-	engine := workflow.NewEngine(cfg.Workflows, workflows, actions, workflow.NewDirectoryIdentity(directory, roles),
+	// API tokens (task 27.3) start workflows as their role while they are valid.
+	tokens := apitoken.NewStore(st.DB())
+	tokenRoles := func() []string {
+		return slices.DeleteFunc(slices.Clone(roleNames), func(n string) bool { return n == rbac.RootRole })
+	}
+	a.routes = append(a.routes, apitoken.NewAPI(tokens, tokenRoles, auditLog).Register)
+	engine := workflow.NewEngine(cfg.Workflows, workflows, actions, workflow.NewDirectoryIdentity(directory, roles).WithTokens(tokens.Check),
 		workflow.NewSQLStore(st.DB(), kr), auditLog, log)
 	a.runners = append(a.runners, engine.Run)
 	// Schedules (task 27.2) start their workflows as the role run_as.
 	scheduler := workflow.NewScheduler(workflows, engine, log)
 	a.runners = append(a.runners, scheduler.Run)
-	a.routes = append(a.routes, workflow.NewAPI(workflows, engine, sources).WithScheduler(scheduler).Register)
+	a.routes = append(a.routes, workflow.NewAPI(workflows, engine, sources).WithScheduler(scheduler).WithTokens(tokens).Register)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
 	a.middleware = append(a.middleware,
 		httpx.ClientIPMiddleware(proxies), sessions.Middleware, authz.Middleware, session.CSRFExcept(auth.LoginPath, directories.ChangePasswordPath))

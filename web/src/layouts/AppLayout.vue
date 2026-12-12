@@ -18,7 +18,9 @@ const i18n = useI18n()
 const { t } = i18n
 
 const items = computed(() => visibleNavigation(navigation, session.can, session.canAny))
-const adminItems = computed(() => visibleNavigation(adminNavigation, session.can, session.canAny))
+const adminItems = computed(() =>
+  visibleNavigation(adminNavigation, session.can, session.canAny, session.isRoot),
+)
 const menuOpen = ref(false)
 const navOpen = ref(false)
 const user = computed(() => session.info?.user)

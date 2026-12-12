@@ -289,6 +289,17 @@ A role without groups is held by no user. Workflows that a trigger starts run as
 the workflow needs. The actor of their actions in the audit log is `workflow:<name>` with the
 source `system`.
 
+### API tokens
+
+API tokens start workflows from scripts (see [workflows.md](workflows.md#api-tokens)). Only
+`root` creates and revokes them, in the web interface or with `dcdash token`. A token is bound
+to one role other than `root` and to a list of workflows; it can do nothing else, not even
+read. Its instances run with the permissions of the role as configured now, with the actor
+`token:<name>` and the source `token`. dcdash stores only the SHA-256 hash of the secret and
+compares it in constant time. Tokens expire (90 days by default, at most 366); a revoked or
+expired token also stops its running instances at their next action. Every use, also a
+refused one, is audited as `api_token.use`.
+
 ### The root role
 
 Members of `auth.root_group` hold the built-in `root` role. It has every permission
@@ -558,6 +569,8 @@ entry can't be stored, it is written to the application log as an error instead.
 | `switch.backup`, `firewall.backup` | A configuration backup; `target` is the device, `details` contain the file, the commit, whether it changed and was pushed, the push error and the error. Scheduled backups have the actor `dcdash` and `details.scheduled` |
 | `switch.backup.download`, `firewall.backup.download` | A user downloaded a stored backup; `target` is the device |
 | `backup.key.add`, `backup.key.delete` | A key was added to or deleted from the keyring of the backups; `target` is its fingerprint, `details` contain the user IDs and, for additions, the source (`upload`, `keyserver`) |
+| `api_token.create`, `api_token.revoke` | `root` created or revoked an API token in the web interface or with `dcdash token`; `target` is its name, `details` contain the ID, the role, the workflows and the expiry |
+| `api_token.use` | A start with an API token; actor `token:<name>` (or anonymous for an unknown token), `target` is the workflow, `result` `success`, `denied` (invalid token, workflow not allowed) or `failure`, `details` contain the instance or the error |
 | `project.tags` | dcdash created or changed project tags in NetBox; actor `dcdash`, `details` list the created, changed and renamed tags |
 
 ## Security review

@@ -209,9 +209,14 @@ func (e *Engine) Start(ctx context.Context, req StartRequest) (Instance, error) 
 	if req.Starter.System() && (def.RunAs == "" || req.Starter.Role != def.RunAs) {
 		return Instance{}, fmt.Errorf("workflow %s: a trigger can only start a workflow with run_as", def.Name)
 	}
+	if req.Starter.Unattended() && slices.ContainsFunc(def.Elements, func(e Element) bool { return e.Type == TypeUserTask }) {
+		return Instance{}, &InputError{Err: errors.New("the workflow has user tasks and needs a user")}
+	}
 	in := req.Input
 	var err error
-	if f, ok := def.StartForm(); ok {
+	// A trigger's start doesn't use the start form, which is for users; an API token's does,
+	// with the options of the data sources for the token's role.
+	if f, ok := def.StartForm(); ok && (!req.Starter.Unattended() || req.Sources != nil) {
 		// The data sources ask the systems: not under the lock.
 		if in, err = startValues(ctx, f, in, req.Sources); err != nil {
 			return Instance{}, err
@@ -282,6 +287,11 @@ func (e *Engine) StartTrigger(ctx context.Context, name, kind string, input map[
 		e.audit.RecordFor(ctx, base, AuditStart, name, audit.ResultFailure, d)
 	}
 	return inst, err
+}
+
+// Subject returns the permissions of a starter as they are now.
+func (e *Engine) Subject(ctx context.Context, s Starter) (*rbac.Subject, error) {
+	return e.identity.Subject(ctx, s)
 }
 
 // admit checks the limits of running instances; child instances don't count.
@@ -529,10 +539,10 @@ func (e *Engine) step(r *live, t *Token) {
 	case TypeServiceTask:
 		e.startTask(r, t, el)
 	case TypeUserTask:
-		if r.inst.Starter.System() {
-			// No user waits for the form of an instance a trigger started (a called workflow
-			// with a user task).
-			e.incident(r, t, CodeNotSupported, "user tasks can't run in an instance that a trigger started")
+		if r.inst.Starter.Unattended() {
+			// No user waits for the form of an instance a trigger or a token started (a
+			// called workflow with a user task).
+			e.incident(r, t, CodeNotSupported, "user tasks can't run in an instance without a user")
 			return
 		}
 		e.enterUserTask(r, t, el)

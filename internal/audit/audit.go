@@ -33,6 +33,7 @@ const (
 const (
 	SourceCLI       = "cli"
 	SourceSystem    = "system"
+	SourceToken     = "token" // an API token (task 27.3)
 	SourceAnonymous = "anonymous"
 )
 

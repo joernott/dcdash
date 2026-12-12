@@ -81,6 +81,10 @@ func SystemStarter(d *Definition) Starter {
 // System reports whether a trigger started the instance.
 func (s Starter) System() bool { return s.Source == audit.SourceSystem }
 
+// Unattended reports whether no user started the instance: a trigger or an API token
+// (Sprint 27). Nobody can fill in the forms of its user tasks.
+func (s Starter) Unattended() bool { return s.System() || s.Source == audit.SourceToken }
+
 // Instance is a run of a workflow.
 type Instance struct {
 	ID       string `json:"id"`

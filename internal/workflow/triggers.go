@@ -12,6 +12,7 @@ import (
 // Kinds of triggers: how an instance was started without a user (Starter.Trigger).
 const (
 	TriggerSchedule = "schedule"
+	TriggerAPI      = "api" // an API token (task 27.3)
 )
 
 // Trigger starts a workflow without a user (ADR 0011, W3, Sprint 27). The instance runs as

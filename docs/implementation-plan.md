@@ -1083,10 +1083,13 @@ changed decision amends the sprints.
   - [x] **27.1.2** Roles may have no groups: such a role is given to no user
 - [x] **27.2** Schedules: cron expressions with time zone, no overlapping runs unless allowed,
   next and last run on the workflows page
-- [ ] **27.3** API tokens: create (by `root`, web interface and `dcdash token` CLI), bound to a
+- [x] **27.3** API tokens: create (by `root`, web interface and `dcdash token` CLI), bound to a
   role and to the workflows they may start, stored hashed, expiry, revoke, audit of every use;
   `POST /api/v1/workflows/{name}/start` with a bearer token, input checked against the input
   schema
+  - [x] **27.3.1** Decision: a token is a service account; its instances run as the token's
+    role, not as `run_as` (ADR 0011 amended); no user tasks
+  - [x] **27.3.2** Admin page **API tokens** (root only) with the secret shown once
 - [ ] **27.4** Webhooks: per-workflow endpoints with an HMAC secret (for example NetBox
   webhooks), mapping of the payload to start variables by expressions
 - [ ] **27.5** Events: audit entries of successful actions published to subscribed

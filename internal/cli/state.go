@@ -62,13 +62,17 @@ func (s *state) Close() error { return s.st.Close() }
 // record writes an audit entry for a CLI action. The actor is the operating
 // system user running the command.
 func (s *state) record(ctx context.Context, action, target, result string, details map[string]any) {
-	actor := "unknown"
-	if u, err := user.Current(); err == nil {
-		actor = u.Username
-	}
 	_ = s.audit.Record(ctx, audit.Entry{
-		Actor: actor, ActorSource: audit.SourceCLI, Action: action, Target: target, Result: result, Details: details,
+		Actor: cliActor(), ActorSource: audit.SourceCLI, Action: action, Target: target, Result: result, Details: details,
 	})
+}
+
+// cliActor is the operating system user running the command.
+func cliActor() string {
+	if u, err := user.Current(); err == nil {
+		return u.Username
+	}
+	return "unknown"
 }
 
 func newTOTPCommand(configPath *string) *cobra.Command {

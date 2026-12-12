@@ -209,6 +209,12 @@ export const routes = [
         meta: { title: 'nav.backupKeys', permission: PERMISSIONS.backupKeysRead },
       },
       {
+        path: 'admin/api-tokens',
+        name: 'api-tokens',
+        component: () => import('@/views/admin/ApiTokensView.vue'),
+        meta: { title: 'nav.apiTokens', root: true },
+      },
+      {
         path: 'forbidden',
         name: 'forbidden',
         component: () => import('@/views/ForbiddenView.vue'),

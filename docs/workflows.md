@@ -246,6 +246,46 @@ triggers:
 
 The Workflows page shows each schedule with its next and last run.
 
+### API tokens
+
+Scripts and CI pipelines start workflows with an API token:
+
+```sh
+curl -X POST https://dcdash.example.com/api/v1/workflows/add-dns-record/start \
+  -H "Authorization: Bearer dcd_0123456789abcdef_..." \
+  -H "Content-Type: application/json" \
+  -d '{"input": {"zone": "example.net", "name": "www", "address": "192.0.2.10"}}'
+```
+
+The answer is the instance (`201`), with its `id` for `GET /api/v1/workflow-instances/{id}`
+in a session. Only `root` creates tokens: on the page **API tokens** of the administration,
+or on the server with `dcdash token create`:
+
+```sh
+sudo -u dcdash dcdash token create ci-dns --role dns-automation \
+  --workflow add-dns-record --workflow delete-dns-record --days 90
+sudo -u dcdash dcdash token list
+sudo -u dcdash dcdash token revoke ci-dns
+```
+
+- A token is bound to a role (any configured role but `root`) and to the workflows it may
+  start. Its instances run as that role, like a service account: the starter is
+  `token:<name>` with the source `token` and the trigger `api`. The workflow's `run_as`
+  doesn't apply; it is the identity of the schedules.
+- The secret is shown once; dcdash stores only its SHA-256 hash. A token expires after 90
+  days by default (`--days`, at most 366).
+- A workflow with user tasks can't be started with a token: nobody could fill in the form.
+  A workflow it calls that reaches a user task stops with the incident `not_supported`.
+- The input is checked against the input schema and, if the start event has a form, against
+  the form with the data sources the token's role may read.
+- A revoked or expired token can't start workflows; its running instances stop with the
+  incident `forbidden` at their next action.
+- Every use is audited as `api_token.use` with the actor `token:<name>`: successful starts,
+  refused tokens (`denied`) and failed starts (`failure`). The instances' actions have the
+  same actor.
+- A token that doesn't list the workflow, or a workflow that doesn't exist, gets `404`;
+  a missing, invalid, revoked or expired token gets `401`.
+
 ## Elements
 
 `elements` is a list of elements. Every element has an `id` (a letter, then letters, digits,

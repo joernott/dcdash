@@ -66,6 +66,11 @@ All notable changes to dcdash are listed here. The format follows
 - Workflow schedules: `triggers` with a cron expression, a time zone and start variables
   start a workflow as its `run_as` role; a run is skipped while the last one runs unless
   `overlap: true`. The Workflows page shows the next and the last run.
+- API tokens: `root` creates tokens bound to a role and to workflows, on the new page
+  **API tokens** or with `dcdash token create|list|revoke`. Scripts start those workflows
+  with `POST /api/v1/workflows/{name}/start` and `Authorization: Bearer <token>`; the
+  instances run as the token's role. Tokens are stored hashed, expire, can be revoked and
+  every use is audited (`api_token.use`).
 
 ### Changed
 

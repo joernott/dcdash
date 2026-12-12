@@ -79,7 +79,7 @@ describe('route guards', () => {
         'Switches',
         'Workflows',
       ],
-      ['Audit log', 'Sessions', 'Backup keys', 'Documentation'],
+      ['Audit log', 'Sessions', 'Backup keys', 'API tokens', 'Documentation'],
     ])
     // No "Overview" entry: the name leads there.
     expect(w.get('header a[href="/"]').text()).toBe('dcdash')

@@ -204,6 +204,13 @@ call the same code, so permission checks and audit entries exist once. Long-runn
 - **Started by a trigger** (W9, Sprint 27): the definition names a `run_as` role; the actor in
   the audit log is `workflow:<name>` with the source `system`. Such workflows can't contain
   user tasks.
+- **Started with an API token** (amended in Sprint 27, task 27.3): a token is a service
+  account. It is bound to a role (not `root`) and to the workflows it may start; the
+  instance runs as the token's role with the actor `token:<name>` and the source `token`,
+  not as the workflow's `run_as`. So one workflow can be started by several tokens with
+  different permissions, and `run_as` stays the identity of schedules, webhooks and events.
+  Workflows with user tasks can't be started with a token. The token is checked again before
+  every action: a revoked or expired token stops its instances with `forbidden`.
 - A started instance doesn't grant anything: a workflow can only do what its subject may do.
 
 ### Compensation

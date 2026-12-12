@@ -66,6 +66,7 @@ func NewRootCommand(deps Deps) *cobra.Command {
 		newTOTPCommand(&configPath),
 		newReencryptCommand(&configPath),
 		newWorkflowCommand(&configPath),
+		newTokenCommand(&configPath),
 	)
 	return root
 }

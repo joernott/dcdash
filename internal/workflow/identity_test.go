@@ -5,9 +5,11 @@ package workflow
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
+	"github.com/joernott/dcdash/internal/apitoken"
 	"github.com/joernott/dcdash/internal/ldapauth"
 	"github.com/joernott/dcdash/internal/rbac"
 )
@@ -79,6 +81,36 @@ func TestDirectoryIdentity(t *testing.T) {
 		if _, err := id.Subject(ctx, Starter{Username: "workflow:w", Source: "system", Role: role}); err == nil {
 			t.Errorf("run_as %s", role)
 		}
+	}
+	// A token's instance runs as the token's role while the token is valid (task 27.3).
+	tok := Starter{Username: "token:ci", Source: "token", Role: "dns", Trigger: TriggerAPI}
+	if _, err := id.Subject(ctx, tok); err == nil {
+		t.Error("token without a token store")
+	}
+	revoked := fmt.Errorf("%w: the API token old was revoked", apitoken.ErrInvalid)
+	var asked string
+	id.WithTokens(func(_ context.Context, name string) error {
+		switch asked = name; name {
+		case "old":
+			return revoked
+		case "gone":
+			return apitoken.ErrNotFound
+		case "db":
+			return errors.New("database is locked")
+		}
+		return nil
+	})
+	if s, err := id.Subject(ctx, tok); err != nil || asked != "ci" || !s.Can(rbac.P("dns", "cf", "zone/x", rbac.ActionWrite)) {
+		t.Errorf("token: %+v %v %q", s, err, asked)
+	}
+	if _, err := id.Subject(ctx, Starter{Username: "token:old", Source: "token", Role: "dns"}); !errors.Is(err, revoked) {
+		t.Errorf("revoked token: %v", err)
+	}
+	if _, err := id.Subject(ctx, Starter{Username: "token:gone", Source: "token", Role: "dns"}); err == nil || errors.Is(err, ErrIdentityUnavailable) {
+		t.Errorf("deleted token: %v", err)
+	}
+	if _, err := id.Subject(ctx, Starter{Username: "token:db", Source: "token", Role: "dns"}); !errors.Is(err, ErrIdentityUnavailable) {
+		t.Errorf("database error: %v", err)
 	}
 	var none *ldapauth.Client
 	if _, err := NewDirectoryIdentity(none, rbac.NewResolver("", nil)).Subject(ctx, Starter{Username: "a", Source: "ldap"}); err == nil {
