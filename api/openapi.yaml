@@ -4276,6 +4276,28 @@ paths:
         default:
           $ref: "#/components/responses/Error"
 
+  /api/v1/workflow-editor/forms/{name}:
+    get:
+      tags: [workflows]
+      operationId: getWorkflowEditorForm
+      summary: A loaded form file
+      description: |
+        For designers with `workflow:*:definition:read` (task 28.6): the file of a loaded
+        form, to open it in the form editor.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: The form file.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowEditorForm" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default:
+          $ref: "#/components/responses/Error"
+
   /api/v1/form-sources/{source}:
     get:
       tags: [workflows]
@@ -6917,6 +6939,12 @@ components:
         workflows: { type: array, items: { type: string } }
         slots: { type: array, items: { $ref: "#/components/schemas/WorkflowSlot" } }
         sources: { type: array, items: { $ref: "#/components/schemas/FormSourceSpec" } }
+    WorkflowEditorForm:
+      type: object
+      required: [name, content]
+      properties:
+        name: { type: string }
+        content: { type: string, description: The form file (YAML or JSON). }
     WorkflowFormPreviewRequest:
       type: object
       additionalProperties: false

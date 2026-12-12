@@ -1647,15 +1647,8 @@
       "compensated": "Undone"
     },
     "preview": {
-      "title": "Form preview",
-      "intro": "Shows a form file (YAML or JSON) as users will see it, with the options of its data sources as you may see them. Check sends the values to dcdash, which checks them as it checks a submitted form in a workflow. Nothing is stored.",
-      "source": "Form file",
-      "show": "Show",
-      "form": "Form",
-      "empty": "Write or paste a form file and choose Show.",
       "check": "Check",
-      "valid": "The values are valid. A workflow would get:",
-      "link": "Form preview"
+      "valid": "The values are valid. A workflow would get:"
     },
     "diagram": {
       "title": "Diagram",
@@ -1830,6 +1823,17 @@
           "startInput": "Start variables"
         }
       }
+    },
+    "formEditor": {
+      "title": "Form editor",
+      "intro": "Write a form file (YAML or JSON) and see the form as users will see it, with the options of its data sources as you may see them. dcdash checks the file while you type; Check sends the entered values to dcdash, which checks them as it checks a submitted form in a workflow. Nothing is stored on the server: the draft stays in this browser; download it or copy it to put it into the forms directory.",
+      "link": "Form editor",
+      "nameHint": "The file name without .yaml; workflows refer to the form by it.",
+      "open": "Open a form",
+      "source": "Form file",
+      "form": "Form",
+      "stale": "The form shows the last version that dcdash could read.",
+      "empty": "There is no form until dcdash can read the file."
     }
   },
   "forms": {

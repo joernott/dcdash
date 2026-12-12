@@ -112,6 +112,7 @@ func NewEditor(svc *Service, schema []byte) (*Editor, error) {
 func (e *Editor) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/workflow-editor/check", e.handleCheck)
 	mux.HandleFunc("GET /api/v1/workflow-editor/catalog", e.handleCatalog)
+	mux.HandleFunc("GET /api/v1/workflow-editor/forms/{name}", e.handleForm)
 }
 
 func (e *Editor) handleCheck(w http.ResponseWriter, r *http.Request) {
@@ -138,6 +139,25 @@ func (e *Editor) handleCatalog(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, e.Catalog())
+}
+
+// EditorForm is a loaded form file for the form editor (task 28.6).
+type EditorForm struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
+}
+
+func (e *Editor) handleForm(w http.ResponseWriter, r *http.Request) {
+	if subject(w, r) == nil || !auth.Check(w, r, perm("*", ResourceDefinition, rbac.ActionRead)) {
+		return
+	}
+	forms, _ := form.Load(e.svc.cfg.FormsDir)
+	f, ok := forms[r.PathValue("name")]
+	if !ok {
+		httpx.WriteError(w, http.StatusNotFound, "not_found", "no such form")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, EditorForm{Name: f.Name, Content: string(f.Content())})
 }
 
 // Check checks a workflow file: against the published schema, then with the checks that

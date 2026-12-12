@@ -115,8 +115,8 @@ onMounted(() => {
         <RouterLink :to="{ name: 'workflow-editor' }" class="text-primary underline">
           {{ t('workflows.editor.link') }}
         </RouterLink>
-        <RouterLink :to="{ name: 'workflow-form-preview' }" class="text-primary underline">
-          {{ t('workflows.preview.link') }}
+        <RouterLink :to="{ name: 'workflow-form-editor' }" class="text-primary underline">
+          {{ t('workflows.formEditor.link') }}
         </RouterLink>
       </div>
     </div>

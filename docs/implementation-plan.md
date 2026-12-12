@@ -1139,7 +1139,7 @@ download or copy the result and deploy it as before. Both editors need
 - [x] **28.5** Diagram and text together: clicking an element of the diagram (or pressing
   Enter on it) selects its YAML and opens its dialog with the current properties; the
   dialog replaces the element's text; the element at the cursor is marked in the diagram
-- [ ] **28.6** Form editor: the code editor on the left, the rendered form on the right
+- [x] **28.6** Form editor: the code editor on the left, the rendered form on the right
   (with live data sources), checked while typing with lint markers; replaces the form
   preview page and keeps its check of entered values; new, open a loaded form, download,
   copy

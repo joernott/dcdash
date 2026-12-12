@@ -133,6 +133,11 @@ func TestEditorAPI(t *testing.T) {
 	if st, code := a.do(t, "hank", "GET", "/api/v1/workflow-editor/catalog", nil, &cat); st != http.StatusOK || len(cat.Actions) == 0 {
 		t.Fatalf("catalog: %d %s %+v", st, code, cat)
 	}
+	var f EditorForm
+	if st, code := a.do(t, "hank", "GET", "/api/v1/workflow-editor/forms/ask", nil, &f); st != http.StatusOK ||
+		f.Name != "ask" || f.Content != "elements:\n  note: {type: text}\n" {
+		t.Fatalf("form: %d %s %+v", st, code, f)
+	}
 	for _, c := range []struct {
 		user, method, path string
 		body               any
@@ -143,6 +148,8 @@ func TestEditorAPI(t *testing.T) {
 		{"dave", "POST", "/api/v1/workflow-editor/check", EditorBody{Content: wfAPI}, http.StatusForbidden, "forbidden"},
 		{"dave", "GET", "/api/v1/workflow-editor/catalog", nil, http.StatusForbidden, "forbidden"},
 		{"nobody", "GET", "/api/v1/workflow-editor/catalog", nil, http.StatusUnauthorized, "not_authenticated"},
+		{"hank", "GET", "/api/v1/workflow-editor/forms/nope", nil, http.StatusNotFound, "not_found"},
+		{"dave", "GET", "/api/v1/workflow-editor/forms/ask", nil, http.StatusForbidden, "forbidden"},
 	} {
 		if st, code := a.do(t, c.user, c.method, c.path, c.body, nil); st != c.status || code != c.code {
 			t.Errorf("%s %s %s: %d %s", c.user, c.method, c.path, st, code)

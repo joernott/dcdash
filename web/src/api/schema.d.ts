@@ -2921,6 +2921,27 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/v1/workflow-editor/forms/{name}': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * A loaded form file
+     * @description For designers with `workflow:*:definition:read` (task 28.6): the file of a loaded
+     *     form, to open it in the form editor.
+     */
+    get: operations['getWorkflowEditorForm']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/v1/form-sources/{source}': {
     parameters: {
       query?: never
@@ -5186,6 +5207,11 @@ export interface components {
       workflows: string[]
       slots: components['schemas']['WorkflowSlot'][]
       sources: components['schemas']['FormSourceSpec'][]
+    }
+    WorkflowEditorForm: {
+      name: string
+      /** @description The form file (YAML or JSON). */
+      content: string
     }
     WorkflowFormPreviewRequest: {
       /** @description The form file (YAML or JSON). */
@@ -10712,6 +10738,32 @@ export interface operations {
       }
       401: components['responses']['Unauthorized']
       403: components['responses']['Forbidden']
+      default: components['responses']['Error']
+    }
+  }
+  getWorkflowEditorForm: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        name: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description The form file. */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['WorkflowEditorForm']
+        }
+      }
+      401: components['responses']['Unauthorized']
+      403: components['responses']['Forbidden']
+      404: components['responses']['NotFound']
       default: components['responses']['Error']
     }
   }

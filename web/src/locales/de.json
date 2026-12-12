@@ -1647,15 +1647,8 @@
       "compensated": "Rückgängig gemacht"
     },
     "preview": {
-      "title": "Formularvorschau",
-      "intro": "Zeigt eine Formulardatei (YAML oder JSON) so, wie Benutzer sie sehen, mit den Optionen ihrer Datenquellen, wie Sie sie sehen dürfen. Prüfen sendet die Werte an dcdash, das sie wie ein abgeschicktes Formular in einem Workflow prüft. Es wird nichts gespeichert.",
-      "source": "Formulardatei",
-      "show": "Anzeigen",
-      "form": "Formular",
-      "empty": "Schreiben oder fügen Sie eine Formulardatei ein und wählen Sie Anzeigen.",
       "check": "Prüfen",
-      "valid": "Die Werte sind gültig. Ein Workflow bekäme:",
-      "link": "Formularvorschau"
+      "valid": "Die Werte sind gültig. Ein Workflow bekäme:"
     },
     "diagram": {
       "title": "Diagramm",
@@ -1830,6 +1823,17 @@
           "startInput": "Startvariablen"
         }
       }
+    },
+    "formEditor": {
+      "title": "Formular-Editor",
+      "intro": "Schreiben Sie eine Formulardatei (YAML oder JSON) und sehen Sie das Formular so, wie Benutzer es sehen, mit den Optionen seiner Datenquellen, wie Sie sie sehen dürfen. dcdash prüft die Datei während der Eingabe; Prüfen sendet die eingegebenen Werte an dcdash, das sie wie ein abgeschicktes Formular in einem Workflow prüft. Auf dem Server wird nichts gespeichert: Der Entwurf bleibt in diesem Browser; laden Sie ihn herunter oder kopieren Sie ihn, um ihn in das Formular-Verzeichnis zu legen.",
+      "link": "Formular-Editor",
+      "nameHint": "Der Dateiname ohne .yaml; Workflows verweisen damit auf das Formular.",
+      "open": "Formular öffnen",
+      "source": "Formulardatei",
+      "form": "Formular",
+      "stale": "Das Formular zeigt die letzte Fassung, die dcdash lesen konnte.",
+      "empty": "Ein Formular gibt es erst, wenn dcdash die Datei lesen kann."
     }
   },
   "forms": {

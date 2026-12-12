@@ -78,3 +78,33 @@ export function download(fileName: string, text: string, type = 'application/yam
 export function validName(name: string): boolean {
   return /^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$/.test(name)
 }
+
+/** The text of a new form. */
+export const NEW_FORM = `title: {en: New form, de: Neues Formular}
+elements:
+  host:
+    type: text
+    label: {en: Host name, de: Hostname}
+    rules: [required, hostname]
+`
+
+/** A problem of a file with its line, if the message names one. */
+export interface LineProblem {
+  line?: number
+  message: string
+}
+
+/** The problems of an error message of the server: one per line of the message. */
+export function problemsOf(message: string): LineProblem[] {
+  return message
+    .split('\n')
+    .map((m) => m.trim())
+    .filter(Boolean)
+    .map((m) => {
+      const n = /\bline (\d+)/.exec(m)
+      return {
+        ...(n ? { line: Number(n[1]) } : {}),
+        message: m.replace(/^line \d+: /, ''),
+      }
+    })
+}

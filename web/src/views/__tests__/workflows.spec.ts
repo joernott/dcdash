@@ -13,7 +13,6 @@ import WorkflowsView from '../workflows/WorkflowsView.vue'
 import StartWorkflowView from '../workflows/StartWorkflowView.vue'
 import WorkflowInstanceView from '../workflows/WorkflowInstanceView.vue'
 import WorkflowTaskView from '../workflows/WorkflowTaskView.vue'
-import FormPreviewView from '../workflows/FormPreviewView.vue'
 import WorkflowDefinitionView from '../workflows/WorkflowDefinitionView.vue'
 import { useToastStore } from '@/stores/toast'
 import { FakeApi, apiError } from '@/__tests__/fakeApi'
@@ -57,9 +56,9 @@ function router() {
         component: WorkflowTaskView,
       },
       {
-        path: '/workflows/form-preview',
-        name: 'workflow-form-preview',
-        component: FormPreviewView,
+        path: '/workflows/form-editor',
+        name: 'workflow-form-editor',
+        component: { template: '<div />' },
       },
       { path: '/workflows/editor', name: 'workflow-editor', component: { template: '<div />' } },
     ],
@@ -552,62 +551,6 @@ describe('Workflows', () => {
       if (r.currentRoute.value.name !== 'workflow-instance') throw new Error('not moved')
     })
     expect(lastToast()).toBe('The task is completed; the workflow continues.')
-    w.unmount()
-  })
-
-  it('previews a form and checks values on the server', async () => {
-    const previewForm = {
-      name: 'preview',
-      elements: { host: { type: 'text', label: 'Host', rules: ['required'] } },
-    }
-    const bodies: unknown[] = []
-    api.on('POST /api/v1/workflow-forms/preview', (b) => {
-      bodies.push(b)
-      const values = (b as { values?: Record<string, unknown> }).values
-      if (bodies.length === 1) {
-        return [400, { error: { code: 'invalid_form', message: 'line 2: unknown type nope' } }]
-      }
-      if (!values) return [200, { form: previewForm, checked: false }]
-      if (bodies.length === 3) {
-        return [
-          200,
-          { form: previewForm, checked: true, errors: [{ field: 'host', code: 'option' }] },
-        ]
-      }
-      return [200, { form: previewForm, checked: true, values: { host: 'web1' } }]
-    })
-    const r = router()
-    await r.push('/workflows/form-preview')
-    const w = mountWith(FormPreviewView, { global: { plugins: [r] }, attachTo: document.body })
-    const button = (name: string) => w.findAll('button').find((b) => b.text() === name)!
-
-    await button('Show').trigger('click')
-    await flushPromises()
-    expect(w.find('#preview-error').text()).toContain('line 2: unknown type nope')
-
-    await button('Show').trigger('click')
-    await vi.waitFor(async () => {
-      await flushPromises()
-      if (!w.find('input[name="host"]').exists()) throw new Error('no form')
-    }, 10000) // Vueform is loaded on demand
-    expect(w.find('#preview-error').text()).toBe('')
-    expect((bodies[1] as { content: string }).content).toContain('elements:')
-    await w.find('input[name="host"]').setValue('web1')
-
-    const check = async (n: number) => {
-      await button('Check').trigger('click')
-      await vi.waitFor(async () => {
-        await flushPromises()
-        if (bodies.length < n) throw new Error('not sent')
-      })
-      await flushPromises()
-    }
-    await check(3)
-    expect((bodies[2] as { values: unknown }).values).toEqual({ host: 'web1' })
-    expect(w.text()).toContain('This option is not available (any more).')
-    await check(4)
-    expect(w.find('[role="status"]').text()).toContain('The values are valid.')
-    expect(w.find('pre').text()).toContain('"host": "web1"')
     w.unmount()
   })
 })
