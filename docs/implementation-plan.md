@@ -1081,7 +1081,7 @@ changed decision amends the sprints.
   - [x] **27.1.1** A workflow with `run_as` has no user tasks (triggers will require
     `run_as`); a user task in a called workflow is the incident `not_supported`
   - [x] **27.1.2** Roles may have no groups: such a role is given to no user
-- [ ] **27.2** Schedules: cron expressions with time zone, no overlapping runs unless allowed,
+- [x] **27.2** Schedules: cron expressions with time zone, no overlapping runs unless allowed,
   next and last run on the workflows page
 - [ ] **27.3** API tokens: create (by `root`, web interface and `dcdash token` CLI), bound to a
   role and to the workflows they may start, stored hashed, expiry, revoke, audit of every use;

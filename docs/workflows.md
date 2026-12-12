@@ -214,6 +214,38 @@ it against the configuration. A user who starts such a workflow from the Workflo
 still runs it as themselves. Instances of a trigger are seen by the users with
 `workflow:<name>:instance:admin`.
 
+### Schedules
+
+`triggers` lists the triggers of the workflow; they need `run_as`. A schedule starts the
+workflow at the times of a cron expression:
+
+```yaml
+run_as: dns-automation
+triggers:
+  - schedule: "0 6 * * 1-5"      # minute, hour, day of month, month, day of week
+    timezone: Europe/Berlin       # optional; default: the time zone of the server
+    overlap: false                # optional; see below
+    input: {zone: example.net}    # optional: the start variables
+```
+
+- `schedule` has the five fields of cron: numbers, `*`, lists (`1,15`), ranges (`1-5`), steps
+  (`*/10`) and the names of months and days (`JAN`, `MON`), or one of `@yearly`,
+  `@monthly`, `@weekly`, `@daily` and `@hourly`. A time that the change to summer time
+  skips is left out. A time that the change back repeats runs once if the hour is fixed
+  (`30 2 * * *`), but in both hours if the schedule runs every hour (`*/15 * * * *`).
+- `input` is checked against the input schema when dcdash loads the file. The start form
+  is for users and isn't used.
+- Without `overlap: true`, a run is skipped (and logged) while an instance that a schedule
+  started hasn't ended, for example when it waits with an incident.
+- dcdash checks the schedules every 15 seconds: a run starts up to 15 seconds late. The next
+  run is planned when dcdash starts and when the file changes; runs missed while dcdash
+  didn't run aren't repeated.
+- A start that fails (invalid input, the limit of instances) is audited as a failed
+  `workflow.start` with the actor `workflow:<name>`; a successful one has the details
+  `trigger` and `schedule`.
+
+The Workflows page shows each schedule with its next and last run.
+
 ## Elements
 
 `elements` is a list of elements. Every element has an `id` (a letter, then letters, digits,

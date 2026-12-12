@@ -63,6 +63,9 @@ All notable changes to dcdash are listed here. The format follows
 - Workflows: `run_as` names the role that instances started by a trigger run as; their actor
   in the audit log is `workflow:<name>` with the source `system`. Such workflows can't have
   user tasks.
+- Workflow schedules: `triggers` with a cron expression, a time zone and start variables
+  start a workflow as its `run_as` role; a run is skipped while the last one runs unless
+  `overlap: true`. The Workflows page shows the next and the last run.
 
 ### Changed
 

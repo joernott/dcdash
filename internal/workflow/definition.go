@@ -55,7 +55,9 @@ type Definition struct {
 	UI []UIEntry `yaml:"ui"`
 	// RunAs is the role an instance started by a trigger runs as (ADR 0011, "Identity",
 	// task 27.1); such workflows have no user tasks.
-	RunAs    string    `yaml:"run_as"`
+	RunAs string `yaml:"run_as"`
+	// Triggers start the workflow without a user (Sprint 27).
+	Triggers []Trigger `yaml:"triggers"`
 	Elements []Element `yaml:"elements"`
 
 	inputSchema *jsonschema.Schema

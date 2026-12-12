@@ -6330,6 +6330,22 @@ components:
         input: { type: object, additionalProperties: true, description: JSON Schema of the start variables. }
         canStart: { type: boolean }
         canRead: { type: boolean }
+        runAs: { type: string, description: The role that instances started by a trigger run as. }
+        triggers:
+          type: array
+          items: { $ref: "#/components/schemas/WorkflowTrigger" }
+
+    WorkflowTrigger:
+      type: object
+      description: A trigger that starts the workflow without a user (Sprint 27).
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [schedule] }
+        schedule: { type: string, description: Cron expression (minute, hour, day of month, month, day of week). }
+        timezone: { type: string, description: Time zone of the schedule; empty is the time zone of the server. }
+        overlap: { type: boolean, description: A run may start while an instance of the last one hasn't ended. }
+        next: { type: string, format: date-time, description: The next planned run of a schedule. }
+        last: { type: string, format: date-time, description: The start of the last instance that a trigger of this kind started. }
 
     WorkflowDetail:
       allOf:
@@ -6402,6 +6418,7 @@ components:
         displayName: { type: string }
         source: { type: string, description: "ldap, local, or system for an instance a trigger started." }
         role: { type: string, description: "The role (run_as) of an instance a trigger started." }
+        trigger: { type: string, description: "The kind of trigger that started the instance: schedule." }
 
     WorkflowInstance:
       type: object

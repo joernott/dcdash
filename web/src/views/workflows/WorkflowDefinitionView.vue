@@ -7,6 +7,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import WorkflowDiagram from '@/components/workflows/WorkflowDiagram.vue'
+import WorkflowTriggers from '@/components/workflows/WorkflowTriggers.vue'
 import { localized } from '@/workflows/workflows'
 
 /** The definition of a workflow (task 26.4): its diagram and its file, for designers. */
@@ -60,6 +61,14 @@ watch(name, () => void load(), { immediate: true })
         <dd class="font-mono" :title="workflow.version">{{ workflow.version.slice(0, 12) }}</dd>
         <dt class="text-fg-muted">{{ t('workflows.definition.modified') }}</dt>
         <dd>{{ d(new Date(workflow.modified), 'long') }}</dd>
+        <template v-if="workflow.runAs">
+          <dt class="text-fg-muted">{{ t('workflows.triggers.runAs') }}</dt>
+          <dd class="font-mono">{{ workflow.runAs }}</dd>
+        </template>
+        <template v-if="workflow.triggers?.length">
+          <dt class="text-fg-muted">{{ t('workflows.triggers.title') }}</dt>
+          <dd><WorkflowTriggers :triggers="workflow.triggers" /></dd>
+        </template>
       </dl>
 
       <p v-if="!workflow.diagram" class="text-fg-muted">{{ t('workflows.definition.noAccess') }}</p>

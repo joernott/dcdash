@@ -4676,6 +4676,30 @@ export interface components {
       }
       canStart: boolean
       canRead: boolean
+      /** @description The role that instances started by a trigger run as. */
+      runAs?: string
+      triggers?: components['schemas']['WorkflowTrigger'][]
+    }
+    /** @description A trigger that starts the workflow without a user (Sprint 27). */
+    WorkflowTrigger: {
+      /** @enum {string} */
+      kind: 'schedule'
+      /** @description Cron expression (minute */
+      schedule?: string
+      /** @description Time zone of the schedule; empty is the time zone of the server. */
+      timezone?: string
+      /** @description A run may start while an instance of the last one hasn't ended. */
+      overlap?: boolean
+      /**
+       * Format: date-time
+       * @description The next planned run of a schedule.
+       */
+      next?: string
+      /**
+       * Format: date-time
+       * @description The start of the last instance that a trigger of this kind started.
+       */
+      last?: string
     }
     WorkflowDetail: components['schemas']['WorkflowInfo'] & {
       /** @description The file (YAML or JSON); only with definition:read. */
@@ -4746,6 +4770,8 @@ export interface components {
       source: string
       /** @description The role (run_as) of an instance a trigger started. */
       role?: string
+      /** @description The kind of trigger that started the instance: schedule. */
+      trigger?: string
     }
     WorkflowInstance: {
       id: string

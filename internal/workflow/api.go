@@ -50,9 +50,16 @@ type FormSources interface {
 
 // API serves the workflows and their instances (task 24.9).
 type API struct {
-	defs    Loaded
-	engine  *Engine
-	sources FormSources
+	defs      Loaded
+	engine    *Engine
+	sources   FormSources
+	scheduler *Scheduler
+}
+
+// WithScheduler shows the next runs of the schedules (task 27.2).
+func (a *API) WithScheduler(s *Scheduler) *API {
+	a.scheduler = s
+	return a
 }
 
 // NewAPI returns the API of the loaded workflows and the engine; sources may be nil (forms
@@ -143,6 +150,55 @@ type DefinitionInfo struct {
 	Input    map[string]any `json:"input,omitempty"`
 	CanStart bool           `json:"canStart"`
 	CanRead  bool           `json:"canRead"`
+	// RunAs is the role of the triggers, Triggers the triggers with their runs (Sprint 27).
+	RunAs    string        `json:"runAs,omitempty"`
+	Triggers []TriggerInfo `json:"triggers,omitempty"`
+}
+
+// TriggerInfo describes a trigger of a workflow.
+type TriggerInfo struct {
+	Kind     string `json:"kind"`
+	Schedule string `json:"schedule,omitempty"`
+	Timezone string `json:"timezone,omitempty"`
+	Overlap  bool   `json:"overlap,omitempty"`
+	// Next is the next planned run of a schedule, Last the start of the last instance that
+	// a trigger of this kind started.
+	Next *time.Time `json:"next,omitempty"`
+	Last *time.Time `json:"last,omitempty"`
+}
+
+// triggers returns the triggers of a workflow with their next and last runs.
+func (a *API) triggers(ctx context.Context, d *Definition) []TriggerInfo {
+	if len(d.Triggers) == 0 {
+		return nil
+	}
+	var next map[int]time.Time
+	if a.scheduler != nil {
+		next = a.scheduler.Next(d.Name)
+	}
+	last := map[string]time.Time{}
+	if l, err := a.engine.List(ctx, Filter{Workflow: d.Name, Starter: SystemStarter(d).Username, Limit: 100}); err == nil {
+		for _, inst := range l {
+			if k := inst.Starter.Trigger; k != "" && last[k].IsZero() {
+				last[k] = inst.Started
+			}
+		}
+	}
+	out := make([]TriggerInfo, 0, len(d.Triggers))
+	for i := range d.Triggers {
+		t := &d.Triggers[i]
+		ti := TriggerInfo{Kind: t.Kind(), Schedule: t.Schedule, Timezone: t.Timezone, Overlap: t.Overlap}
+		if n, ok := next[i]; ok && !n.IsZero() {
+			n = n.UTC()
+			ti.Next = &n
+		}
+		if l, ok := last[ti.Kind]; ok {
+			l = l.UTC()
+			ti.Last = &l
+		}
+		out = append(out, ti)
+	}
+	return out
 }
 
 // DefinitionDetail is a workflow with the content of its file (definition:read only).
@@ -159,7 +215,7 @@ type DefinitionDetail struct {
 
 func info(subj *rbac.Subject, d *Definition) DefinitionInfo {
 	return DefinitionInfo{Name: d.Name, Title: d.Title, Description: d.Description, Version: d.Hash,
-		Modified: d.ModTime.UTC(), Input: d.Input, CanStart: canStart(subj, d.Name), CanRead: canRead(subj, d.Name)}
+		Modified: d.ModTime.UTC(), Input: d.Input, CanStart: canStart(subj, d.Name), CanRead: canRead(subj, d.Name), RunAs: d.RunAs}
 }
 
 func (a *API) handleList(w http.ResponseWriter, r *http.Request) {
@@ -170,6 +226,7 @@ func (a *API) handleList(w http.ResponseWriter, r *http.Request) {
 	out := []DefinitionInfo{}
 	for _, d := range a.defs.Definitions() {
 		if i := info(subj, d); i.CanStart || i.CanRead {
+			i.Triggers = a.triggers(r.Context(), d)
 			out = append(out, i)
 		}
 	}
@@ -198,6 +255,7 @@ func (a *API) handleGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := DefinitionDetail{DefinitionInfo: info(subj, d)}
+	out.Triggers = a.triggers(r.Context(), d)
 	if f, ok := d.StartForm(); ok {
 		out.StartForm = f
 	}

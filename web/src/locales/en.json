@@ -1666,6 +1666,15 @@
       "modified": "Changed",
       "file": "File",
       "noAccess": "You may not read the definition of this workflow."
+    },
+    "triggers": {
+      "title": "Triggers",
+      "schedule": "Schedule",
+      "overlap": "may overlap",
+      "next": "next run",
+      "last": "last run",
+      "never": "never",
+      "runAs": "Role of the triggers"
     }
   },
   "forms": {

@@ -68,6 +68,8 @@ type Starter struct {
 	// for an instance started by a trigger, which runs as Role (task 27.1).
 	Source string `json:"source"`
 	Role   string `json:"role,omitempty"`
+	// Trigger is the kind of trigger that started the instance (schedule, webhook, event).
+	Trigger string `json:"trigger,omitempty"`
 }
 
 // SystemStarter is the starter of an instance that a trigger starts: the actor

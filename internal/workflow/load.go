@@ -206,13 +206,14 @@ var typeNames = strings.NewReplacer(
 	"in type workflow.Definition", "at the top level",
 	"in type workflow.Element", "in an element",
 	"in type workflow.Flow", "in a flow",
+	"in type workflow.Trigger", "in a trigger",
 )
 
 func cleanYAMLError(err error) error {
 	return errors.New(strings.TrimPrefix(typeNames.Replace(err.Error()), "yaml: "))
 }
 
-// setLines records the line of each element, which the decoder into structs doesn't keep.
+// setLines records the line of each element and trigger, which the decoder into structs doesn't keep.
 func setLines(d *Definition, data []byte) {
 	var root yaml.Node
 	if yaml.Unmarshal(data, &root) != nil || len(root.Content) == 0 {
@@ -220,12 +221,18 @@ func setLines(d *Definition, data []byte) {
 	}
 	doc := root.Content[0]
 	for i := 0; i+1 < len(doc.Content); i += 2 {
-		if doc.Content[i].Value != "elements" {
-			continue
-		}
-		for j, n := range doc.Content[i+1].Content {
-			if j < len(d.Elements) {
-				d.Elements[j].Line = n.Line
+		switch doc.Content[i].Value {
+		case "elements":
+			for j, n := range doc.Content[i+1].Content {
+				if j < len(d.Elements) {
+					d.Elements[j].Line = n.Line
+				}
+			}
+		case "triggers":
+			for j, n := range doc.Content[i+1].Content {
+				if j < len(d.Triggers) {
+					d.Triggers[j].Line = n.Line
+				}
 			}
 		}
 	}

@@ -112,6 +112,7 @@ func (d *Definition) validate() error {
 	}
 	d.validateUI(&p)
 	d.validateRunAs(&p)
+	d.validateTriggers(&p)
 	switch {
 	case len(d.Elements) == 0:
 		p.add(nil, "elements: required")

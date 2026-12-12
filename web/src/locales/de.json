@@ -1666,6 +1666,15 @@
       "modified": "Geändert",
       "file": "Datei",
       "noAccess": "Sie dürfen die Definition dieses Workflows nicht lesen."
+    },
+    "triggers": {
+      "title": "Auslöser",
+      "schedule": "Zeitplan",
+      "overlap": "darf sich überschneiden",
+      "next": "nächster Lauf",
+      "last": "letzter Lauf",
+      "never": "nie",
+      "runAs": "Rolle der Auslöser"
     }
   },
   "forms": {

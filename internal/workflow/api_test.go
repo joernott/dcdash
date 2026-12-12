@@ -69,8 +69,14 @@ func newAPITest(t *testing.T) *apiTest {
 // serveAPI serves the API of a test environment.
 func serveAPI(t *testing.T, env *testEnv, sources FormSources) *apiTest {
 	t.Helper()
+	return serveAPIOf(t, env, NewAPI(env.defs, env.e, sources))
+}
+
+// serveAPIOf serves an API of a test environment.
+func serveAPIOf(t *testing.T, env *testEnv, api *API) *apiTest {
+	t.Helper()
 	mux := http.NewServeMux()
-	NewAPI(env.defs, env.e, sources).Register(mux)
+	api.Register(mux)
 	authz := auth.NewAuthorizer(rbac.NewResolver("", nil), env.audit)
 	inject := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user := r.Header.Get("X-Test-User")

@@ -5,6 +5,9 @@ package main
 
 import (
 	"os"
+	// The time zones of workflow schedules (task 27.2), also in the container image,
+	// which has no zoneinfo.
+	_ "time/tzdata"
 
 	"github.com/joernott/dcdash/internal/cli"
 	"github.com/joernott/dcdash/internal/server"

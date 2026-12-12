@@ -236,7 +236,9 @@ The actions write their own entries as before, with the instance ID in the detai
 - The LDAP group lookup adds directory queries for running instances (at most one per user
   every 5 minutes).
 - New Go dependencies: `expr-lang/expr` (MIT) and a JSON Schema validator
-  (`santhosh-tekuri/jsonschema`, Apache 2.0), both compatible with the GPLv3.
+  (`santhosh-tekuri/jsonschema`, Apache 2.0), both compatible with the GPLv3; for the
+  schedules of Sprint 27 the cron parser `robfig/cron/v3` (MIT), whose scheduler isn't
+  used. The binary embeds the time zone database (`time/tzdata`) for the container image.
 - BPMN tools can't open the files; the diagram is drawn by dcdash (W6, 26.4).
 
 ## Amendment: polling (task 24.5, 2026-12-11)
