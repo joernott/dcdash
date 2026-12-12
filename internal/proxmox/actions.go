@@ -157,7 +157,7 @@ var (
 
 // ActionSpecs are the actions of the module.
 func ActionSpecs() []action.Spec {
-	return []action.Spec{specGuestStart, specGuestStop, specGuestDelete, specGuestCreate}
+	return []action.Spec{specGuestStart, specGuestStop, specGuestDelete, specGuestCreate, specGuestGet}
 }
 
 // Actions returns the actions bound to the service.
@@ -178,6 +178,7 @@ func (s *Service) Actions() []action.Action {
 		}),
 		action.Bind(specGuestDelete, s.actionDelete),
 		create,
+		action.Bind(specGuestGet, s.actionGetGuest),
 	}
 }
 

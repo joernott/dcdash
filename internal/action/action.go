@@ -95,6 +95,11 @@ func Bind[I, O any](spec Spec, run func(ctx context.Context, rc RunContext, in I
 	}}
 }
 
+// ErrNothingToUndo is returned by the undo function of WithUndo when the run changed
+// nothing (for example a VLAN that existed already): the engine counts the completion as
+// compensated without running the undo action.
+var ErrNothingToUndo = errors.New("nothing to undo")
+
 // WithUndo sets how the input of the undo action is made from the input and output of
 // this action.
 func WithUndo[I, O any](a Action, undo func(in I, out O) (any, error)) Action {

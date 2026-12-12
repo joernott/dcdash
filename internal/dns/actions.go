@@ -65,7 +65,9 @@ var (
 )
 
 // ActionSpecs are the actions of the module.
-func ActionSpecs() []action.Spec { return []action.Spec{specRecordCreate, specRecordDelete} }
+func ActionSpecs() []action.Spec {
+	return []action.Spec{specRecordCreate, specRecordDelete, specRecordFind}
+}
 
 // Actions returns the actions bound to the service.
 func (s *Service) Actions() []action.Action {
@@ -73,7 +75,7 @@ func (s *Service) Actions() []action.Action {
 	create = action.WithUndo(create, func(in RecordInput, out RecordOutput) (any, error) {
 		return RecordRef{Provider: out.Provider, Zone: out.Zone, ID: out.ID}, nil
 	})
-	return []action.Action{create, action.Bind(specRecordDelete, s.actionDeleteRecord)}
+	return []action.Action{create, action.Bind(specRecordDelete, s.actionDeleteRecord), action.Bind(specRecordFind, s.actionFindRecords)}
 }
 
 func (s *Service) actionCreateRecord(ctx context.Context, rc action.RunContext, in RecordInput) (RecordOutput, error) {

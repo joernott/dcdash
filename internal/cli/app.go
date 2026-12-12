@@ -292,6 +292,9 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	if pve != nil {
 		actions.Register(pve.Actions()...)
 	}
+	if dirSvc != nil {
+		actions.Register(dirSvc.Actions()...)
+	}
 	// Data sources of forms (task 25.5, ADR 0012): the options of selections, with the
 	// permissions of the user.
 	sources := formsource.NewRegistry()

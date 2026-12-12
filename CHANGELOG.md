@@ -46,6 +46,10 @@ All notable changes to dcdash are listed here. The format follows
   `/etc/dcdash/workflows` and `/etc/dcdash/forms` as configuration files. Users need
   `workflow:create-guest:instance:operate`.
 - Data sources `proxmox.isos` and `proxmox.ostemplates`.
+- Workflow actions: `directory.group.create`, `directory.group.delete`,
+  `directory.group.members`, `switch.vlan.create`, `switch.vlan.delete`, `netbox.tag.create`,
+  `netbox.tag.delete`, `dns.record.find` and `proxmox.guest.get`. Creating a VLAN or tag that
+  exists already is no error and isn't undone by compensation.
 
 ### Changed
 

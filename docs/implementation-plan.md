@@ -1063,7 +1063,13 @@ changed decision amends the sprints.
   NetBox tag, VLAN"
 - [ ] **26.4** Read-only diagram (SVG, layout like 22.1) of a workflow and of an instance's
   state (W6); list view as accessible alternative
-- [ ] **26.5** Remaining actions of the registry (all modules)
+- [x] **26.5** Remaining actions of the registry (all modules)
+  - [x] **26.5.1** Directories: `directory.group.create` (undo `directory.group.delete`),
+    `directory.group.delete`, `directory.group.members`
+  - [x] **26.5.2** Switches: `switch.vlan.create` (undo `switch.vlan.delete`), `switch.vlan.delete`
+  - [x] **26.5.3** NetBox: `netbox.tag.create` (undo `netbox.tag.delete`), `netbox.tag.delete`
+  - [x] **26.5.4** DNS `dns.record.find`, Proxmox `proxmox.guest.get` (lookups for the examples)
+  - [x] **26.5.5** `action.ErrNothingToUndo`: a run that changed nothing counts as undone
 - [ ] **26.6** Documentation of the sprint (`workflows.md`, user and admin guide, `CHANGELOG.md`);
   no release: the workflow feature, triggers included, ships as a whole in v0.11.0 (Sprint 27)
 

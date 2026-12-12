@@ -200,3 +200,28 @@ func TestActionError(t *testing.T) {
 		t.Error("nil")
 	}
 }
+
+func TestGetAction(t *testing.T) {
+	ctx := context.Background()
+	e := newProvEnv(t)
+	get := e.actions(t)[ActionGuestGet]
+	out, err := get.Run(ctx, actionContext(t, "viewer"), map[string]any{"cluster": "lab", "type": "qemu", "vmid": 9000})
+	g, _ := out.(GuestOutput)
+	if err != nil || g.Name != "debian-ci" || g.Node != "pve2" || g.Status != "stopped" || len(g.Networks) != 1 ||
+		g.Networks[0].MAC != "BC:24:11:00:00:09" || g.Networks[0].Name != "net0" {
+		t.Fatalf("get: %+v %v", out, err)
+	}
+	for _, c := range []struct {
+		user  string
+		input map[string]any
+		code  string
+	}{
+		{"other", map[string]any{"cluster": "lab", "type": "qemu", "vmid": 9000}, action.ErrNotFound},
+		{"creator", map[string]any{"cluster": "lab", "type": "qemu", "vmid": 101}, action.ErrForbidden},
+		{"viewer", map[string]any{"cluster": "lab", "type": "qemu", "vmid": 4242}, action.ErrNotFound},
+	} {
+		if _, err := get.Run(ctx, actionContext(t, c.user), c.input); action.Code(err) != c.code {
+			t.Errorf("%s %v: %v, want %s", c.user, c.input, err, c.code)
+		}
+	}
+}

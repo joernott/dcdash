@@ -8,6 +8,7 @@ import (
 
 	"github.com/joernott/dcdash/internal/action"
 	"github.com/joernott/dcdash/internal/audit"
+	"github.com/joernott/dcdash/internal/config"
 	"github.com/joernott/dcdash/internal/netbox"
 	"github.com/joernott/dcdash/internal/netbox/nbfake"
 	"github.com/joernott/dcdash/internal/rbac"
@@ -77,5 +78,64 @@ func TestGuestSyncAction(t *testing.T) {
 	e.fake.FailNext("PATCH", nbfake.VMs, 500)
 	if _, err := sync.Run(ctx, syncer, map[string]any{"cluster": "lab", "type": "qemu", "vmid": 5001}); action.Code(err) != action.ErrBackend {
 		t.Errorf("failed write-back: %v", err)
+	}
+}
+
+func TestTagActions(t *testing.T) {
+	ctx := context.Background()
+	e := newAPIEnv(t, nil)
+	reg := action.NewRegistry()
+	reg.Register(e.svc.Actions()...)
+	create, _ := reg.Get(netbox.ActionTagCreate)
+	del, _ := reg.Get(netbox.ActionTagDelete)
+	rc := runContext(t, "netbox:netbox:sync:write")
+	in := map[string]any{"slug": "webshop-2", "name": "Webshop 2", "color": "2196f3"}
+	out, err := create.Run(ctx, rc, in)
+	if tag := out.(netbox.TagOutput); err != nil || !tag.Changed || tag.ID == 0 {
+		t.Fatalf("create: %+v %v", out, err)
+	}
+	again, err := create.Run(ctx, rc, in)
+	if err != nil || again.(netbox.TagOutput).Changed {
+		t.Errorf("again: %+v %v", again, err)
+	}
+	if _, err := create.UndoInput(in, again); err != action.ErrNothingToUndo {
+		t.Errorf("undo of an existing tag: %v", err)
+	}
+	undo, err := create.UndoInput(in, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []bool{true, false} {
+		if res, err := del.Run(ctx, rc, undo); err != nil || res.(netbox.TagOutput).Changed != want {
+			t.Errorf("delete: %+v %v, want changed %v", res, err, want)
+		}
+	}
+	for _, a := range []string{netbox.ActionTagCreate, netbox.ActionTagDelete} {
+		if l, _ := e.audit.Query(ctx, audit.Filter{Action: a}); len(l) != 1 || l[0].Target != "netbox/tag/webshop-2" ||
+			l[0].Details["workflowInstance"] != "wf-1" {
+			t.Errorf("%s: %+v", a, l)
+		}
+	}
+	for name, c := range map[string]struct {
+		perms []string
+		input map[string]any
+		code  string
+	}{
+		"read only":   {[]string{"netbox:netbox:sync:read"}, in, action.ErrForbidden},
+		"invisible":   {[]string{"dns:*:*:admin"}, in, action.ErrNotFound},
+		"invalid":     {[]string{"netbox:netbox:sync:write"}, map[string]any{"slug": "Web Shop"}, action.ErrInvalid},
+		"dcdash tag":  {[]string{"netbox:netbox:sync:write"}, map[string]any{"slug": "dcdash"}, action.ErrInvalid},
+		"wrong color": {[]string{"netbox:netbox:sync:write"}, map[string]any{"slug": "x", "color": "red"}, action.ErrInvalid},
+	} {
+		if _, err := create.Run(ctx, runContext(t, c.perms...), c.input); action.Code(err) != c.code {
+			t.Errorf("%s: %v, want %s", name, err, c.code)
+		}
+	}
+	off := newAPIEnv(t, func(c *config.NetBox) { c.WriteBack = false })
+	reg = action.NewRegistry()
+	reg.Register(off.svc.Actions()...)
+	create, _ = reg.Get(netbox.ActionTagCreate)
+	if _, err := create.Run(ctx, rc, in); action.Code(err) != action.ErrInvalid {
+		t.Errorf("without write-back: %v", err)
 	}
 }

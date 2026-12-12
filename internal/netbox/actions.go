@@ -33,11 +33,11 @@ var specGuestSync = action.Spec{
 }
 
 // ActionSpecs are the actions of the module.
-func ActionSpecs() []action.Spec { return []action.Spec{specGuestSync} }
+func ActionSpecs() []action.Spec { return []action.Spec{specGuestSync, specTagCreate, specTagDelete} }
 
 // Actions returns the actions bound to the service.
 func (s *Service) Actions() []action.Action {
-	return []action.Action{action.Bind(specGuestSync, s.actionSyncGuest)}
+	return append([]action.Action{action.Bind(specGuestSync, s.actionSyncGuest)}, s.tagActions()...)
 }
 
 func (s *Service) actionSyncGuest(ctx context.Context, rc action.RunContext, in GuestRef) (Result, error) {

@@ -799,6 +799,10 @@ func (e *Engine) throw(r *live, t *Token, el *Element) {
 	}
 	c := r.completion(t.Compensating[0])
 	a, in, runEl, err := e.compensation(r, c, el)
+	if errors.Is(err, action.ErrNothingToUndo) {
+		e.compensated(r, t, launch{comp: c.Seq}, nil)
+		return
+	}
 	if err != nil {
 		e.incident(r, t, CodeCompensation, fmt.Sprintf("compensating %s: %v", c.Element, err))
 		return

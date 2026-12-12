@@ -95,6 +95,9 @@ func newTestActions() *testActions {
 		}
 	}
 	create := action.WithUndo(bind("test.item.create", false, "test.item.delete", echo), func(in itemIn, out itemOut) (any, error) {
+		if in.Name == "existing" {
+			return nil, action.ErrNothingToUndo
+		}
 		return itemIn{Name: in.Name}, nil
 	})
 	ta.reg.Register(
@@ -1245,5 +1248,33 @@ func TestStartForm(t *testing.T) {
 	}
 	if _, err := start(map[string]any{"host": "h2", "note": "shown"}); err != nil {
 		t.Errorf("h2: %v", err)
+	}
+}
+
+const wfNothingToUndo = `
+title: Nothing to undo
+elements:
+  - {id: start, type: startEvent, next: a}
+  - {id: a, type: serviceTask, action: test.item.create, input: {name: a}, next: existing}
+  - {id: existing, type: serviceTask, action: test.item.create, input: {name: existing}, next: fail}
+  - {id: fail, type: serviceTask, action: test.item.fail, next: end}
+  - {id: failed, type: boundaryEvent, attached_to: fail, event: error, next: undo}
+  - {id: undo, type: intermediateThrowEvent, compensate: true, next: end}
+  - {id: end, type: endEvent}
+`
+
+// TestNothingToUndo: an undo function that returns action.ErrNothingToUndo counts as
+// compensated without running the undo action.
+func TestNothingToUndo(t *testing.T) {
+	env := newTestEnv(t, "nothing", wfNothingToUndo)
+	env.acts.failNext(action.ErrConflict)
+	inst := env.start(t, "nothing", nil)
+	s := env.get(t, inst.ID)
+	wantState(t, s, StateCompleted)
+	if strings.Join(env.acts.deleted, ",") != "a" {
+		t.Errorf("deleted %v", env.acts.deleted)
+	}
+	if p := env.path(t, inst.ID); !strings.Contains(p, "existing:compensated a:compensated undo:completed") {
+		t.Errorf("path %s", p)
 	}
 }

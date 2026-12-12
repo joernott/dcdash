@@ -517,7 +517,8 @@ with `task: <id>` only the completions of that task. A task can be undone if
   or outgoing flow; its input mapping sees the variables of the instance, or
 - its action has an undo action (see the list below): its input is made from the input and
   the result of the task, e.g. `dns.record.create` is undone by `dns.record.delete` with the
-  ID of the created record.
+  ID of the created record. A run that changed nothing (a VLAN or tag that existed already)
+  counts as undone without running the undo action.
 
 Nothing is undone implicitly: canceling an instance or an incident doesn't compensate. A
 failed compensation is an incident; a retry continues with the task that failed.
@@ -551,6 +552,12 @@ Output: `provider`, `zone`, `id`, `name`, `type`, `ttl`, `content`, `proxied`, `
 **`dns.record.delete`** — Deletes a record by its ID; a record that doesn't exist is no error.
 Idempotent. Needs `dns:<provider>:<zone>:write`. Input: `provider`, `zone`, `id`. Output:
 `deleted` (false if it didn't exist), `netbox`.
+
+**`dns.record.find`** — Finds the records of a zone by `name` (fully qualified or relative to
+the zone), `type` and `content`; empty fields match every record, at most 500 records.
+Idempotent. Needs `dns:<provider>:<zone>:read`. Input: `provider`, `zone`, `name`, `type`,
+`content`. Output: `provider`, `zone`, `records` (`id`, `name`, `type`, `ttl`, `content`, ...),
+whose IDs are the input of `dns.record.delete`.
 
 ### DHCP
 
@@ -606,6 +613,15 @@ changes. Undo: itself, restoring the settings it changed.
 Fields that are left out stay as they are. Output: `port` (as `switch.port.get`), `before`
 (the port before the change), `saved`, `saveError`, `netbox`.
 
+**`switch.vlan.create`** — Creates a VLAN on a switch, saves the configuration and writes the
+VLAN to NetBox. A VLAN with the ID and the name is no error (nothing is undone then); another
+name is a conflict. Idempotent. Needs `switch:<switch>:vlan/<id>:write`. Undo:
+`switch.vlan.delete`. Input: `switch`, `id` (2 to 4094), `name`. Output: `switch`, `id`,
+`name`, `changed`, `saved`, `saveError`, `netbox`.
+
+**`switch.vlan.delete`** — Deletes a VLAN that no port uses (otherwise a conflict); a missing
+VLAN is no error. Idempotent. Same permission. Input: `switch`, `id`. Output as above.
+
 ### Firewalls
 
 **`firewall.alias.add`** — Adds entries (addresses, networks, ...) to an existing alias and
@@ -624,6 +640,14 @@ Output as above; `changed` are the entries removed.
 interfaces, addresses) to NetBox, like the comparison page. Idempotent. Needs
 `proxmox:<cluster>:<type>/<vmid>:read` and write on the guest or `netbox:<netbox>:sync:write`.
 Input: `cluster`, `type` (`qemu` or `lxc`), `vmid`. Output: `status`, `error`.
+
+**`netbox.tag.create`** — Creates a tag in NetBox; an existing tag with the slug is left as it
+is (and not undone). Idempotent. Needs `netbox:<netbox>:sync:write` and the write-back
+(`netbox.write_back`). Undo: `netbox.tag.delete`. Input: `slug`, `name` (default: the slug),
+`color` (six hex digits, default `9e9e9e`), `description`. Output: `slug`, `id`, `changed`.
+
+**`netbox.tag.delete`** — Deletes a tag; a missing tag is no error, the tag of dcdash
+(`netbox.tag`) can't be deleted. Idempotent. Same permission. Input: `slug`. Output as above.
 
 ### Proxmox
 
@@ -664,6 +688,27 @@ and removes it from NetBox; a missing guest is no error. Idempotent. Needs provi
 cluster and `proxmox:<cluster>:<type>/<vmid>:admin`. Input: `cluster`, `type`, `vmid`, `stop`,
 `purge` (also remove it from backup jobs, replication and HA). Output: `deleted`, `upid`,
 `netbox`.
+
+**`proxmox.guest.get`** — Reads a guest. Idempotent. Needs
+`proxmox:<cluster>:<type>/<vmid>:read`. Input: `cluster`, `type`, `vmid`. Output: `cluster`,
+`type`, `vmid`, `node`, `name`, `status`, `networks` (`name`, `mac`, `vlan`, `addresses`),
+`projects`.
+
+### Directories
+
+**`directory.group.create`** — Creates a group in a container dcdash manages. Needs
+`directory:<directory>:group/<name>:write`. Undo: `directory.group.delete`. Input:
+`directory`, `ou` (distinguished name of the container), `name`, `description`, `mail`,
+`scope` (`global`, `domainLocal` or `universal`; default `global`), `security`. Output:
+`directory`, `name`, `dn`, `members`.
+
+**`directory.group.delete`** — Deletes a group; a missing group is no error. Idempotent. Same
+permission (`admin` for protected groups). Input: `directory`, `name`. Output: `deleted`.
+
+**`directory.group.members`** — Adds members (account names of users, groups or computers)
+to a group and removes others; members it has already (or doesn't have) are no error.
+Idempotent. Needs `directory:<directory>:group/<name>:write`. Input: `directory`, `group`,
+`add`, `remove`. Output: `directory`, `name`, `dn`, `members`.
 
 ## Creating guests
 
