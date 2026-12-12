@@ -7,7 +7,7 @@ require (
 	github.com/bodgit/tsig v1.3.1
 	github.com/cloudflare/cloudflare-go/v6 v6.10.0
 	github.com/expr-lang/expr v1.18.2
-	github.com/go-acme/lego/v5 v5.10.0
+	github.com/go-acme/lego/v5 v5.10.2
 	github.com/go-git/go-git/v5 v5.19.4
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
@@ -40,6 +40,7 @@ require (
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/cloudflare/circl v1.6.5 // indirect
 	github.com/cyphar/filepath-securejoin v0.7.0 // indirect
+	github.com/dlclark/regexp2 v1.12.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/emirpasic/gods v1.18.1 // indirect
 	github.com/go-asn1-ber/asn1-ber v1.5.8 // indirect

@@ -86,6 +86,9 @@ All notable changes to dcdash are listed here. The format follows
 - Roles may have no groups: such a role is given to no user and is meant for `run_as`.
 - Proxmox: "Create" on the page of a cluster starts the workflow `create-guest` instead of
   the creation wizard. The NetBox hints of the wizard (VLAN names, free addresses) are gone.
+- Dependencies: lego 5.10.2, vue-i18n 11.4.29, vue-router 5.7.1; for development and tests
+  Playwright 1.66, ESLint 10.17 and jsdom 31.2. TypeScript stays at 6.0 until vue-tsc
+  supports 7.
 
 ### Removed
 
