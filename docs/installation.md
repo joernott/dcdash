@@ -53,6 +53,9 @@ The package:
   replacing a file you changed. An installation upgraded from 0.3 keeps reading
   `/etc/dcdash/config.yaml` until you move it (see
   [configuration.md](configuration.md#upgrading-from-dcdash-03)).
+- installs the shipped workflows into `/etc/dcdash/workflows` and their forms into
+  `/etc/dcdash/forms` (the guest creation `create-guest`, see
+  [workflows.md](workflows.md#creating-guests)), also as configuration files
 - creates the encryption key `/etc/dcdash/encryption.key` at the first installation
 - doesn't enable or start the service: the configuration needs editing first
 
@@ -72,6 +75,9 @@ sudo useradd --system --gid dcdash --home-dir /var/lib/dcdash --shell /usr/sbin/
 sudo install -d -m 0750 -o root -g dcdash /etc/dcdash
 sudo install -d -m 0750 -o root -g dcdash /etc/dcdash/config.d
 sudo install -m 0640 -o root -g dcdash configs/config.d/*.yaml /etc/dcdash/config.d/
+sudo install -d -m 0750 -o root -g dcdash /etc/dcdash/workflows /etc/dcdash/forms
+sudo install -m 0640 -o root -g dcdash configs/workflows/*.yaml /etc/dcdash/workflows/
+sudo install -m 0640 -o root -g dcdash configs/forms/*.yaml /etc/dcdash/forms/
 sudo sh -c 'umask 027; dcdash gen-key > /etc/dcdash/encryption.key'
 sudo chgrp dcdash /etc/dcdash/encryption.key
 sudo install -m 0644 packaging/systemd/dcdash.service /etc/systemd/system/dcdash.service
@@ -87,8 +93,10 @@ configuration in the directory `/etc/dcdash/config.d` and keeps its data in the 
 `/var/lib/dcdash`.
 
 ```sh
-mkdir -p /srv/dcdash/config.d
+mkdir -p /srv/dcdash/config.d /srv/dcdash/workflows /srv/dcdash/forms
 cp configs/config.d/*.yaml /srv/dcdash/config.d/   # from the release archive
+cp configs/workflows/*.yaml /srv/dcdash/workflows/
+cp configs/forms/*.yaml /srv/dcdash/forms/
 docker run --rm ghcr.io/joernott/dcdash:0.1 gen-key > /srv/dcdash/encryption.key
 # Edit the files in /srv/dcdash/config.d, with
 #   security.encryption_key: "file:/etc/dcdash/encryption.key"

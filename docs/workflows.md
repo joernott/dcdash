@@ -358,6 +358,8 @@ start of dcdash refuse a form that names an unknown source or other parameters.
 | `proxmox.templates` | `cluster` | VM templates (VM ID); with provisioning only those that may be cloned |
 | `proxmox.storages` | `cluster`, `node` | storages of the node |
 | `proxmox.bridges` | `cluster`, `node` | bridges and SDN VNets of the node; with provisioning only the allowed ones |
+| `proxmox.isos` | `cluster`, `node` | ISO images on the image storages of the node (volume); only with provisioning |
+| `proxmox.ostemplates` | `cluster`, `node` | container templates on the image storages of the node (volume); only with provisioning |
 | `netbox.vlans` | | VLANs in the configured VLAN group or site (VLAN ID) |
 | `netbox.prefixes` | `vlan` | prefixes of the VLAN in the configured VRF |
 | `dns.providers` | | DNS providers |
@@ -633,9 +635,10 @@ alone. Idempotent. Needs `proxmox:<cluster>:<type>/<vmid>:operate`. Input: `clus
 waits for the task; a stopped guest is left alone. Idempotent. Same permission. Input:
 `cluster`, `type`, `vmid`, `shutdown`. Output: `node`, `changed`, `upid`.
 
-**`proxmox.guest.create`** — Creates a guest like the creation dialog (without the DHCP
-reservations and DNS records, which a workflow adds with their own actions) and returns when
-the creation has ended. Needs provisioning on the cluster and `admin` on the new guest. Undo:
+**`proxmox.guest.create`** — Creates a guest (clone, configure, grow the disk, write it to
+NetBox if the cluster is mapped there) and returns when the creation has ended; DHCP
+reservations and DNS records are added with their own actions, as `create-guest` does (see
+[Creating guests](#creating-guests)). Needs provisioning on the cluster and `admin` on the new guest. Undo:
 `proxmox.guest.delete` (stopping and purging it). `password` is a secret input.
 
 | Input | Type | |
@@ -653,14 +656,50 @@ the creation has ended. Needs provisioning on the cluster and `admin` on the new
 | `start` | boolean | Start it after the creation |
 | `description`, `tags`, `projects` | | Optional |
 
-Output: `cluster`, `type`, `vmid`, `node`, `name`, `jobId`, `networks` (`name`, `mac`, `vlan`,
-`addresses`), `netbox`.
+Output: `cluster`, `type`, `vmid`, `node`, `name`, `networks` (`name`, `mac`, `vlan`,
+`addresses`), `netbox` (`ok`, `failed`, or missing if the cluster isn't written to NetBox).
 
 **`proxmox.guest.delete`** — Deletes a stopped guest (with `stop: true` also a running one)
 and removes it from NetBox; a missing guest is no error. Idempotent. Needs provisioning on the
 cluster and `proxmox:<cluster>:<type>/<vmid>:admin`. Input: `cluster`, `type`, `vmid`, `stop`,
 `purge` (also remove it from backup jobs, replication and HA). Output: `deleted`, `upid`,
 `netbox`.
+
+## Creating guests
+
+dcdash ships the workflow `create-guest` (`configs/workflows/create-guest.yaml`) with its start
+form (`configs/forms/create-guest.yaml`); the packages install them into
+`/etc/dcdash/workflows` and `/etc/dcdash/forms` as configuration files, so an upgrade doesn't
+overwrite a changed file. It replaces the creation wizard of earlier versions. Its button
+"Create" is in the slot `proxmox.cluster.toolbar`, shown to users with
+`workflow:create-guest:instance:operate`; the Proxmox, DHCP and DNS permissions are checked
+by the actions as before.
+
+The form asks for:
+
+- **Guest:** cluster, kind (VM from a template, VM from an ISO image, container), node,
+  template, ISO image or container template, name and an optional ID.
+- **Resources:** CPU cores, memory, disk and storage.
+- **Network:** a first network device with bridge, VLAN, IPv4 and IPv6 (none, DHCP, SLAAC or
+  static with gateway), DNS servers and search domain, and an optional second device. VMs
+  from an ISO image get no IP settings.
+- **Login:** the cloud-init user (clones), the password and SSH keys (not for VMs from an ISO
+  image).
+- **DHCP:** an optional reservation for the first device: server, subnet and address.
+- **DNS:** an optional A or AAAA record for the reserved address (or the static IPv4 address)
+  with the first label of the name in the chosen zone, and optionally the PTR record in a
+  reverse zone.
+- **Projects and start:** projects, tags, description, and whether to start the guest.
+
+The workflow creates the guest stopped, adds the reservation and the records, and starts it.
+If the reservation, a record or the start fails, it undoes the steps done so far (the
+records, the reservation, the guest) and ends as "Undone"; if the creation itself fails, it
+ends as "Not created".
+
+A form is flat (ADR 0012): the shipped form has two network devices, one reservation and one
+pair of records. To offer more, or other defaults, copy both files under a new name (for
+example `create-guest-web.yaml`, with `form: create-guest-web`) and change the copy; give the
+original no button by removing its `ui` entry, or remove its permission from the roles.
 
 ## Limits
 

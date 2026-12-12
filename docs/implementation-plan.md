@@ -1052,7 +1052,7 @@ changed decision amends the sprints.
   of a page for the user, a `WorkflowButtons` component in the slots of the Proxmox, DNS,
   DHCP, NetBox, switch, firewall, directory and project pages; validation of slot names
   and icons in `dcdash workflow validate`
-- [ ] **26.2** Shipped workflow `create-guest` with its forms in `configs/workflows` and
+- [x] **26.2** Shipped workflow `create-guest` with its forms in `configs/workflows` and
   `configs/forms`: the steps of the creation wizard (guest, network and login, DHCP, DNS,
   NetBox, projects, start) with compensation, in the slot `proxmox.cluster.toolbar`. Remove
   the static "Create" button, the creation wizard and the hard-coded creation job (the

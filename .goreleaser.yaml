@@ -34,6 +34,8 @@ archives:
       - README.md
       - CHANGELOG.md
       - configs/config.d/*.yaml
+      - configs/workflows/*.yaml
+      - configs/forms/*.yaml
       - packaging/systemd/dcdash.service
       - docs/*.md
       - docs/adr/*.md
@@ -68,6 +70,21 @@ nfpms:
       # a changed file. An upgrade from 0.3 keeps reading /etc/dcdash/config.yaml.
       - src: configs/config.d/*.yaml
         dst: /etc/dcdash/config.d/
+        type: config|noreplace
+        file_info: {mode: 0o640, owner: root, group: dcdash}
+      # The shipped workflows and their forms (task 26.2), configuration files like the above.
+      - dst: /etc/dcdash/workflows
+        type: dir
+        file_info: {mode: 0o750, owner: root, group: dcdash}
+      - dst: /etc/dcdash/forms
+        type: dir
+        file_info: {mode: 0o750, owner: root, group: dcdash}
+      - src: configs/workflows/*.yaml
+        dst: /etc/dcdash/workflows/
+        type: config|noreplace
+        file_info: {mode: 0o640, owner: root, group: dcdash}
+      - src: configs/forms/*.yaml
+        dst: /etc/dcdash/forms/
         type: config|noreplace
         file_info: {mode: 0o640, owner: root, group: dcdash}
       - src: packaging/systemd/dcdash.service

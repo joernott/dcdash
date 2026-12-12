@@ -336,7 +336,7 @@ See [proxmox.md](proxmox.md#creating-and-deleting-guests).
 | `limits.cores` | integer | `16` | Maximum CPU cores of a new guest (at most 512). |
 | `limits.memory` | size | `64G` | Maximum memory. |
 | `limits.disk` | size | `1024G` | Maximum disk size. |
-| `defaults.cores` | integer | `2` | Start value in the creation wizard; at most `limits.cores`. |
+| `defaults.cores` | integer | `2` | Start value returned by `GET .../provisioning`; at most `limits.cores`. The form of `create-guest` has its own start values. |
 | `defaults.memory` | size | `2G` | Start value for the memory (at least `16M`). |
 | `defaults.disk` | size | `32G` | Start value for the disk (at least `1G`). |
 | `defaults.storage` | string | first of `storages` | Preselected storage; must be in `storages`. |

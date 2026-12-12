@@ -399,7 +399,7 @@ The instance is `netbox.name` from the configuration (`netbox` by default). Reso
 
 | Resource | Actions used |
 |---|---|
-| `ipam` | `read`: VLAN names and free addresses in the creation wizard |
+| `ipam` | `read`: VLANs and prefixes as options of workflow forms |
 | `sync` | `read`: the comparison view; `write`: updating NetBox from it and deleting VMs that exist only in NetBox (with the dcdash tag) |
 
 The comparison view lists only guests the user may read in the Proxmox module. Writing
@@ -407,7 +407,7 @@ changes back to NetBox needs no NetBox permission: it follows a change that the 
 allowed to make, and the audit log names the user. The NetBox token limits what dcdash can
 change in NetBox; see [netbox.md](netbox.md).
 
-Example: `netbox:netbox:*:write` (everything), `netbox:netbox:ipam:read` (wizard only).
+Example: `netbox:netbox:*:write` (everything), `netbox:netbox:ipam:read` (form data sources only).
 
 ### Project permissions
 

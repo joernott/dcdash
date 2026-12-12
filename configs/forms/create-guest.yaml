@@ -1,0 +1,331 @@
+# The start form of the shipped workflow create-guest (see docs/workflows.md, "Creating
+# guests"). A form is flat: the guest has a first network device and an optional second
+# one, a DHCP reservation and DNS records for the first device. Copy the file under another
+# name to change it; package updates keep a changed file.
+title: {en: Create a virtual machine or container, de: Virtuelle Maschine oder Container erstellen}
+elements:
+  guestHeading:
+    type: static
+    tag: h2
+    content: {en: Guest, de: Gast}
+  cluster:
+    type: select
+    label: Cluster
+    items: {source: proxmox.clusters}
+    rules: [required]
+  kind:
+    type: radiogroup
+    label: {en: Kind, de: Art}
+    items:
+      clone: {en: Virtual machine from a template, de: Virtuelle Maschine aus einer Vorlage}
+      iso: {en: Virtual machine from an ISO image, de: Virtuelle Maschine aus einem ISO-Image}
+      lxc: {en: Container, de: Container}
+    default: clone
+    rules: [required]
+  node:
+    type: select
+    label: {en: Node, de: Knoten}
+    description:
+      en: Clones are created on the node of their template; the node selects the storages and bridges.
+      de: Klone entstehen auf dem Knoten ihrer Vorlage; der Knoten bestimmt die Speicher und Bridges.
+    items: {source: proxmox.nodes, params: {cluster: cluster}}
+    rules: [required]
+  template:
+    type: select
+    label: {en: Template, de: Vorlage}
+    items: {source: proxmox.templates, params: {cluster: cluster}}
+    conditions: [[kind, clone]]
+    rules: [required]
+  full:
+    type: toggle
+    text: {en: Full clone (otherwise linked), de: Vollständiger Klon (sonst verknüpft)}
+    conditions: [[kind, clone]]
+  iso:
+    type: select
+    label: {en: ISO image, de: ISO-Image}
+    items: {source: proxmox.isos, params: {cluster: cluster, node: node}}
+    conditions: [[kind, iso]]
+    rules: [required]
+  osType:
+    type: select
+    label: {en: Operating system, de: Betriebssystem}
+    items: {linux: Linux, windows: Windows, other: {en: Other, de: Anderes}}
+    default: linux
+    conditions: [[kind, iso]]
+    rules: [required]
+  osTemplate:
+    type: select
+    label: {en: Container template, de: Container-Vorlage}
+    items: {source: proxmox.ostemplates, params: {cluster: cluster, node: node}}
+    conditions: [[kind, lxc]]
+    rules: [required]
+  name:
+    type: text
+    label: Name
+    rules: [required, hostname]
+  vmid:
+    type: text
+    input-type: number
+    label: {en: ID (optional), de: ID (optional)}
+    description: {en: Empty takes the next free ID., de: Leer nimmt die nächste freie ID.}
+    rules: [integer, "min:100"]
+
+  resourcesHeading:
+    type: static
+    tag: h2
+    content: {en: Resources, de: Ressourcen}
+  cores:
+    type: text
+    input-type: number
+    label: {en: CPU cores, de: CPU-Kerne}
+    default: 2
+    rules: [required, integer, "min:1"]
+    columns: 4
+  memory:
+    type: text
+    input-type: number
+    label: {en: Memory (MiB), de: Arbeitsspeicher (MiB)}
+    default: 2048
+    rules: [required, integer, "min:16"]
+    columns: 4
+  disk:
+    type: text
+    input-type: number
+    label: {en: Disk (GiB), de: Festplatte (GiB)}
+    description: {en: "Clones: 0 keeps the size of the template.", de: "Klone: 0 behält die Größe der Vorlage."}
+    default: 32
+    rules: [required, integer, "min:0"]
+    columns: 4
+  storage:
+    type: select
+    label: {en: Storage, de: Speicher}
+    description:
+      en: Not used by linked clones, which stay on the storage of their template.
+      de: Wird von verknüpften Klonen nicht verwendet; sie bleiben auf dem Speicher ihrer Vorlage.
+    items: {source: proxmox.storages, params: {cluster: cluster, node: node}}
+
+  networkHeading:
+    type: static
+    tag: h2
+    content: {en: Network, de: Netzwerk}
+  bridge:
+    type: select
+    label: Bridge
+    items: {source: proxmox.bridges, params: {cluster: cluster, node: node}}
+    rules: [required]
+    columns: 6
+  vlan:
+    type: text
+    input-type: number
+    label: {en: VLAN (optional), de: VLAN (optional)}
+    rules: [integer, "between:1,4094"]
+    columns: 6
+  ipv4mode:
+    type: select
+    label: IPv4
+    items: {none: {en: None, de: Keine}, dhcp: DHCP, static: {en: Static, de: Statisch}}
+    default: dhcp
+    conditions: [[kind, "!=", iso]]
+    columns: 4
+  ipv4:
+    type: text
+    label: {en: IPv4 address with prefix length, de: IPv4-Adresse mit Präfixlänge}
+    placeholder: 192.0.2.10/24
+    conditions: [[kind, "!=", iso], [ipv4mode, static]]
+    rules: [required, cidr]
+    columns: 4
+  gateway4:
+    type: text
+    label: {en: IPv4 gateway, de: IPv4-Gateway}
+    conditions: [[kind, "!=", iso], [ipv4mode, static]]
+    rules: [ipv4]
+    columns: 4
+  ipv6mode:
+    type: select
+    label: IPv6
+    items: {none: {en: None, de: Keine}, auto: SLAAC, dhcp: DHCP, static: {en: Static, de: Statisch}}
+    default: none
+    conditions: [[kind, "!=", iso]]
+    columns: 4
+  ipv6:
+    type: text
+    label: {en: IPv6 address with prefix length, de: IPv6-Adresse mit Präfixlänge}
+    placeholder: 2001:db8::10/64
+    conditions: [[kind, "!=", iso], [ipv6mode, static]]
+    rules: [required, cidr]
+    columns: 4
+  gateway6:
+    type: text
+    label: {en: IPv6 gateway, de: IPv6-Gateway}
+    conditions: [[kind, "!=", iso], [ipv6mode, static]]
+    rules: [ipv6]
+    columns: 4
+  nameservers:
+    type: text
+    label: {en: DNS servers (optional), de: DNS-Server (optional)}
+    description: {en: "Up to three addresses, separated by spaces.", de: "Bis zu drei Adressen, durch Leerzeichen getrennt."}
+    conditions: [[kind, "!=", iso]]
+    rules: ["regex:^[0-9a-fA-F:.]+( [0-9a-fA-F:.]+){0,2}$"]
+    columns: 6
+  searchDomain:
+    type: text
+    label: {en: Search domain (optional), de: Suchdomäne (optional)}
+    conditions: [[kind, "!=", iso]]
+    rules: [hostname]
+    columns: 6
+  nic2:
+    type: toggle
+    text: {en: Second network device, de: Zweites Netzwerkgerät}
+  bridge2:
+    type: select
+    label: {en: Bridge of the second device, de: Bridge des zweiten Geräts}
+    items: {source: proxmox.bridges, params: {cluster: cluster, node: node}}
+    conditions: [[nic2, true]]
+    rules: [required]
+    columns: 6
+  vlan2:
+    type: text
+    input-type: number
+    label: {en: VLAN of the second device (optional), de: VLAN des zweiten Geräts (optional)}
+    conditions: [[nic2, true]]
+    rules: [integer, "between:1,4094"]
+    columns: 6
+  ipv4mode2:
+    type: select
+    label: {en: IPv4 of the second device, de: IPv4 des zweiten Geräts}
+    items: {none: {en: None, de: Keine}, dhcp: DHCP, static: {en: Static, de: Statisch}}
+    default: none
+    conditions: [[nic2, true], [kind, "!=", iso]]
+    columns: 4
+  ipv4_2:
+    type: text
+    label: {en: IPv4 address with prefix length, de: IPv4-Adresse mit Präfixlänge}
+    conditions: [[nic2, true], [kind, "!=", iso], [ipv4mode2, static]]
+    rules: [required, cidr]
+    columns: 4
+  ipv6mode2:
+    type: select
+    label: {en: IPv6 of the second device, de: IPv6 des zweiten Geräts}
+    items: {none: {en: None, de: Keine}, auto: SLAAC, dhcp: DHCP, static: {en: Static, de: Statisch}}
+    default: none
+    conditions: [[nic2, true], [kind, "!=", iso]]
+    columns: 4
+  ipv6_2:
+    type: text
+    label: {en: IPv6 address with prefix length, de: IPv6-Adresse mit Präfixlänge}
+    conditions: [[nic2, true], [kind, "!=", iso], [ipv6mode2, static]]
+    rules: [required, cidr]
+    columns: 4
+
+  loginHeading:
+    type: static
+    tag: h2
+    content: {en: Login, de: Anmeldung}
+    conditions: [[kind, "!=", iso]]
+  user:
+    type: text
+    label: {en: User (cloud-init), de: Benutzer (cloud-init)}
+    conditions: [[kind, clone]]
+    rules: ["regex:^[a-z_][a-z0-9_-]{0,31}$"]
+  password:
+    type: text
+    input-type: password
+    label: {en: Password, de: Passwort}
+    description:
+      en: Of the cloud-init user, or of root in a container.
+      de: Des cloud-init-Benutzers oder von root im Container.
+    secret: true
+    conditions: [[kind, "!=", iso]]
+  sshKeys:
+    type: textarea
+    label: {en: Public SSH keys, de: Öffentliche SSH-Schlüssel}
+    description: {en: One per line., de: Einer pro Zeile.}
+    conditions: [[kind, "!=", iso]]
+
+  dhcpHeading:
+    type: static
+    tag: h2
+    content: DHCP
+  dhcp:
+    type: toggle
+    text:
+      en: Reserve an address for the first network device
+      de: Adresse für das erste Netzwerkgerät reservieren
+  dhcpServer:
+    type: select
+    label: {en: DHCP server, de: DHCP-Server}
+    items: {source: dhcp.servers}
+    conditions: [[dhcp, true]]
+    rules: [required]
+    columns: 4
+  dhcpSubnet:
+    type: select
+    label: Subnet
+    items: {source: dhcp.subnets, params: {server: dhcpServer}}
+    conditions: [[dhcp, true]]
+    rules: [required]
+    columns: 4
+  dhcpAddress:
+    type: text
+    label: {en: Reserved address, de: Reservierte Adresse}
+    conditions: [[dhcp, true]]
+    rules: [required, ip]
+    columns: 4
+
+  dnsHeading:
+    type: static
+    tag: h2
+    content: DNS
+  dns:
+    type: toggle
+    text:
+      en: Add a DNS record for the address (the reserved or the static IPv4 address)
+      de: DNS-Eintrag für die Adresse anlegen (die reservierte oder die statische IPv4-Adresse)
+  dnsProvider:
+    type: select
+    label: {en: DNS provider, de: DNS-Provider}
+    items: {source: dns.providers}
+    conditions: [[dns, true]]
+    rules: [required]
+    columns: 6
+  dnsZone:
+    type: select
+    label: {en: Zone, de: Zone}
+    description:
+      en: The record is the first label of the name in this zone.
+      de: Der Eintrag ist der erste Teil des Namens in dieser Zone.
+    items: {source: dns.zones, params: {provider: dnsProvider}}
+    conditions: [[dns, true]]
+    rules: [required]
+    columns: 6
+  ptr:
+    type: toggle
+    text: {en: Also add the PTR record, de: Auch den PTR-Eintrag anlegen}
+    conditions: [[dns, true]]
+  ptrZone:
+    type: select
+    label: {en: Reverse zone, de: Reverse-Zone}
+    items: {source: dns.zones, params: {provider: dnsProvider}}
+    conditions: [[dns, true], [ptr, true]]
+    rules: [required]
+
+  moreHeading:
+    type: static
+    tag: h2
+    content: {en: Projects and start, de: Projekte und Start}
+  projects:
+    type: multiselect
+    label: {en: Projects (optional), de: Projekte (optional)}
+    items: {source: projects}
+  tags:
+    type: text
+    label: {en: Tags (optional), de: Tags (optional)}
+    description: {en: Separated by spaces., de: Durch Leerzeichen getrennt.}
+    rules: ["regex:^[a-z0-9_][a-z0-9_+.-]*( [a-z0-9_][a-z0-9_+.-]*)*$"]
+  description:
+    type: textarea
+    label: {en: Description (optional), de: Beschreibung (optional)}
+  start:
+    type: toggle
+    text: {en: "Start the guest when it's ready", de: "Gast starten, sobald er bereit ist"}
+    default: true

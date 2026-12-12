@@ -14,7 +14,7 @@ and every change is recorded in an audit log.
   creating and deleting zones (bind9 with rndc, SFTP and a catalog zone, and Cloudflare).
 - **DHCP:** Kea 3.0 DHCPv4 and DHCPv6: subnet utilization, lease search and deletion,
   reservations, HA pairs.
-- **NetBox:** VLAN names and free addresses in the creation wizard; changes of guests, DHCP
+- **NetBox:** VLANs and prefixes as options of workflow forms; changes of guests, DHCP
   reservations and DNS records are written back to NetBox; a comparison of NetBox with
   Proxmox, Kea and DNS.
 - **Projects:** project files in `/etc/dcdash/projects`; guests, addresses, DHCP

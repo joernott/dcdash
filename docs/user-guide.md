@@ -105,14 +105,14 @@ cluster, choose it at the top.
 - **Node shell:** a root shell on a node, with the "Shell" button on the node's tile. It
   requires administrator rights on the node. The tile also has UI and SSH buttons for the
   node (`node_links` in the configuration, or the endpoint named after the node).
-- **Create:** if your administrator allows it for the cluster, "Create" opens a wizard for
-  a virtual machine from a template, a virtual machine from an ISO image, or a container. You
-  choose the name, the resources, one or more network devices and, for templates and containers, the login
-  (password or SSH keys) and IP settings. Leave the ID empty to get the next free one.
-  If you may add DHCP reservations or DNS records, two more steps add them for the new
-  guest. After "Create", the page shows the progress of each step; it continues if you
-  close the page.
-  If a step fails, check the guest and delete it if necessary.
+- **Create:** if your administrator allows it for the cluster, "Create" starts the workflow
+  "Create a guest" with a form for a virtual machine from a template, a virtual machine from
+  an ISO image, or a container. You choose the name, the resources, one or two network
+  devices and, for templates and containers, the login (password or SSH keys) and IP
+  settings. Leave the ID empty to get the next free one. The form can also add a DHCP
+  reservation and DNS records. After "Start", the page of the workflow instance shows the
+  progress of each step; it continues if you close the page. If the reservation, a record or
+  the start fails, the workflow deletes what it has created.
 - **Delete:** on the guest's page, for stopped guests. You type the name to confirm. The
   guest and its disks are deleted; this can't be undone.
 - **Hardware:** on the page of a VM, change its options (for example memory, cores, boot
@@ -171,10 +171,6 @@ If NetBox is connected, dcdash keeps it up to date: creating, changing and delet
 DHCP reservations and DNS `A`/`AAAA` records are written to NetBox. If that fails, the change
 in dcdash is still made, and an error message tells you that NetBox could not be updated.
 
-In the creation wizard, the VLAN field shows the name of the VLAN in NetBox, and with static
-addresses a button offers a free address from the VLAN's prefixes ("Use the free address ...
-from NetBox"). The address is only taken when the guest is created.
-
 The NetBox page compares every mapped Proxmox cluster with NetBox, one section each; the
 "Proxmox cluster" field at the top right shows only one. Below the guests of a cluster are
 its physical machines (Proxmox nodes), and at the end the switches, each compared with its
@@ -192,7 +188,7 @@ against the addresses in NetBox and shows the result above the clusters. See
 A project groups what belongs together: guests, addresses, DHCP reservations, DNS names,
 VLANs, prefixes, IP ranges and switch ports. Projects are defined by the administrators.
 
-- **Assigning:** choose projects in the last step of the creation wizard, with "Change
+- **Assigning:** choose projects in the form of "Create a guest", with "Change
   projects" on the page of a guest, or in the dialogs of DHCP reservations and DNS records.
   You can only assign projects you have permission for.
   Switch ports get projects on the Switches page.

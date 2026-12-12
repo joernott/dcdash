@@ -116,7 +116,7 @@ func TestCreateAndDeleteActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := out.(CreateOutput)
-	if g.Cluster != "lab" || g.VMID < 5000 || g.VMID > 5999 || g.Name != "app1" || g.JobID == "" || len(g.Networks) != 1 ||
+	if g.Cluster != "lab" || g.VMID < 5000 || g.VMID > 5999 || g.Name != "app1" || len(g.Networks) != 1 ||
 		g.Networks[0].MAC == "" || g.Networks[0].VLAN != 100 || g.NetBox != "" {
 		t.Fatalf("created: %+v", g)
 	}
