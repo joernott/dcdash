@@ -6,6 +6,7 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import DataTable from '@/components/ui/DataTable.vue'
@@ -127,8 +128,11 @@ onUnmounted(() => clearTimeout(timer))
 <template>
   <div class="flex flex-col gap-6">
     <nav :aria-label="t('workflows.breadcrumb')" class="text-sm">
-      <RouterLink :to="{ name: 'workflows' }" class="text-primary underline">
-        {{ t('nav.workflows') }}
+      <RouterLink
+        :to="{ name: 'workflows' }"
+        class="inline-flex items-center gap-1 text-primary underline"
+      >
+        <AppIcon name="back" />{{ t('nav.workflows') }}
       </RouterLink>
     </nav>
     <p v-if="error" role="alert" class="text-danger">{{ error }}</p>

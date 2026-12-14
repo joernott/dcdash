@@ -58,7 +58,7 @@ func exampleSources(_ context.Context, source string, params map[string]string) 
 	}
 	return map[string][]any{
 		"proxmox.clusters": {"lab"}, "dhcp.servers": {"kea4"}, "dhcp.subnets": {1}, "dns.providers": {"cf"},
-		"dns.zones": {"example.net", "2.0.192.in-addr.arpa"}, "directories": {"ad"}, "switches": {"sw1", "sw2"},
+		"dns.zones": {"example.net", "2.0.192.in-addr.arpa"}, "dns.reversezones": {"2.0.192.in-addr.arpa"}, "directories": {"ad"}, "switches": {"sw1", "sw2"},
 		"firewalls": {"fw1"}, "firewall.aliases": {"cameras", "servers"},
 	}[source], nil
 }

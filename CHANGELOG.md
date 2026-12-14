@@ -91,6 +91,10 @@ All notable changes to dcdash are listed here. The format follows
 
 ### Changed
 
+- `create-guest` creates VMs without image that boot from the network, for PXE (source
+  `empty` of `proxmox.guest.create`).
+- Workflow pages: icons on Start, Definition, the editors and the way back; API tokens show
+  checkboxes for their workflows.
 - Roles may have no groups: such a role is given to no user and is meant for `run_as`.
 - Proxmox: "Create" on the page of a cluster starts the workflow `create-guest` instead of
   the creation wizard. The NetBox hints of the wizard (VLAN names, free addresses) are gone.
@@ -106,6 +110,11 @@ All notable changes to dcdash are listed here. The format follows
 
 ### Fixed
 
+- Workflow editor: workflows with forms (such as `create-guest`) opened as a JSON bundle
+  and were called invalid; `GET /api/v1/workflows/{name}` returns the workflow file.
+- `create-guest` and `delete-guest`: the reverse zone of PTR records offers only reverse
+  zones (new data source `dns.reversezones`).
+- Proxmox: a refused VM ID or VLAN names the allowed ranges.
 - Directories: a managed container that is a critical system object, such as `CN=Users`
   on Windows, wasn't offered as the container of new users and groups, so they couldn't be
   created there. The create dialogs now say so when no container is available.

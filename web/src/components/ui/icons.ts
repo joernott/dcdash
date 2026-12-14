@@ -3,17 +3,20 @@
 // https://fontawesome.com/license/free) and are bundled: only the icons named here end up
 // in the build, as SVG path data. Ctrl+Alt+Del is drawn here, after the one in Proxmox.
 import {
+  faArrowLeft,
   faArrowRotateLeft,
   faArrowsRotate,
   faBoltLightning,
   faBookmark,
   faBoxArchive,
   faCamera,
+  faChartGantt,
   faCircleExclamation,
   faClockRotateLeft,
   faDisplay,
   faDownload,
   faExpand,
+  faFilePen,
   faKey,
   faLockOpen,
   faMagnifyingGlass,
@@ -22,6 +25,7 @@ import {
   faMaximize,
   faMinimize,
   faPaperPlane,
+  faPenToSquare,
   faPencil,
   faPlus,
   faPowerOff,
@@ -97,6 +101,10 @@ export const icons = {
   fit: fa(faExpand),
   fullscreen: fa(faMaximize),
   exitFullscreen: fa(faMinimize),
+  back: fa(faArrowLeft),
+  definition: fa(faChartGantt),
+  workflowEditor: fa(faFilePen),
+  formEditor: fa(faPenToSquare),
 } satisfies Record<string, Icon>
 
 export type IconName = keyof typeof icons

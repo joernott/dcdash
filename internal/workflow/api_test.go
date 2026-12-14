@@ -409,6 +409,12 @@ func TestAPIStartForm(t *testing.T) {
 	if sf["name"] != "start" || sf["elements"].(map[string]any)["host"] == nil || d["content"] != nil {
 		t.Errorf("detail %v", d)
 	}
+	// With definition:read, the content is the workflow file, not the stored bundle of the
+	// workflow and its forms (task 28.8.3).
+	var full DefinitionDetail
+	if st, code := a.do(t, "hank", "GET", "/api/v1/workflows/start", nil, &full); st != http.StatusOK || full.Content != wfStartForm {
+		t.Errorf("content for hank: %d %s %q", st, code, full.Content)
+	}
 
 	req, _ := http.NewRequest(http.MethodPost, a.srv.URL+"/api/v1/workflows/start/instances", bytes.NewReader([]byte(`{"input": {"host": "h7"}}`)))
 	req.Header.Set("X-Test-User", "grace")

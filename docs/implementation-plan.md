@@ -1153,5 +1153,16 @@ download or copy the result and deploy it as before. Both editors need
   - [x] **28.8.2** Directories: an entry of `managed_ous` is always a container, also
     `CN=Users` (a critical system object on Windows, which the filter left out, so no user
     could be created); a hint in the create dialogs when there is no container
+  - [x] **28.8.3** The workflow editor opened workflows with forms as the stored version
+    (a JSON bundle of the workflow and its forms) and called them invalid: the API returns
+    the file; a test checks the shipped and example workflows against the schema
+  - [x] **28.8.4** PTR records: data source `dns.reversezones` (only `in-addr.arpa` and
+    `ip6.arpa` zones) for the reverse zone in `create-guest` and `delete-guest`
+  - [x] **28.8.5** `create-guest`: a VM without image that boots from the network (source
+    `empty` of `proxmox.guest.create`, for PXE); the refused VM ID and VLAN name the allowed
+    ranges; German description of the password as a sentence
+  - [x] **28.8.6** Icons: Start like the other start buttons (power), Definition
+    (chart-gantt), workflow editor (file-pen), form editor (pen-to-square), back to the
+    workflows (arrow-left); visible checkboxes and a hint for the workflows of an API token
 - [ ] **28.9** Review of the documentation, `CHANGELOG.md`, dependency updates (Go modules,
   npm packages, GitHub Actions, container base images), tag `v0.11.0` (from 27.8)

@@ -350,6 +350,7 @@
     "create": "Token anlegen",
     "noRoles": "Keine Rolle kann an ein Token gebunden werden: Konfigurieren Sie eine Rolle außer root.",
     "noWorkflows": "Es sind keine Workflows geladen.",
+    "workflowsHint": "Die Workflows ankreuzen, die das Token starten darf (mindestens einen).",
     "secretTitle": "Das Token {name}",
     "secretHint": "Kopieren Sie das Token jetzt: Es wird nur einmal angezeigt und kann nicht wiederhergestellt werden.",
     "copy": "Kopieren",

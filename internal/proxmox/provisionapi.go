@@ -189,6 +189,9 @@ func (s *Service) nodeOptions(ctx context.Context, c *Cluster, p config.ProxmoxP
 const (
 	SourceTemplate = "template"
 	SourceISO      = "iso"
+	// SourceEmpty is a VM with an empty disk that boots from the network first, for an
+	// installation by PXE (task 28.8.5).
+	SourceEmpty = "empty"
 )
 
 // OS types of a VM installed from an ISO image.
@@ -337,7 +340,7 @@ func validateNetworks(req *CreateRequest, p config.ProxmoxProvisioning) error {
 			return badRequest("%sbridge %q: not allowed", pre, n.Bridge)
 		}
 		if n.VLAN != 0 && !p.VLANs.Contains(n.VLAN) {
-			return badRequest("%svlan %d: not allowed", pre, n.VLAN)
+			return badRequest("%svlan %d: not allowed (allowed: %s)", pre, n.VLAN, allowedList(p.VLANs.Strings(), "untagged only"))
 		}
 		if i > 0 && (len(n.Nameservers) > 0 || n.SearchDomain != "") {
 			return badRequest("%snameservers and searchDomain: only on the first network device", pre)
@@ -635,14 +638,15 @@ func planClone(ctx context.Context, c *Cluster, subj *rbac.Subject, p config.Pro
 	}}, nil
 }
 
-// planISO validates a new VM installed from an ISO image.
+// planISO validates a new VM installed from an ISO image, or with source empty from the
+// network (PXE).
 func planISO(ctx context.Context, c *Cluster, p config.ProxmoxProvisioning, req *CreateRequest) (*plan, error) {
 	ostype, ok := osTypes[req.OSType]
 	if !ok {
 		return nil, badRequest("osType: linux, windows or other")
 	}
 	if req.Template != 0 || req.OSTemplate != "" || req.User != "" || req.Password != "" || req.SSHKeys != "" || anyIP(req.Networks) {
-		return nil, badRequest("template, user, password, SSH keys and IP settings don't apply to VMs installed from an ISO image")
+		return nil, badRequest("template, user, password, SSH keys and IP settings don't apply to VMs installed from an ISO image or the network")
 	}
 	if !slices.Contains(p.Storages, req.Storage) {
 		return nil, badRequest("storage %q: not allowed", req.Storage)
@@ -650,15 +654,27 @@ func planISO(ctx context.Context, c *Cluster, p config.ProxmoxProvisioning, req 
 	if req.Disk < 1 {
 		return nil, badRequest("disk: at least 1 GiB")
 	}
-	if err := findVolume(ctx, c, p, req.Node, req.ISO, "iso"); err != nil {
+	empty := req.Source == SourceEmpty
+	if empty {
+		if req.ISO != "" {
+			return nil, badRequest("iso: doesn't apply to an empty VM")
+		}
+		if len(req.Networks) == 0 {
+			return nil, badRequest("networks: an empty VM boots from the network and needs a network device")
+		}
+	} else if err := findVolume(ctx, c, p, req.Node, req.ISO, "iso"); err != nil {
 		return nil, err
 	}
 	f := url.Values{
 		"vmid": {strconv.Itoa(req.VMID)}, "name": {req.Name}, "sockets": {"1"}, "cpu": {"x86-64-v2-AES"},
 		"ostype": {ostype}, "scsihw": {"virtio-scsi-single"},
 		"scsi0": {req.Storage + ":" + strconv.FormatInt(req.Disk, 10) + ",iothread=1"},
-		"ide2":  {req.ISO + ",media=cdrom"},
 		"boot":  {"order=scsi0;ide2;net0"}, "agent": {"1"},
+	}
+	if empty {
+		f.Set("boot", "order=net0;scsi0")
+	} else {
+		f.Set("ide2", req.ISO+",media=cdrom")
 	}
 	for i, n := range req.Networks {
 		f.Set("net"+strconv.Itoa(i), "virtio="+n.MAC+","+n.netDevice())
@@ -676,7 +692,7 @@ func planISO(ctx context.Context, c *Cluster, p config.ProxmoxProvisioning, req 
 	node := req.Node
 	return &plan{node: node, steps: []step{
 		taskStep(c, "create", func(ctx context.Context) (string, error) { return c.CreateGuest(ctx, node, TypeQEMU, f) }),
-	}, details: map[string]any{"iso": req.ISO, "osType": req.OSType}}, nil
+	}, details: map[string]any{"iso": req.ISO, "osType": req.OSType, "source": req.Source}}, nil
 }
 
 // planContainer validates a new container.
@@ -757,7 +773,7 @@ func (s *Service) allocateVMID(ctx context.Context, c *Cluster, subj *rbac.Subje
 	}
 	if want != 0 {
 		if want < 100 || want > 999999999 || (len(p.VMIDs) > 0 && !p.VMIDs.Contains(want)) {
-			return 0, badRequest("vmid: outside the allowed range")
+			return 0, badRequest("vmid %d: outside the allowed range (%s)", want, allowedList(p.VMIDs.Strings(), "100-999999999"))
 		}
 		if perm := rbac.P(Module, c.Name(), guestResource(typ, want), rbac.ActionAdmin); !subj.Can(perm) {
 			return 0, &rbac.DeniedError{Permission: perm}
@@ -823,10 +839,10 @@ func (s *Service) allocateVMID(ctx context.Context, c *Cluster, subj *rbac.Subje
 func (s *Service) createGuest(ctx context.Context, base audit.Entry, subj *rbac.Subject, c *Cluster, p config.ProxmoxProvisioning,
 	req CreateRequest, report func(string)) (Job, error) {
 	switch {
-	case req.Type == TypeQEMU && (req.Source == SourceTemplate || req.Source == SourceISO):
+	case req.Type == TypeQEMU && (req.Source == SourceTemplate || req.Source == SourceISO || req.Source == SourceEmpty):
 	case req.Type == TypeLXC:
 	default:
-		return Job{}, badRequest("type: qemu (source template or iso) or lxc")
+		return Job{}, badRequest("type: qemu (source template, iso or empty) or lxc")
 	}
 	if err := validateCommon(&req, p); err != nil {
 		return Job{}, err
@@ -1041,4 +1057,12 @@ func (s *Service) deleteFromNetBox(r *http.Request, c *Cluster, res Resource, up
 	}
 	// The deletion failed: the guest still exists.
 	return nil
+}
+
+// allowedList names the allowed values in an error message; empty gives def.
+func allowedList(values []string, def string) string {
+	if len(values) == 0 {
+		return def
+	}
+	return strings.Join(values, ", ")
 }

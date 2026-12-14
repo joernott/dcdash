@@ -796,3 +796,23 @@ I wanted to create a user in active directory, but the "Save" button stays disab
 I used my own instance and have the following value there:
     managed_ous:
       - CN=Users,DC=windows,DC=test,DC=sf,DC=thse,DC=net
+
+Findings:
+Creating a VM:
+- I entered the ID 1 in the form and it told me, the ID must be at leat 100. It should tell me about the 1000 to 9999 range instead. I entered 777 and got no warning. 
+- Virtul Machine without Image is not available. If I want to create a VM from scratch and have it provisioned via bootp, that collides
+- Login
+The German phrase "Des cloud-init-Benutzers oder von root im Container." is wrong. It refers to the label above the inputs. 
+- DNS: I chose to create a PTR and the only zone I could choose was the forward zone "static.dcdash.test"
+- The creation workflow was successful but the created VM does not show in netbox
+There is no way to create something in your Netbox copy
+
+When creating a token, it was not clear in the ui that you need to click on a workflow. Please add checkboxes or rduio buttons in front of the workflows a token is intended for.
+
+The "Start" buttons on the Workflow pages should use the same icon as the other start buttons, e.g. for the VM. For "Definition" use the chart-gantt icon, For the "workflow editor" link use file-pen and for the "form editor" link  use pen-to-square
+
+When trying to open create-guest and delete-guest in the workflow editor, it complains about the file being invalid. Both appear to be json, while the others are yaml
+
+In the workflow and form editor, the Link "Workflows" should use the icon arrow-left.
+
+Please push the local commits as usual

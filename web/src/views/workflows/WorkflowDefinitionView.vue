@@ -6,6 +6,7 @@ import { RouterLink, useRoute } from 'vue-router'
 
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import WorkflowDiagram from '@/components/workflows/WorkflowDiagram.vue'
 import WorkflowTriggers from '@/components/workflows/WorkflowTriggers.vue'
 import { localized } from '@/workflows/workflows'
@@ -38,8 +39,11 @@ watch(name, () => void load(), { immediate: true })
 <template>
   <div class="flex flex-col gap-6">
     <nav :aria-label="t('workflows.breadcrumb')" class="text-sm">
-      <RouterLink :to="{ name: 'workflows' }" class="text-primary underline">
-        {{ t('nav.workflows') }}
+      <RouterLink
+        :to="{ name: 'workflows' }"
+        class="inline-flex items-center gap-1 text-primary underline"
+      >
+        <AppIcon name="back" />{{ t('nav.workflows') }}
       </RouterLink>
     </nav>
     <p v-if="error" role="alert" class="text-danger">{{ error }}</p>
@@ -50,9 +54,9 @@ watch(name, () => void load(), { immediate: true })
         <RouterLink
           v-if="workflow.canStart"
           :to="{ name: 'workflow-start', params: { name } }"
-          class="ml-auto inline-flex items-center rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-fg hover:bg-primary-hover"
+          class="ml-auto inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-fg hover:bg-primary-hover"
         >
-          {{ t('workflows.start') }}
+          <AppIcon name="power" />{{ t('workflows.start') }}
         </RouterLink>
       </div>
       <p v-if="workflow.description">{{ localized(workflow.description, locale) }}</p>
@@ -84,9 +88,9 @@ watch(name, () => void load(), { immediate: true })
             </h2>
             <RouterLink
               :to="{ name: 'workflow-editor', query: { open: name } }"
-              class="text-sm text-primary underline"
+              class="inline-flex items-center gap-1 text-sm text-primary underline"
             >
-              {{ t('workflows.editor.openIn') }}
+              <AppIcon name="workflowEditor" />{{ t('workflows.editor.openIn') }}
             </RouterLink>
           </div>
           <pre

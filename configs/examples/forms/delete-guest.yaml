@@ -55,7 +55,7 @@ elements:
   ptrZone:
     type: select
     label: {en: Reverse zone, de: Reverse-Zone}
-    items: {source: dns.zones, params: {provider: dnsProvider}}
+    items: {source: dns.reversezones, params: {provider: dnsProvider}}
     conditions: [[dns, true], [ptr, true]]
     rules: [required]
 

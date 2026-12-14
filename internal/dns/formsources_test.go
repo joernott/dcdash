@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/joernott/dcdash/internal/dns"
 	"github.com/joernott/dcdash/internal/formsource"
 	"github.com/joernott/dcdash/internal/rbac"
 )
@@ -36,9 +37,22 @@ func TestFormSources(t *testing.T) {
 		{"editor", "dns.zones", map[string]string{"provider": "cf"}, []any{"example.org"}},
 		{"other", "dns.zones", map[string]string{"provider": "cf"}, []any{}},
 		{"admin", "dns.zones", map[string]string{"provider": "nope"}, []any{}},
+		// The test provider has forward zones only.
+		{"viewer", "dns.reversezones", map[string]string{"provider": "cf"}, []any{}},
 	} {
 		if got := values(c.user, c.source, c.params); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s %s %v: %v, want %v", c.user, c.source, c.params, got, c.want)
+		}
+	}
+}
+
+func TestIsReverseZone(t *testing.T) {
+	for name, want := range map[string]bool{
+		"2.0.192.in-addr.arpa": true, "10.IN-ADDR.ARPA.": true, "8.b.d.0.1.0.0.2.ip6.arpa": true,
+		"in-addr.arpa": true, "example.net": false, "static.dcdash.test": false, "notin-addr.arpa": false,
+	} {
+		if got := dns.IsReverseZone(name); got != want {
+			t.Errorf("IsReverseZone(%q) = %v", name, got)
 		}
 	}
 }

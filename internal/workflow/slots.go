@@ -56,10 +56,10 @@ func SlotByName(name string) (Slot, bool) {
 
 // Icons are the icons a button can have: the names of web/src/components/ui/icons.ts.
 var Icons = []string{
-	"add", "backup", "close", "console", "ctrlAltDel", "delete", "download", "edit", "exitFullscreen",
-	"file", "fit", "folder", "fullscreen", "leases", "members", "password", "power", "reboot",
-	"refresh", "restore", "search", "send", "snapshot", "stop", "suspend", "tree", "unlock",
-	"unsaved", "zoomIn", "zoomOut",
+	"add", "back", "backup", "close", "console", "ctrlAltDel", "definition", "delete", "download", "edit",
+	"exitFullscreen", "file", "fit", "folder", "formEditor", "fullscreen", "leases", "members", "password",
+	"power", "reboot", "refresh", "restore", "search", "send", "snapshot", "stop", "suspend", "tree",
+	"unlock", "unsaved", "workflowEditor", "zoomIn", "zoomOut",
 }
 
 // UIEntry puts a button that starts the workflow into a slot.

@@ -19,6 +19,7 @@ elements:
     items:
       clone: {en: Virtual machine from a template, de: Virtuelle Maschine aus einer Vorlage}
       iso: {en: Virtual machine from an ISO image, de: Virtuelle Maschine aus einem ISO-Image}
+      empty: {en: Virtual machine without image (network boot), de: Virtuelle Maschine ohne Image (Netzwerk-Boot)}
       lxc: {en: Container, de: Container}
     default: clone
     rules: [required]
@@ -51,7 +52,7 @@ elements:
     label: {en: Operating system, de: Betriebssystem}
     items: {linux: Linux, windows: Windows, other: {en: Other, de: Anderes}}
     default: linux
-    conditions: [[kind, iso]]
+    conditions: [[kind, in, [iso, empty]]]
     rules: [required]
   osTemplate:
     type: select
@@ -125,19 +126,19 @@ elements:
     label: IPv4
     items: {none: {en: None, de: Keine}, dhcp: DHCP, static: {en: Static, de: Statisch}}
     default: dhcp
-    conditions: [[kind, "!=", iso]]
+    conditions: [[kind, not_in, [iso, empty]]]
     columns: 4
   ipv4:
     type: text
     label: {en: IPv4 address with prefix length, de: IPv4-Adresse mit Präfixlänge}
     placeholder: 192.0.2.10/24
-    conditions: [[kind, "!=", iso], [ipv4mode, static]]
+    conditions: [[kind, not_in, [iso, empty]], [ipv4mode, static]]
     rules: [required, cidr]
     columns: 4
   gateway4:
     type: text
     label: {en: IPv4 gateway, de: IPv4-Gateway}
-    conditions: [[kind, "!=", iso], [ipv4mode, static]]
+    conditions: [[kind, not_in, [iso, empty]], [ipv4mode, static]]
     rules: [ipv4]
     columns: 4
   ipv6mode:
@@ -145,32 +146,32 @@ elements:
     label: IPv6
     items: {none: {en: None, de: Keine}, auto: SLAAC, dhcp: DHCP, static: {en: Static, de: Statisch}}
     default: none
-    conditions: [[kind, "!=", iso]]
+    conditions: [[kind, not_in, [iso, empty]]]
     columns: 4
   ipv6:
     type: text
     label: {en: IPv6 address with prefix length, de: IPv6-Adresse mit Präfixlänge}
     placeholder: 2001:db8::10/64
-    conditions: [[kind, "!=", iso], [ipv6mode, static]]
+    conditions: [[kind, not_in, [iso, empty]], [ipv6mode, static]]
     rules: [required, cidr]
     columns: 4
   gateway6:
     type: text
     label: {en: IPv6 gateway, de: IPv6-Gateway}
-    conditions: [[kind, "!=", iso], [ipv6mode, static]]
+    conditions: [[kind, not_in, [iso, empty]], [ipv6mode, static]]
     rules: [ipv6]
     columns: 4
   nameservers:
     type: text
     label: {en: DNS servers (optional), de: DNS-Server (optional)}
     description: {en: "Up to three addresses, separated by spaces.", de: "Bis zu drei Adressen, durch Leerzeichen getrennt."}
-    conditions: [[kind, "!=", iso]]
+    conditions: [[kind, not_in, [iso, empty]]]
     rules: ["regex:^[0-9a-fA-F:.]+( [0-9a-fA-F:.]+){0,2}$"]
     columns: 6
   searchDomain:
     type: text
     label: {en: Search domain (optional), de: Suchdomäne (optional)}
-    conditions: [[kind, "!=", iso]]
+    conditions: [[kind, not_in, [iso, empty]]]
     rules: [hostname]
     columns: 6
   nic2:
@@ -195,12 +196,12 @@ elements:
     label: {en: IPv4 of the second device, de: IPv4 des zweiten Geräts}
     items: {none: {en: None, de: Keine}, dhcp: DHCP, static: {en: Static, de: Statisch}}
     default: none
-    conditions: [[nic2, true], [kind, "!=", iso]]
+    conditions: [[nic2, true], [kind, not_in, [iso, empty]]]
     columns: 4
   ipv4_2:
     type: text
     label: {en: IPv4 address with prefix length, de: IPv4-Adresse mit Präfixlänge}
-    conditions: [[nic2, true], [kind, "!=", iso], [ipv4mode2, static]]
+    conditions: [[nic2, true], [kind, not_in, [iso, empty]], [ipv4mode2, static]]
     rules: [required, cidr]
     columns: 4
   ipv6mode2:
@@ -208,12 +209,12 @@ elements:
     label: {en: IPv6 of the second device, de: IPv6 des zweiten Geräts}
     items: {none: {en: None, de: Keine}, auto: SLAAC, dhcp: DHCP, static: {en: Static, de: Statisch}}
     default: none
-    conditions: [[nic2, true], [kind, "!=", iso]]
+    conditions: [[nic2, true], [kind, not_in, [iso, empty]]]
     columns: 4
   ipv6_2:
     type: text
     label: {en: IPv6 address with prefix length, de: IPv6-Adresse mit Präfixlänge}
-    conditions: [[nic2, true], [kind, "!=", iso], [ipv6mode2, static]]
+    conditions: [[nic2, true], [kind, not_in, [iso, empty]], [ipv6mode2, static]]
     rules: [required, cidr]
     columns: 4
 
@@ -221,7 +222,7 @@ elements:
     type: static
     tag: h2
     content: {en: Login, de: Anmeldung}
-    conditions: [[kind, "!=", iso]]
+    conditions: [[kind, not_in, [iso, empty]]]
   user:
     type: text
     label: {en: User (cloud-init), de: Benutzer (cloud-init)}
@@ -232,15 +233,15 @@ elements:
     input-type: password
     label: {en: Password, de: Passwort}
     description:
-      en: Of the cloud-init user, or of root in a container.
-      de: Des cloud-init-Benutzers oder von root im Container.
+      en: The password of the cloud-init user, or of root in a container.
+      de: Das Passwort des cloud-init-Benutzers bzw. von root im Container.
     secret: true
-    conditions: [[kind, "!=", iso]]
+    conditions: [[kind, not_in, [iso, empty]]]
   sshKeys:
     type: textarea
     label: {en: Public SSH keys, de: Öffentliche SSH-Schlüssel}
     description: {en: One per line., de: Einer pro Zeile.}
-    conditions: [[kind, "!=", iso]]
+    conditions: [[kind, not_in, [iso, empty]]]
 
   dhcpHeading:
     type: static
@@ -305,7 +306,7 @@ elements:
   ptrZone:
     type: select
     label: {en: Reverse zone, de: Reverse-Zone}
-    items: {source: dns.zones, params: {provider: dnsProvider}}
+    items: {source: dns.reversezones, params: {provider: dnsProvider}}
     conditions: [[dns, true], [ptr, true]]
     rules: [required]
 

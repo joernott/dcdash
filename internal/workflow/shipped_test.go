@@ -102,7 +102,7 @@ func shippedSources(_ context.Context, source string, _ map[string]string) ([]an
 	return map[string][]any{
 		"proxmox.clusters": {"lab"}, "proxmox.nodes": {"pve1"}, "proxmox.templates": {9000}, "proxmox.storages": {"local-lvm"},
 		"proxmox.bridges": {"vmbr0"}, "proxmox.isos": {"local:iso/debian.iso"}, "proxmox.ostemplates": {"local:vztmpl/debian.tar.zst"},
-		"dhcp.servers": {"kea4"}, "dhcp.subnets": {1}, "dns.providers": {"cf"}, "dns.zones": {"example.net", "2.0.192.in-addr.arpa"},
+		"dhcp.servers": {"kea4"}, "dhcp.subnets": {1}, "dns.providers": {"cf"}, "dns.zones": {"example.net", "2.0.192.in-addr.arpa"}, "dns.reversezones": {"2.0.192.in-addr.arpa"},
 		"projects": {"webshop"},
 	}[source], nil
 }

@@ -181,10 +181,10 @@ file (and `dcdash workflow validate`).
 | `directories.directory.toolbar` | Directories page of one directory, next to its links | `directory` |
 | `projects.project.toolbar` | Page of a project | `project` |
 
-Icons: `add`, `backup`, `close`, `console`, `ctrlAltDel`, `delete`, `download`, `edit`,
-`exitFullscreen`, `file`, `fit`, `folder`, `fullscreen`, `leases`, `members`, `password`,
-`power`, `reboot`, `refresh`, `restore`, `search`, `send`, `snapshot`, `stop`, `suspend`,
-`tree`, `unlock`, `unsaved`, `zoomIn`, `zoomOut`.
+Icons: `add`, `back`, `backup`, `close`, `console`, `ctrlAltDel`, `definition`, `delete`,
+`download`, `edit`, `exitFullscreen`, `file`, `fit`, `folder`, `formEditor`, `fullscreen`,
+`leases`, `members`, `password`, `power`, `reboot`, `refresh`, `restore`, `search`, `send`,
+`snapshot`, `stop`, `suspend`, `tree`, `unlock`, `unsaved`, `workflowEditor`, `zoomIn`, `zoomOut`.
 
 ### Start variables
 
@@ -612,6 +612,7 @@ start of dcdash refuse a form that names an unknown source or other parameters.
 | `netbox.prefixes` | `vlan` | prefixes of the VLAN in the configured VRF |
 | `dns.providers` | | DNS providers |
 | `dns.zones` | `provider` | zones of the provider |
+| `dns.reversezones` | `provider` | reverse zones of the provider (`in-addr.arpa`, `ip6.arpa`), for PTR records |
 | `dhcp.servers` | | DHCP servers |
 | `dhcp.subnets` | `server` | subnets of the server (subnet ID) |
 | `directories` | | directories |
@@ -919,7 +920,7 @@ reservations and DNS records are added with their own actions, as `create-guest`
 | `node` | string | The node; ignored for clones, which are created on the template's node |
 | `vmid` | integer | Optional; default: the next free ID of the cluster's range |
 | `name` | string | |
-| `source` | string | VMs: `template` (clone `template`, `full` for a full clone) or `iso` (`iso`, `osType`) |
+| `source` | string | VMs: `template` (clone `template`, `full` for a full clone), `iso` (`iso`, `osType`) or `empty` (`osType`; an empty disk, boots from the network first, for PXE) |
 | `osTemplate` | string | Containers: the template volume |
 | `cores`, `memory` | integer | `memory` in MiB |
 | `disk`, `storage` | integer, string | Disk size in GiB (0 keeps the size of a template) and its storage |
@@ -970,14 +971,16 @@ by the actions as before.
 
 The form asks for:
 
-- **Guest:** cluster, kind (VM from a template, VM from an ISO image, container), node,
+- **Guest:** cluster, kind (VM from a template, VM from an ISO image, VM without image that
+  boots from the network, container), node,
   template, ISO image or container template, name and an optional ID.
 - **Resources:** CPU cores, memory, disk and storage.
 - **Network:** a first network device with bridge, VLAN, IPv4 and IPv6 (none, DHCP, SLAAC or
   static with gateway), DNS servers and search domain, and an optional second device. VMs
-  from an ISO image get no IP settings.
+  from an ISO image or without image get no IP settings; for a network installation, reserve
+  the address with DHCP.
 - **Login:** the cloud-init user (clones), the password and SSH keys (not for VMs from an ISO
-  image).
+  image or without image).
 - **DHCP:** an optional reservation for the first device: server, subnet and address.
 - **DNS:** an optional A or AAAA record for the reserved address (or the static IPv4 address)
   with the first label of the name in the chosen zone, and optionally the PTR record in a

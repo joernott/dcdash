@@ -330,6 +330,16 @@ func TestCreateISOAndContainer(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, f.Get(k), v)
 		}
 	}
+	// An empty VM boots from the network (task 28.8.5): no CD drive, net0 first.
+	j = e.create(t, "creator", CreateRequest{Type: TypeQEMU, Source: SourceEmpty, Node: "pve1", VMID: 5501, Name: "pxe1",
+		OSType: "linux", Cores: 2, Memory: 2048, Disk: 32, Storage: "ceph", Network: CreateNetwork{Bridge: "vmbr0"}})
+	if j.State != JobDone || j.VMID != 5501 {
+		t.Fatalf("empty VM job: %+v", j)
+	}
+	f = e.lastCall(t, http.MethodPost, "/nodes/pve1/qemu")
+	if f.Get("boot") != "order=net0;scsi0" || f.Has("ide2") || f.Get("scsi0") != "ceph:32,iothread=1" || f.Get("ostype") != "l26" {
+		t.Errorf("empty VM: %v", f)
+	}
 	j = e.create(t, "creator", CreateRequest{Type: TypeLXC, Node: "pve2", Name: "ct1", OSTemplate: "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst",
 		Cores: 1, Memory: 1024, Disk: 8, Storage: "local-lvm", Network: CreateNetwork{Bridge: "vmbr0", IPv4: "dhcp", IPv6: "2001:db8::5/64", Gateway6: "2001:db8::1"},
 		Password: "rootpw1", SSHKeys: sshKey + "\n\n", Start: true})
@@ -380,6 +390,10 @@ func TestCreateValidation(t *testing.T) {
 			*r = CreateRequest{Type: TypeQEMU, Source: SourceISO, Node: "pve1", Name: "x", ISO: "local:iso/none.iso", OSType: "linux",
 				Cores: 1, Memory: 512, Disk: 8, Storage: "ceph", Network: CreateNetwork{Bridge: "vmbr0"}}
 		}, 400, "invalid_request: iso"},
+		"empty with iso": {"creator", func(r *CreateRequest) {
+			*r = CreateRequest{Type: TypeQEMU, Source: SourceEmpty, Node: "pve1", Name: "x", ISO: "local:iso/virtio-win.iso", OSType: "linux",
+				Cores: 1, Memory: 512, Disk: 8, Storage: "ceph", Network: CreateNetwork{Bridge: "vmbr0"}}
+		}, 400, "invalid_request: iso: doesn't apply"},
 		"ct login": {"creator", func(r *CreateRequest) {
 			*r = CreateRequest{Type: TypeLXC, Node: "pve1", Name: "x", OSTemplate: "local:vztmpl/debian-13-standard_13.1-2_amd64.tar.zst",
 				Cores: 1, Memory: 512, Disk: 8, Storage: "ceph", Network: CreateNetwork{Bridge: "vmbr0"}}

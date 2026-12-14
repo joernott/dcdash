@@ -253,13 +253,14 @@ onMounted(load)
           <p v-if="workflows.length === 0" class="text-sm text-fg-muted">
             {{ t('apiTokens.noWorkflows') }}
           </p>
+          <p v-else class="text-sm text-fg-muted">{{ t('apiTokens.workflowsHint') }}</p>
           <label
             v-for="w in workflows"
             :key="w.name"
-            class="flex items-center gap-2 text-sm"
+            class="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-surface-sunken"
             data-workflow
           >
-            <input v-model="chosen" type="checkbox" :value="w.name" />
+            <input v-model="chosen" type="checkbox" :value="w.name" class="size-4 accent-primary" />
             <span>{{ w.title }}</span>
             <span class="font-mono text-xs text-fg-muted">{{ w.name }}</span>
           </label>

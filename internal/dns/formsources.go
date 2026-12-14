@@ -4,6 +4,7 @@ package dns
 
 import (
 	"context"
+	"strings"
 
 	"github.com/joernott/dcdash/internal/formsource"
 	"github.com/joernott/dcdash/internal/rbac"
@@ -14,6 +15,7 @@ func FormSourceSpecs() []formsource.Spec {
 	return []formsource.Spec{
 		{Name: "dns.providers", Description: "DNS providers"},
 		{Name: "dns.zones", Params: []string{"provider"}, Description: "Zones of a DNS provider"},
+		{Name: "dns.reversezones", Params: []string{"provider"}, Description: "Reverse zones (in-addr.arpa, ip6.arpa) of a DNS provider"},
 	}
 }
 
@@ -23,6 +25,7 @@ func (s *Service) FormSources() []formsource.Source {
 	return []formsource.Source{
 		formsource.Bind(specs, "dns.providers", s.sourceProviders),
 		formsource.Bind(specs, "dns.zones", s.sourceZones),
+		formsource.Bind(specs, "dns.reversezones", s.sourceReverseZones),
 	}
 }
 
@@ -37,6 +40,15 @@ func (s *Service) sourceProviders(_ context.Context, subj *rbac.Subject, _ map[s
 }
 
 func (s *Service) sourceZones(ctx context.Context, subj *rbac.Subject, params map[string]string) ([]formsource.Option, error) {
+	return s.zoneOptions(ctx, subj, params, false)
+}
+
+// sourceReverseZones offers only the reverse zones, for PTR records (task 28.8.4).
+func (s *Service) sourceReverseZones(ctx context.Context, subj *rbac.Subject, params map[string]string) ([]formsource.Option, error) {
+	return s.zoneOptions(ctx, subj, params, true)
+}
+
+func (s *Service) zoneOptions(ctx context.Context, subj *rbac.Subject, params map[string]string, reverse bool) ([]formsource.Option, error) {
 	name := params["provider"]
 	p, ok := s.providers[name]
 	if !ok || !subj.Permissions.AllowsAny(Module, name, rbac.ActionRead) {
@@ -48,9 +60,15 @@ func (s *Service) sourceZones(ctx context.Context, subj *rbac.Subject, params ma
 	}
 	var out []formsource.Option
 	for _, z := range zones {
-		if subj.Can(rbac.P(Module, name, z.Name, rbac.ActionRead)) {
+		if (!reverse || IsReverseZone(z.Name)) && subj.Can(rbac.P(Module, name, z.Name, rbac.ActionRead)) {
 			out = append(out, formsource.Option{Value: z.Name, Label: z.Name})
 		}
 	}
 	return out, nil
+}
+
+// IsReverseZone reports whether a zone holds PTR records: below in-addr.arpa or ip6.arpa.
+func IsReverseZone(name string) bool {
+	n := strings.TrimSuffix(strings.ToLower(name), ".")
+	return n == "in-addr.arpa" || n == "ip6.arpa" || strings.HasSuffix(n, ".in-addr.arpa") || strings.HasSuffix(n, ".ip6.arpa")
 }

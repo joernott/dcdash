@@ -350,6 +350,7 @@
     "create": "Create token",
     "noRoles": "No role can be bound to a token: configure a role other than root.",
     "noWorkflows": "No workflows are loaded.",
+    "workflowsHint": "Tick the workflows the token may start (at least one).",
     "secretTitle": "The token {name}",
     "secretHint": "Copy the token now: it is shown only once and can't be recovered.",
     "copy": "Copy",
