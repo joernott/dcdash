@@ -99,7 +99,7 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
   await expectAccessible(page, 'Switch dependency tree')
   await page.screenshot({ path: '../.e2e/screenshots/switches-tree.png', fullPage: true })
   await page.getByRole('tab', { name: 'Graph' }).click()
-  await page.getByRole('link', { name: '← All switches' }).click()
+  await page.getByRole('link', { name: 'All switches' }).click()
   await expect(page).toHaveURL(/\/switches$/)
 
   await page.getByLabel('Switch', { exact: true }).selectOption('sw1')
@@ -165,7 +165,7 @@ test('switch ports, VLANs, projects and MAC search', async ({ page }) => {
   await expect(
     page.getByText('The configuration of sw1 was backed up and downloaded.'),
   ).toBeVisible()
-  await page.getByRole('link', { name: '← All switches' }).click()
+  await page.getByRole('link', { name: 'All switches' }).click()
   await page.getByRole('button', { name: 'Back up all switches' }).click()
   await expect(page.getByText('1 of 1 backed up, 0 changed.')).toBeVisible()
 })

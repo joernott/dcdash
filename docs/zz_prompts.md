@@ -825,3 +825,8 @@ Findings:
   - the reverse zone is now selectable for the forward DNS entry. The field should only show forward zones
   - When associating a VM with a project, the dropdown field shows "Ein Element ausgewählt" afterwards and the dropdown list is empty
   - Entering 1002 as ID fails, even though it is in the range suggested by the red text "ID (optional) muss eine VM-ID von 100 bis 999999999 sein."- The link in the top left of sub forms show arrows and text. This should be replaced by just a button with the symbol in it and the button should be styled similarly to other buttons
+
+Findings:
+- The button on the workflow page should have the same size as the regular action buttons.
+- There are other "back" links, e.g. on a VM page pointing back to the proxmox cluster, in DNS zone pages and more that are still links. They alls hould be a back button 
+- On the vm details, we now have a red delete button and the deletion workflow. Please recycle the existing button with its color and logic of being enabled/disabled). Also, workflow buttons should have the same style/size as the existing buttons.

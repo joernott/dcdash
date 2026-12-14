@@ -3,7 +3,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
@@ -74,14 +74,10 @@ watch([id, token], () => void load(), { immediate: true })
 <template>
   <div class="flex max-w-2xl flex-col gap-6">
     <nav :aria-label="t('workflows.breadcrumb')" class="flex items-center gap-2 text-sm">
-      <BackLink :to="{ name: 'workflows' }" :label="t('nav.workflows')" />
-      <span aria-hidden="true">/</span>
-      <RouterLink
+      <BackLink
         :to="{ name: 'workflow-instance', params: { id } }"
-        class="text-primary underline"
-      >
-        {{ t('workflows.task.instance') }}
-      </RouterLink>
+        :label="t('workflows.task.instance')"
+      />
     </nav>
     <p v-if="error" role="alert" class="text-danger">{{ error }}</p>
     <template v-if="task">

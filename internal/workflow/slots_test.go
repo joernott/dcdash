@@ -153,7 +153,9 @@ func TestStartFromSlot(t *testing.T) {
 // Every slot is on a page of the web interface, and the pages use only these slots.
 func TestSlotsOfTheWebInterface(t *testing.T) {
 	used := map[string]bool{}
-	re := regexp.MustCompile(`at="([a-z.]+)"`)
+	// A page names a slot in a WorkflowButtons element (at="...") or a constant
+	// (const DELETE_SLOT = '...') for a button of its own, such as Delete of a guest.
+	re := regexp.MustCompile(`(?:at="|_SLOT = ')([a-z.]+)["']`)
 	root := filepath.Join("..", "..", "web", "src")
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".vue") || strings.Contains(path, "__tests__") {

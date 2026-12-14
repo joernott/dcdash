@@ -146,7 +146,7 @@ describe('SwitchesView', () => {
     const { w } = await setup('/switches/sw1')
     expect(w.get('h1').text()).toBe('sw1')
     expect(w.findAll('[role="tab"]').map((x) => x.text())).toEqual(['Ports', 'VLANs'])
-    expect(w.get('a[href="/switches"]').text()).toContain('All switches')
+    expect(w.get('a[href="/switches"]').attributes('aria-label')).toBe('All switches')
     expect(w.text()).toContain('AOS-CX PL.10.08.1010 (v10.08)')
     expect(w.text()).toContain('serial number CN1')
     const rows = () => w.get('tbody').findAll('tr')

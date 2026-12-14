@@ -14,16 +14,19 @@ import { useSessionStore } from '@/stores/session'
 import { slotButtons, startQuery, type SlotContext, type WorkflowButton } from '@/workflows/buttons'
 import { localized } from '@/workflows/workflows'
 
-/** at is the name of the slot (see GET /api/v1/workflow-slots). */
-const props = defineProps<{ at: string; context: SlotContext }>()
+/**
+ * at is the name of the slot (see GET /api/v1/workflow-slots). size is that of the buttons
+ * next to them; without it, toolbars have large buttons and the actions of a row small ones.
+ */
+const props = defineProps<{ at: string; context: SlotContext; size?: 'sm' | 'md' }>()
 
 const { locale } = useI18n()
 const session = useSessionStore()
 const buttons = ref<WorkflowButton[]>([])
-// Buttons look like the icon buttons next to them (task 28.8.8): as large as the refresh
-// button in a toolbar, small in the actions of a row. With an icon they show only the icon.
+// Buttons look like the icon buttons next to them (tasks 28.8.8, 28.8.9). With an icon they
+// show only the icon.
 const classes = computed(() =>
-  buttonClasses('secondary', props.at.endsWith('.toolbar') ? 'md' : 'sm'),
+  buttonClasses('secondary', props.size ?? (props.at.endsWith('.toolbar') ? 'md' : 'sm')),
 )
 
 watch(

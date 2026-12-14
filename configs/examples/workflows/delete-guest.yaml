@@ -10,7 +10,8 @@ description:
   de: Löscht einen Gast, seine DNS-Einträge und seine DHCP-Reservierungen
 
 ui:
-  - slot: proxmox.guest.actions
+  # Takes over the Delete button of the guest: enabled only for a stopped guest.
+  - slot: proxmox.guest.delete
     label: {en: Delete with records, de: Mit Einträgen löschen}
     icon: delete
 

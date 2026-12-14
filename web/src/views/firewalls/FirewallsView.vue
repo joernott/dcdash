@@ -11,6 +11,7 @@ import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
 import HealthPanel from '@/components/firewalls/HealthPanel.vue'
 import RulesPanel from '@/components/firewalls/RulesPanel.vue'
 import VpnPanel from '@/components/firewalls/VpnPanel.vue'
+import BackLink from '@/components/ui/BackLink.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import LinkButtons from '@/components/ui/LinkButtons.vue'
@@ -93,12 +94,12 @@ onMounted(load)
 
 <template>
   <div class="flex flex-col gap-6">
-    <RouterLink
+    <BackLink
       v-if="name"
       :to="{ name: 'firewalls' }"
-      class="-mb-4 self-start text-sm text-primary hover:underline"
-      >← {{ t('firewalls.back') }}</RouterLink
-    >
+      :label="t('firewalls.back')"
+      class="-mb-2 self-start"
+    />
     <!-- The heading and, on the right, the filter and refresh. -->
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div class="flex flex-wrap items-center gap-3">

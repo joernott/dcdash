@@ -75,7 +75,7 @@
       "additionalProperties": false,
       "required": ["slot", "label"],
       "properties": {
-        "slot": {"enum": ["proxmox.cluster.toolbar", "proxmox.guest.actions", "dns.zone.toolbar", "dhcp.subnet.actions", "netbox.toolbar", "switches.switch.toolbar", "switches.port.actions", "firewalls.firewall.toolbar", "directories.directory.toolbar", "projects.project.toolbar"]},
+        "slot": {"enum": ["proxmox.cluster.toolbar", "proxmox.guest.actions", "proxmox.guest.delete", "dns.zone.toolbar", "dhcp.subnet.actions", "netbox.toolbar", "switches.switch.toolbar", "switches.port.actions", "firewalls.firewall.toolbar", "directories.directory.toolbar", "projects.project.toolbar"]},
         "label": {"$ref": "#/$defs/text"},
         "icon": {"enum": ["add", "back", "backup", "close", "console", "ctrlAltDel", "definition", "delete", "download", "edit", "exitFullscreen", "file", "fit", "folder", "formEditor", "fullscreen", "leases", "members", "password", "power", "reboot", "refresh", "restore", "search", "send", "snapshot", "stop", "suspend", "tree", "unlock", "unsaved", "workflowEditor", "zoomIn", "zoomOut"]},
         "when": {"type": "string", "description": "Condition on context and starter; the button is shown if it holds"}

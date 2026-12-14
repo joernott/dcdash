@@ -96,10 +96,15 @@ All notable changes to dcdash are listed here. The format follows
 - Forms: the rule `vmid:<field>` checks a VM ID against the ranges of new guests of the
   cluster in the field and names them; `create-guest` uses it. New data source
   `proxmox.vmids`.
-- Workflow pages: icons on Start, Definition and the editors; the way back is a button with
-  an arrow. API tokens show checkboxes for their workflows.
+- Workflow pages: icons on Start, Definition and the editors. API tokens show checkboxes for
+  their workflows.
 - Workflow buttons in the toolbars and rows of pages (such as "Create" on the Proxmox page)
-  are icon buttons like the buttons next to them; the label is their tooltip.
+  are icon buttons as large as the buttons next to them; the label is their tooltip.
+- All links back to a page (Proxmox guest and console, DNS zone, project, directories,
+  firewalls, switches, workflows) are buttons with an arrow.
+- A workflow in the new slot `proxmox.guest.delete` takes over the Delete button of a guest:
+  red and enabled only for a stopped guest, it starts the workflow. The example
+  `delete-guest` uses it.
 - Forms: a multiselect keeps the chosen options in its list and names them instead of
   "1 option selected".
 - Roles may have no groups: such a role is given to no user and is meant for `run_as`.

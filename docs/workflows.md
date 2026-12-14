@@ -174,6 +174,7 @@ a row as small as theirs.
 |---|---|---|
 | `proxmox.cluster.toolbar` | Proxmox page, above the guests of a cluster | `cluster` |
 | `proxmox.guest.actions` | Page of a guest, next to its actions | `cluster`, `node`, `type` (`qemu` or `lxc`), `vmid` (a number), `name` |
+| `proxmox.guest.delete` | Page of a guest: the red Delete button (see below) | `cluster`, `node`, `type`, `vmid`, `name` (as above) |
 | `dns.zone.toolbar` | Page of a DNS zone | `provider`, `zone` |
 | `dhcp.subnet.actions` | DHCP page, in the row of a subnet | `server`, `subnet` (its ID), `prefix` |
 | `netbox.toolbar` | NetBox page | `netbox` (the name of the instance) |
@@ -182,6 +183,12 @@ a row as small as theirs.
 | `firewalls.firewall.toolbar` | Firewalls page of one firewall, next to its links | `firewall` |
 | `directories.directory.toolbar` | Directories page of one directory, next to its links | `directory` |
 | `projects.project.toolbar` | Page of a project | `project` |
+
+A workflow in `proxmox.guest.delete` takes over the red Delete button of a guest: the button
+keeps its colour and is enabled only for a stopped guest, but opens the start page of the
+workflow instead of the deletion dialog. Its label is the tooltip; the icon is always
+`delete`. Users who may start the workflow see the button even without `admin` on the
+guest. If several workflows have a button there, the first one (by name) counts.
 
 Icons: `add`, `back`, `backup`, `close`, `console`, `ctrlAltDel`, `definition`, `delete`,
 `download`, `edit`, `exitFullscreen`, `file`, `fit`, `folder`, `formEditor`, `fullscreen`,
@@ -1012,7 +1019,7 @@ adapt it, check it with `dcdash workflow validate`, and give the users
 
 | Workflow | Button | What it does |
 |---|---|---|
-| `delete-guest` | "Delete with records" on the page of a guest | Reads the guest, deletes it (stopping it, and removing it from backup jobs, replication, HA and NetBox), then deletes the DNS records with the first label of its name in a zone, the PTR records in a reverse zone that point to that name, and the DHCP reservations of its MAC addresses in a subnet. The form asks for a confirmation. |
+| `delete-guest` | The Delete button of a guest ("Delete with records", slot `proxmox.guest.delete`) | Reads the guest, deletes it (stopping it, and removing it from backup jobs, replication, HA and NetBox), then deletes the DNS records with the first label of its name in a zone, the PTR records in a reverse zone that point to that name, and the DHCP reservations of its MAC addresses in a subnet. The form asks for a confirmation. |
 | `new-project` | "New project" on the page of a directory | Creates the security group `prj-<project>` in a container of the directory and adds members, creates the NetBox tag `<project>`, and creates the VLAN `prj-<project>` on a switch. If a step fails, the steps done so far are undone. |
 | `onboard-hardware` | "Onboard device" on the page of a switch | Asks the switches every 30 seconds (for up to 30 minutes) until the device's MAC address is seen on an access port, puts the port into the VLAN of the device's purpose (server 10, printer 20, camera 40: change them in the file), reserves the address, adds the A record, and adds the address to a firewall alias. If a step after the port change fails, the steps done so far are undone, the port included. |
 

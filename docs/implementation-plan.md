@@ -1170,5 +1170,9 @@ download or copy the result and deploy it as before. Both editors need
   - [x] **28.8.8** Findings of the second manual test: forward zones only for the A record
     (`dns.forwardzones`); rules of number fields in the browser; a multiselect names its
     chosen options; workflow buttons and the way back as icon buttons
+  - [x] **28.8.9** Findings of the third manual test: all links back to a page are buttons
+    with an arrow; workflow buttons as large as their neighbours (`size`); slot
+    `proxmox.guest.delete` lets a workflow take over the Delete button of a guest
+    (`delete-guest`)
 - [ ] **28.9** Review of the documentation, `CHANGELOG.md`, dependency updates (Go modules,
   npm packages, GitHub Actions, container base images), tag `v0.11.0` (from 27.8)

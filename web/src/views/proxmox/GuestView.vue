@@ -18,6 +18,7 @@ import SnapshotDialog from '@/components/proxmox/SnapshotDialog.vue'
 import SnapshotsPanel from '@/components/proxmox/SnapshotsPanel.vue'
 import TaskList from '@/components/proxmox/TaskList.vue'
 import UsageBar from '@/components/proxmox/UsageBar.vue'
+import BackLink from '@/components/ui/BackLink.vue'
 import IconButton from '@/components/ui/IconButton.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { formatBytes, ratio, statusStyle, uptimeParts, type PowerAction } from '@/proxmox/guests'
@@ -26,6 +27,10 @@ import { guestAdminPermission } from '@/proxmox/provisioning'
 import { useProxmoxClustersStore } from '@/stores/proxmoxClusters'
 import { useSessionStore } from '@/stores/session'
 import { systemStyle } from '@/systems'
+import { slotButtons, startQuery, type WorkflowButton } from '@/workflows/buttons'
+import { localized } from '@/workflows/workflows'
+
+const DELETE_SLOT = 'proxmox.guest.delete'
 
 type Detail = Schemas['ProxmoxGuestDetail']
 
@@ -61,6 +66,48 @@ const canDelete = computed(
 const canWrite = computed(() => session.can(guestWritePermission(cluster.value, vmid.value)))
 const canAdmin = computed(() =>
   session.can(guestAdminPermission(cluster.value, type.value, vmid.value)),
+)
+
+/** The context of the workflow slots of the guest. */
+const slotContext = computed(() =>
+  guest.value
+    ? {
+        cluster: cluster.value,
+        node: guest.value.node,
+        type: guest.value.type,
+        vmid: guest.value.vmid,
+        name: guest.value.name ?? '',
+      }
+    : null,
+)
+/**
+ * A workflow in the slot proxmox.guest.delete takes over the Delete button (task 28.8.9): the
+ * same red button, enabled only for a stopped guest, opens its start page instead of the
+ * dialog. The first one counts if several workflows have a button there.
+ */
+const deleteWorkflow = ref<WorkflowButton | null>(null)
+watch(
+  // A string: the guest is loaded again every few seconds, the buttons only when it changes.
+  () => `${JSON.stringify(slotContext.value)} ${session.canAny('workflow', 'operate')}`,
+  async () => {
+    const ctx = slotContext.value
+    if (!ctx || !session.canAny('workflow', 'operate')) {
+      deleteWorkflow.value = null
+      return
+    }
+    try {
+      deleteWorkflow.value = (await slotButtons(DELETE_SLOT, ctx))[0] ?? null
+    } catch {
+      deleteWorkflow.value = null // the built-in deletion still works
+    }
+  },
+  { immediate: true },
+)
+const showDelete = computed(() => !!guest.value && (!!deleteWorkflow.value || canDelete.value))
+const deleteLabel = computed(() =>
+  deleteWorkflow.value
+    ? localized(deleteWorkflow.value.label, locale.value, deleteWorkflow.value.workflow)
+    : t('proxmox.delete.action'),
 )
 
 /** Configuration entries sorted by key, values as text. */
@@ -100,7 +147,16 @@ function act(a: PowerAction) {
 }
 
 function askDelete() {
-  if (guest.value) deleteDialog.value?.ask(cluster.value, guest.value)
+  const w = deleteWorkflow.value
+  if (w && slotContext.value) {
+    void router.push({
+      name: 'workflow-start',
+      params: { name: w.workflow },
+      query: startQuery(DELETE_SLOT, slotContext.value),
+    })
+  } else if (guest.value) {
+    deleteDialog.value?.ask(cluster.value, guest.value)
+  }
 }
 
 function deleted() {
@@ -180,10 +236,11 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <template>
   <div class="flex flex-col gap-6">
-    <nav :aria-label="t('proxmox.breadcrumb')" class="text-sm">
-      <RouterLink :to="{ name: 'proxmox', params: { cluster } }" class="text-primary underline">
-        {{ t('nav.proxmox') }} · {{ cluster }}
-      </RouterLink>
+    <nav :aria-label="t('proxmox.breadcrumb')" class="flex items-center gap-2">
+      <BackLink
+        :to="{ name: 'proxmox', params: { cluster } }"
+        :label="`${t('nav.proxmox')} · ${cluster}`"
+      />
     </nav>
 
     <p
@@ -202,14 +259,10 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
         <div class="flex flex-wrap items-start gap-1.5">
           <WorkflowButtons
+            v-if="slotContext"
             at="proxmox.guest.actions"
-            :context="{
-              cluster,
-              node: guest.node,
-              type: guest.type,
-              vmid: guest.vmid,
-              name: guest.name ?? '',
-            }"
+            :context="slotContext"
+            size="md"
           />
           <GuestActions
             :cluster="cluster"
@@ -220,9 +273,9 @@ onBeforeUnmount(() => clearInterval(timer))
             @snapshot="askSnapshot"
           />
           <IconButton
-            v-if="canDelete"
+            v-if="showDelete"
             icon="delete"
-            :label="t('proxmox.delete.action')"
+            :label="deleteLabel"
             size="md"
             variant="danger"
             :disabled="guest.status !== 'stopped'"
@@ -233,7 +286,7 @@ onBeforeUnmount(() => clearInterval(timer))
       </div>
 
       <p
-        v-if="canDelete && guest.status !== 'stopped'"
+        v-if="showDelete && guest.status !== 'stopped'"
         id="delete-hint"
         class="-mt-4 text-right text-sm text-fg-muted"
       >

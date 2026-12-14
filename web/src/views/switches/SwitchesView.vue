@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
@@ -12,6 +12,7 @@ import OverviewPanel from '@/components/switches/OverviewPanel.vue'
 import PortsPanel from '@/components/switches/PortsPanel.vue'
 import UnsavedMark from '@/components/switches/UnsavedMark.vue'
 import VlansPanel from '@/components/switches/VlansPanel.vue'
+import BackLink from '@/components/ui/BackLink.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import IconButton from '@/components/ui/IconButton.vue'
@@ -132,12 +133,12 @@ onMounted(() => load())
 
 <template>
   <div class="flex flex-col gap-6">
-    <RouterLink
+    <BackLink
       v-if="name"
       :to="{ name: 'switches' }"
-      class="-mb-4 self-start text-sm text-primary hover:underline"
-      >← {{ t('switches.back') }}</RouterLink
-    >
+      :label="t('switches.back')"
+      class="-mb-2 self-start"
+    />
     <!-- The heading and, on the right, filter, device search and refresh. -->
     <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div class="flex flex-wrap items-center gap-3" :class="overviewShown ? 'sm:pt-7' : ''">

@@ -8,6 +8,7 @@ import { api, ApiError, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import RecordDialog from '@/components/dns/RecordDialog.vue'
 import WorkflowButtons from '@/components/workflows/WorkflowButtons.vue'
+import BackLink from '@/components/ui/BackLink.vue'
 import AppIcon from '@/components/ui/AppIcon.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import IconButton from '@/components/ui/IconButton.vue'
@@ -148,10 +149,11 @@ onMounted(load)
 
 <template>
   <div class="flex flex-col gap-6">
-    <nav :aria-label="t('dns.breadcrumb')" class="text-sm">
-      <RouterLink :to="{ name: 'dns', params: { provider } }" class="text-primary underline">
-        {{ t('nav.dns') }} · {{ provider }}
-      </RouterLink>
+    <nav :aria-label="t('dns.breadcrumb')" class="flex items-center gap-2">
+      <BackLink
+        :to="{ name: 'dns', params: { provider } }"
+        :label="`${t('nav.dns')} · ${provider}`"
+      />
     </nav>
     <div class="flex flex-wrap items-end justify-between gap-4">
       <h1 class="text-2xl font-semibold">{{ zone }}</h1>
