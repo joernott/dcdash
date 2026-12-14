@@ -295,7 +295,7 @@ input:
     cluster: {type: string}
 triggers:
   - webhook: netbox
-    when: 'payload.event == "created" and payload.model == "virtualmachine"'
+    when: 'payload.event == "created" and payload.object_type == "virtualization.virtualmachine"'
     input:
       name: "${payload.data.name}"
       cluster: "${payload.data.cluster?.name ?? ''}"
