@@ -1467,6 +1467,7 @@
     "searchButton": "Suchen",
     "truncated": "Es werden nur die ersten Einträge angezeigt. Grenzen Sie die Suche ein, um die übrigen zu sehen.",
     "container": "Container",
+    "noContainers": "Kein Container zum Anlegen: managed_ous des Verzeichnisses und die Leserechte des Dienstkontos prüfen.",
     "description": "Beschreibung",
     "delete": "Löschen",
     "users": {

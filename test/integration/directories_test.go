@@ -117,6 +117,15 @@ func testDirectory(t *testing.T, target adTarget) {
 	if err != nil || !slices.ContainsFunc(cs, func(x ad.Container) bool { return strings.EqualFold(x.DN, target.ou) }) {
 		t.Fatalf("Containers = %v, %v", cs, err)
 	}
+	// CN=Users as the managed container: a critical system object on Windows, offered
+	// anyway (only read here, the client changes nothing).
+	users := "CN=Users," + target.cfg.BaseDN
+	ucfg := target.cfg
+	ucfg.ManagedOUs = []string{users}
+	cs, err = adTarget{cfg: ucfg}.client(t).Containers(ctx)
+	if err != nil || len(cs) == 0 || !strings.EqualFold(cs[0].DN, users) || cs[0].Name != "Users" {
+		t.Fatalf("Containers below CN=Users = %v, %v", cs, err)
+	}
 
 	// The built-in Administrator is protected and not managed.
 	admins, _, err := c.Users(ctx, "Administrator", 10)

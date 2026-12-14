@@ -104,6 +104,14 @@ All notable changes to dcdash are listed here. The format follows
   and `GET /api/v1/proxmox/clusters/{cluster}/jobs/{id}`; use the workflow `create-guest` or
   the action `proxmox.guest.create`. The action's output has no `jobId` any more.
 
+### Fixed
+
+- Directories: a managed container that is a critical system object, such as `CN=Users`
+  on Windows, wasn't offered as the container of new users and groups, so they couldn't be
+  created there. The create dialogs now say so when no container is available.
+- Documentation: the example condition of a NetBox webhook used `payload.model`, which
+  NetBox 4.x doesn't send; it is `payload.object_type == "virtualization.virtualmachine"`.
+
 ## [0.10.0] - 2026-12-10
 
 ### Added

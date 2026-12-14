@@ -1148,5 +1148,10 @@ download or copy the result and deploy it as before. Both editors need
   0012 amended: editors are design tools, the files remain the source
 - [ ] **28.8** Manual test of `create-guest`, the example workflows and the triggers against
   the real Proxmox, NetBox (including a webhook), Kea and bind9 (from 27.7)
+  - [x] **28.8.1** NetBox 4.x webhooks send `object_type` (`virtualization.virtualmachine`),
+    not `model`: example condition in `workflows.md` and the webhook test corrected
+  - [x] **28.8.2** Directories: an entry of `managed_ous` is always a container, also
+    `CN=Users` (a critical system object on Windows, which the filter left out, so no user
+    could be created); a hint in the create dialogs when there is no container
 - [ ] **28.9** Review of the documentation, `CHANGELOG.md`, dependency updates (Go modules,
   npm packages, GitHub Actions, container base images), tag `v0.11.0` (from 27.8)

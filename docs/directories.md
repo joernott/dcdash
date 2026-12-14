@@ -82,7 +82,9 @@ Domain Admins works as well, but gives the account far more than it needs.
 
 ## What dcdash protects
 
-- **Containers:** objects outside `managed_ous` are shown, but never changed.
+- **Containers:** objects outside `managed_ous` are shown, but never changed. New users and
+  groups are created in an entry of `managed_ous` (an OU or a container such as `CN=Users`)
+  or in an OU, `CN=Users` or `CN=Computers` below it.
 - **Protected objects** can only be changed with the `admin` permission:
   - the built-in and critical system objects (Administrator, krbtgt, Domain Admins, ...);
   - the built-in groups;

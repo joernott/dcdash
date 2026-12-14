@@ -786,3 +786,13 @@ b) a form editor with a similar layout: A code editor on the left and the render
 Answers: Saving: Design tool, no saving (Recommended). Release: New sprint 28 in v0.11.0 (Recommended).
 
 key loaded, yes squash-merge sprint 27 and start sprint 28
+
+## 2026-12-14 — Sprint 28 (Workflow and form editors, tests and release preparation)
+
+This weekend I used my laptop to implement a new workflow feature. I did not have aaccess to the test environment, so there are a few tests left open. Please run the tests and prepare the test server for the manual tests required to release 11.0
+
+I wanted to create a user in active directory, but the "Save" button stays disabled. The "Container" dropdown is empty, so I didn't fill in anything but filled all the other text fields. Where does Container gets its data from?
+
+I used my own instance and have the following value there:
+    managed_ous:
+      - CN=Users,DC=windows,DC=test,DC=sf,DC=thse,DC=net

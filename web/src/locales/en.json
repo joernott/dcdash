@@ -1467,6 +1467,7 @@
     "searchButton": "Search",
     "truncated": "Only the first entries are shown. Narrow the search to see the others.",
     "container": "Container",
+    "noContainers": "No container to create in: check managed_ous of the directory and the read rights of the service account.",
     "description": "Description",
     "delete": "Delete",
     "users": {
