@@ -23,6 +23,16 @@ const (
 	CodeType     = "type"     // the value has the wrong type for the element
 	CodeOption   = "option"   // the value is not one of the options
 	CodeUnknown  = "unknown"  // no visible field has this name
+	CodeRange    = "range"    // the value is outside the allowed ranges (Allowed names them)
+)
+
+// The VM IDs Proxmox allows, and the data source of the ranges a cluster allows for new
+// guests (rule vmid, task 28.8.7).
+const (
+	MinVMID      = 100
+	MaxVMID      = 999999999
+	VMIDSource   = "proxmox.vmids"
+	vmidRuleName = "vmid"
 )
 
 // FieldError is a problem with the value of a field.
@@ -31,6 +41,8 @@ type FieldError struct {
 	Code  string `json:"code"`
 	// Rule is the rule that failed (code invalid).
 	Rule string `json:"rule,omitempty"`
+	// Allowed names the allowed values (code range), e.g. "1000-1999, 5000".
+	Allowed string `json:"allowed,omitempty"`
 }
 
 // Errors are the problems of a submitted form.
@@ -120,6 +132,9 @@ func (f *Form) Validate(ctx context.Context, values map[string]any, opts Options
 			continue
 		}
 		if err := f.checkOptions(ctx, e, out, opts.Sources, &errs); err != nil {
+			return nil, err
+		}
+		if err := checkVMID(ctx, e, out, opts.Sources, &errs); err != nil {
 			return nil, err
 		}
 	}
@@ -220,11 +235,11 @@ func canon(v any) string {
 		return ""
 	case string:
 		if f, err := strconv.ParseFloat(x, 64); err == nil && numberText.MatchString(x) {
-			return strconv.FormatFloat(f, 'g', -1, 64)
+			return formatNumber(f)
 		}
 		return x
 	case float64:
-		return strconv.FormatFloat(x, 'g', -1, 64)
+		return formatNumber(x)
 	case int:
 		return strconv.Itoa(x)
 	case int64:
@@ -517,6 +532,45 @@ func (f *Form) checkOptions(ctx context.Context, e *Element, values map[string]a
 	return nil
 }
 
+// checkVMID checks a value with the rule vmid:<field> against the ranges of VM IDs that the
+// cluster in <field> allows (data source proxmox.vmids). Without data sources (a check
+// without a user) the action checks the ID when it runs.
+func checkVMID(ctx context.Context, e *Element, values map[string]any, sources Sources, errs *Errors) error {
+	i := slices.IndexFunc(e.rules, func(r Rule) bool { return r.Name == vmidRuleName })
+	v, ok := values[e.Name]
+	if i < 0 || !ok || !filled(v) || sources == nil {
+		return nil
+	}
+	field := e.rules[i].Args[0]
+	if slices.ContainsFunc(*errs, func(fe FieldError) bool { return fe.Field == field }) {
+		return nil // the cluster is wrong already
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(canon(v)))
+	if err != nil {
+		return nil // the rule itself reported it
+	}
+	ranges, err := sources(ctx, VMIDSource, map[string]string{"cluster": canon(values[field])})
+	if err != nil {
+		return fmt.Errorf("data source %s: %w", VMIDSource, err)
+	}
+	var names []string
+	for _, r := range ranges {
+		s := canon(r)
+		names = append(names, s)
+		lo, hi, isRange := strings.Cut(s, "-")
+		a, errA := strconv.Atoi(lo)
+		b, errB := a, error(nil)
+		if isRange {
+			b, errB = strconv.Atoi(hi)
+		}
+		if errA == nil && errB == nil && n >= a && n <= b {
+			return nil
+		}
+	}
+	*errs = append(*errs, FieldError{Field: e.Name, Code: CodeRange, Allowed: strings.Join(names, ", ")})
+	return nil
+}
+
 // IsURL reports whether s is an http, https or ftp URL with a host.
 func IsURL(s string) bool {
 	u, err := url.Parse(s)
@@ -534,4 +588,14 @@ func IsIPv6(s string) bool {
 	}
 	a, err := netip.ParseAddr(s)
 	return err == nil && a.Is6() && a.Zone() == ""
+}
+
+// formatNumber writes a number like JavaScript's String(): whole numbers below 1e21
+// without exponent (999999999, not 9.99999999e+08), so that integer, digits and vmid see
+// the digits that were entered.
+func formatNumber(f float64) string {
+	if f == math.Trunc(f) && math.Abs(f) < 1e21 {
+		return strconv.FormatFloat(f, 'f', -1, 64)
+	}
+	return strconv.FormatFloat(f, 'g', -1, 64)
 }

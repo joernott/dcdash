@@ -146,7 +146,9 @@ describe('DcForm', () => {
     ) as { rule: string; value: string; valid: boolean }[]
     const rules = [...new Set(cases.map((c) => c.rule))]
     const ruleForm: FormDefinition = {
-      elements: Object.fromEntries(rules.map((r) => [r, { type: 'text', label: r, rules: [r] }])),
+      elements: Object.fromEntries(
+        rules.map((r) => [r, { type: 'text', label: r, rules: [r === 'vmid' ? 'vmid:mac' : r] }]),
+      ),
     }
     const w = mountWith(DcForm, {
       props: { form: ruleForm, submitLabel: 'Save' },

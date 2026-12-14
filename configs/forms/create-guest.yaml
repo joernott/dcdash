@@ -68,8 +68,10 @@ elements:
     type: text
     input-type: number
     label: {en: ID (optional), de: ID (optional)}
-    description: {en: Empty takes the next free ID., de: Leer nimmt die nächste freie ID.}
-    rules: [integer, "min:100"]
+    description:
+      en: Empty takes the next free ID. The ID must be in the range of the cluster.
+      de: Leer nimmt die nächste freie ID. Die ID muss im Bereich des Clusters liegen.
+    rules: [integer, "vmid:cluster"]
 
   resourcesHeading:
     type: static

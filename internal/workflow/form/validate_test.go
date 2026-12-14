@@ -261,3 +261,72 @@ func TestConditions(t *testing.T) {
 		t.Errorf("hidden: %v, %v", out, err)
 	}
 }
+
+// The rule vmid:<field> checks the ID against the ranges of the cluster on the server
+// (task 28.8.7).
+func TestValidateVMIDRange(t *testing.T) {
+	f, err := Parse("guest", []byte(`
+elements:
+  cluster:
+    type: select
+    items: {lab: Lab, prod: Prod}
+  vmid:
+    type: text
+    input-type: number
+    rules: [integer, "vmid:cluster"]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asked map[string]string
+	sources := func(_ context.Context, source string, params map[string]string) ([]any, error) {
+		if source != VMIDSource {
+			return []any{"lab", "prod"}, nil
+		}
+		asked = params
+		return []any{"1001-1099", "5000"}, nil
+	}
+	for _, c := range []struct {
+		vmid    any
+		allowed string
+	}{
+		{1050, ""}, {"5000", ""}, {1001, ""}, {1099, ""},
+		{777, "1001-1099, 5000"}, {1100, "1001-1099, 5000"}, {5001, "1001-1099, 5000"},
+	} {
+		_, err := f.Validate(context.Background(), map[string]any{"cluster": "lab", "vmid": c.vmid}, Options{Sources: sources})
+		var fe Errors
+		switch {
+		case c.allowed == "" && err != nil:
+			t.Errorf("%v: %v", c.vmid, err)
+		case c.allowed != "" && (!errors.As(err, &fe) || len(fe) != 1 || fe[0].Code != CodeRange || fe[0].Allowed != c.allowed):
+			t.Errorf("%v: %v", c.vmid, err)
+		}
+	}
+	if asked["cluster"] != "lab" {
+		t.Errorf("params %v", asked)
+	}
+	// Below 100 the rule itself fails; without data sources only the number is checked.
+	if _, err := f.Validate(context.Background(), map[string]any{"cluster": "lab", "vmid": 99}, Options{Sources: sources}); err == nil {
+		t.Error("99 accepted")
+	}
+	if _, err := f.Validate(context.Background(), map[string]any{"cluster": "lab", "vmid": 777}, Options{}); err != nil {
+		t.Errorf("without sources: %v", err)
+	}
+	if _, err := Parse("bad", []byte("elements:\n  vmid: {type: text, rules: [\"vmid:nothing\"]}\n")); err == nil {
+		t.Error("vmid with an unknown field accepted")
+	}
+}
+
+// Large whole numbers keep their digits: canon wrote 1234567890 as 1.23456789e+09, which
+// integer and digits refused (found with vmid, task 28.8.7).
+func TestValidateLargeIntegers(t *testing.T) {
+	f, err := Parse("n", []byte("elements:\n  n: {type: text, input-type: number, rules: [integer, \"digits:10\"]}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []any{1234567890, 1234567890.0, "1234567890"} {
+		if _, err := f.Validate(context.Background(), map[string]any{"n": v}, Options{}); err != nil {
+			t.Errorf("%v (%T): %v", v, v, err)
+		}
+	}
+}

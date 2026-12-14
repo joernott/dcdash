@@ -67,6 +67,7 @@ function ruleMessages(): RuleMessages {
     mac: t('forms.rules.mac', {}, { locale: l }),
     cidr: t('forms.rules.cidr', {}, { locale: l }),
     hostname: t('forms.rules.hostname', {}, { locale: l }),
+    vmid: t('forms.rules.vmid', {}, { locale: l }),
   })
   return { en: m('en'), de: m('de') }
 }

@@ -1844,14 +1844,16 @@
     "rules": {
       "mac": "The :attribute must be a MAC address.",
       "cidr": "The :attribute must be a network in CIDR notation (192.0.2.0/24).",
-      "hostname": "The :attribute must be a host name."
+      "hostname": "The :attribute must be a host name.",
+      "vmid": "The :attribute must be a VM ID from 100 to 999999999."
     },
     "errors": {
       "required": "Please fill in this field.",
       "invalid": "The value is not valid (rule {rule}).",
       "type": "The value has the wrong type.",
       "option": "This option is not available (any more).",
-      "unknown": "The form has no field {field}."
+      "unknown": "The form has no field {field}.",
+      "range": "Outside the allowed range: {allowed}."
     },
     "clear": "Clear the selection"
   },

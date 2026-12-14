@@ -1164,5 +1164,8 @@ download or copy the result and deploy it as before. Both editors need
   - [x] **28.8.6** Icons: Start like the other start buttons (power), Definition
     (chart-gantt), workflow editor (file-pen), form editor (pen-to-square), back to the
     workflows (arrow-left); visible checkboxes and a hint for the workflows of an API token
+  - [x] **28.8.7** Form rule `vmid:<field>`: a VM ID (100–999999999) in the browser and on the
+    server, which also checks it against the ranges of the cluster (data source
+    `proxmox.vmids`) and names them (field error `range`); used by `create-guest`
 - [ ] **28.9** Review of the documentation, `CHANGELOG.md`, dependency updates (Go modules,
   npm packages, GitHub Actions, container base images), tag `v0.11.0` (from 27.8)

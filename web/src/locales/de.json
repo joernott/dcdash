@@ -1844,14 +1844,16 @@
     "rules": {
       "mac": ":attribute muss eine MAC-Adresse sein.",
       "cidr": ":attribute muss ein Netz in CIDR-Schreibweise sein (192.0.2.0/24).",
-      "hostname": ":attribute muss ein Hostname sein."
+      "hostname": ":attribute muss ein Hostname sein.",
+      "vmid": ":attribute muss eine VM-ID von 100 bis 999999999 sein."
     },
     "errors": {
       "required": "Bitte füllen Sie dieses Feld aus.",
       "invalid": "Der Wert ist ungültig (Regel {rule}).",
       "type": "Der Wert hat den falschen Typ.",
       "option": "Diese Option ist nicht (mehr) verfügbar.",
-      "unknown": "Das Formular hat kein Feld {field}."
+      "unknown": "Das Formular hat kein Feld {field}.",
+      "range": "Außerhalb des erlaubten Bereichs: {allowed}."
     },
     "clear": "Auswahl löschen"
   },

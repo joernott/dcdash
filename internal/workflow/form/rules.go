@@ -26,7 +26,7 @@ var ruleArgs = map[string]int{
 	"integer": 0, "numeric": 0, "boolean": 0, "accepted": 0, "email": 0, "url": 0,
 	"ip": 0, "ipv4": 0, "ipv6": 0, "uuid": 0, "alpha": 0, "alpha_num": 0, "alpha_dash": 0,
 	"digits": 1, "in": -1, "not_in": -1, "regex": 1, "not_regex": 1, "same": 1, "different": 1,
-	"mac": 0, "cidr": 0, "hostname": 0,
+	"mac": 0, "cidr": 0, "hostname": 0, "vmid": 1,
 }
 
 // Rules with numbers as arguments.
@@ -180,9 +180,21 @@ func IsHostname(s string) bool {
 }
 
 // SharedRules are the rules dcdash implements itself in Go and in the browser (with the
-// same cases in testdata/rules.json): its own mac, cidr and hostname, and url, ip, ipv4 and
-// ipv6, which replace Vueform's (its url refuses private addresses).
+// same cases in testdata/rules.json): its own mac, cidr, hostname and vmid, and url, ip,
+// ipv4 and ipv6, which replace Vueform's (its url refuses private addresses).
 var SharedRules = map[string]func(string) bool{
-	"mac": IsMac, "cidr": IsCidr, "hostname": IsHostname,
+	"mac": IsMac, "cidr": IsCidr, "hostname": IsHostname, "vmid": IsVMID,
 	"url": IsURL, "ip": func(s string) bool { return IsIPv4(s) || IsIPv6(s) }, "ipv4": IsIPv4, "ipv6": IsIPv6,
+}
+
+// IsVMID reports whether s is a VM ID that Proxmox allows (100 to 999999999). The rule
+// vmid:<field> also checks it against the ranges of the cluster in <field> on the server
+// (checkVMID).
+func IsVMID(s string) bool {
+	s = strings.TrimSpace(s)
+	if !digitsOnly.MatchString(s) {
+		return false
+	}
+	n, err := strconv.Atoi(s)
+	return err == nil && n >= MinVMID && n <= MaxVMID
 }

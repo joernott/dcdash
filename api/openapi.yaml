@@ -5043,9 +5043,10 @@ components:
         field: { type: string }
         code:
           type: string
-          enum: [required, invalid, type, option, unknown]
-          description: "required: empty; invalid: the rule failed; type: wrong type for the element; option: not one of the options; unknown: no such visible field."
+          enum: [required, invalid, type, option, unknown, range]
+          description: "required: empty; invalid: the rule failed; type: wrong type for the element; option: not one of the options; unknown: no such visible field; range: outside the allowed ranges (rule vmid)."
         rule: { type: string, description: The rule that failed (invalid). }
+        allowed: { type: string, description: "The allowed ranges (range), e.g. 1000-1999, 5000." }
 
     ProxmoxClusterList:
       type: object

@@ -39,7 +39,11 @@ func TestCustomRules(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("elements:\n")
 	for _, r := range slices.Sorted(maps.Keys(SharedRules)) {
-		fmt.Fprintf(&src, "  %s: {type: text, rules: [%s]}\n", r, r)
+		rule := r
+		if r == "vmid" {
+			rule = "\"vmid:mac\"" // the cluster field; without data sources only the number is checked
+		}
+		fmt.Fprintf(&src, "  %s: {type: text, rules: [%s]}\n", r, rule)
 	}
 	f, err := Parse("rules", []byte(src.String()))
 	if err != nil {

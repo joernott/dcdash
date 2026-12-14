@@ -93,6 +93,9 @@ All notable changes to dcdash are listed here. The format follows
 
 - `create-guest` creates VMs without image that boot from the network, for PXE (source
   `empty` of `proxmox.guest.create`).
+- Forms: the rule `vmid:<field>` checks a VM ID against the ranges of new guests of the
+  cluster in the field and names them; `create-guest` uses it. New data source
+  `proxmox.vmids`.
 - Workflow pages: icons on Start, Definition, the editors and the way back; API tokens show
   checkboxes for their workflows.
 - Roles may have no groups: such a role is given to no user and is meant for `run_as`.

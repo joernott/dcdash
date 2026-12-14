@@ -608,6 +608,7 @@ start of dcdash refuse a form that names an unknown source or other parameters.
 | `proxmox.bridges` | `cluster`, `node` | bridges and SDN VNets of the node; with provisioning only the allowed ones |
 | `proxmox.isos` | `cluster`, `node` | ISO images on the image storages of the node (volume); only with provisioning |
 | `proxmox.ostemplates` | `cluster`, `node` | container templates on the image storages of the node (volume); only with provisioning |
+| `proxmox.vmids` | `cluster` | the ranges of VM IDs of new guests (`min-max`); only with provisioning |
 | `netbox.vlans` | | VLANs in the configured VLAN group or site (VLAN ID) |
 | `netbox.prefixes` | `vlan` | prefixes of the VLAN in the configured VRF |
 | `dns.providers` | | DNS providers |
@@ -633,9 +634,10 @@ list, otherwise the length of a text), `integer`, `numeric`, `boolean`, `accepte
 `uuid`, `alpha`, `alpha_num`, `alpha_dash`, `digits:<n>`, `in:<a>,<b>`, `not_in:...`,
 `regex:<expression>`, `not_regex:...` (without slashes; only syntax that Go and JavaScript
 share), `same:<field>`, `different:<field>`, and dcdash's own `mac`, `cidr` (a network like
-`192.0.2.0/24`) and `hostname`. A field without `required` may stay empty; its other rules
-only check a value that was entered. On a list, the rules for single values check every
-entry.
+`192.0.2.0/24`), `hostname` and `vmid:<field>` (a VM ID; dcdash also checks it against the
+ranges of new guests of the cluster in `<field>` and names them if it is outside). A field
+without `required` may stay empty; its other rules only check a value that was entered. On a
+list, the rules for single values check every entry.
 
 **Conditions** show a field only if all of them hold: `[field, value]`,
 `[field, operator, value]` with `=`, `!=`, `in`, `not_in` (with a list), or

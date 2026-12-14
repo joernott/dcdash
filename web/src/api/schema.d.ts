@@ -3397,12 +3397,14 @@ export interface components {
     FormFieldError: {
       field: string
       /**
-       * @description required: empty; invalid: the rule failed; type: wrong type for the element; option: not one of the options; unknown: no such visible field.
+       * @description required: empty; invalid: the rule failed; type: wrong type for the element; option: not one of the options; unknown: no such visible field; range: outside the allowed ranges (rule vmid).
        * @enum {string}
        */
-      code: 'required' | 'invalid' | 'type' | 'option' | 'unknown'
+      code: 'required' | 'invalid' | 'type' | 'option' | 'unknown' | 'range'
       /** @description The rule that failed (invalid). */
       rule?: string
+      /** @description The allowed ranges (range), e.g. 1000-1999, 5000. */
+      allowed?: string
     }
     ProxmoxClusterList: {
       clusters: {

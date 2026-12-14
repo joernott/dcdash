@@ -19,11 +19,15 @@ export function fieldMessages(
 /** The messages of field errors by field name. */
 export function messagesOf(
   i18n: Pick<Composer, 't'>,
-  fields: readonly { field: string; code: string; rule?: string }[],
+  fields: readonly { field: string; code: string; rule?: string; allowed?: string }[],
 ): Record<string, string> {
   const out: Record<string, string> = {}
   for (const f of fields) {
-    out[f.field] = i18n.t(`forms.errors.${f.code}`, { rule: f.rule ?? '', field: f.field })
+    out[f.field] = i18n.t(`forms.errors.${f.code}`, {
+      rule: f.rule ?? '',
+      field: f.field,
+      allowed: f.allowed ?? '',
+    })
   }
   return out
 }

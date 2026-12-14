@@ -816,3 +816,5 @@ When trying to open create-guest and delete-guest in the workflow editor, it com
 In the workflow and form editor, the Link "Workflows" should use the icon arrow-left.
 
 Please push the local commits as usual
+
+Use the vmid:cluster rule, and open the NetBox copy
