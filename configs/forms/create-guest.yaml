@@ -297,7 +297,7 @@ elements:
     description:
       en: The record is the first label of the name in this zone.
       de: Der Eintrag ist der erste Teil des Namens in dieser Zone.
-    items: {source: dns.zones, params: {provider: dnsProvider}}
+    items: {source: dns.forwardzones, params: {provider: dnsProvider}}
     conditions: [[dns, true]]
     rules: [required]
     columns: 6

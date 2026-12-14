@@ -96,8 +96,12 @@ All notable changes to dcdash are listed here. The format follows
 - Forms: the rule `vmid:<field>` checks a VM ID against the ranges of new guests of the
   cluster in the field and names them; `create-guest` uses it. New data source
   `proxmox.vmids`.
-- Workflow pages: icons on Start, Definition, the editors and the way back; API tokens show
-  checkboxes for their workflows.
+- Workflow pages: icons on Start, Definition and the editors; the way back is a button with
+  an arrow. API tokens show checkboxes for their workflows.
+- Workflow buttons in the toolbars and rows of pages (such as "Create" on the Proxmox page)
+  are icon buttons like the buttons next to them; the label is their tooltip.
+- Forms: a multiselect keeps the chosen options in its list and names them instead of
+  "1 option selected".
 - Roles may have no groups: such a role is given to no user and is meant for `run_as`.
 - Proxmox: "Create" on the page of a cluster starts the workflow `create-guest` instead of
   the creation wizard. The NetBox hints of the wizard (VLAN names, free addresses) are gone.
@@ -116,7 +120,10 @@ All notable changes to dcdash are listed here. The format follows
 - Workflow editor: workflows with forms (such as `create-guest`) opened as a JSON bundle
   and were called invalid; `GET /api/v1/workflows/{name}` returns the workflow file.
 - `create-guest` and `delete-guest`: the reverse zone of PTR records offers only reverse
-  zones (new data source `dns.reversezones`).
+  zones (new data source `dns.reversezones`), the zone of the forward record only forward
+  zones (`dns.forwardzones`); also in `onboard-hardware`.
+- Forms: rules of number fields refused every number in the browser, such as the VM ID 1002
+  of `create-guest`.
 - Proxmox: a refused VM ID or VLAN names the allowed ranges.
 - Directories: a managed container that is a critical system object, such as `CN=Users`
   on Windows, wasn't offered as the container of new users and groups, so they couldn't be

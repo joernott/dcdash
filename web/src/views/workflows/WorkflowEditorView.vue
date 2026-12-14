@@ -5,11 +5,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
-import AppIcon from '@/components/ui/AppIcon.vue'
+import BackLink from '@/components/ui/BackLink.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
@@ -222,13 +222,8 @@ onBeforeUnmount(() => clearTimeout(timer))
 
 <template>
   <div class="flex flex-col gap-6">
-    <nav :aria-label="t('workflows.breadcrumb')" class="text-sm">
-      <RouterLink
-        :to="{ name: 'workflows' }"
-        class="inline-flex items-center gap-1 text-primary underline"
-      >
-        <AppIcon name="back" />{{ t('nav.workflows') }}
-      </RouterLink>
+    <nav :aria-label="t('workflows.breadcrumb')" class="flex items-center gap-2 text-sm">
+      <BackLink :to="{ name: 'workflows' }" :label="t('nav.workflows')" />
     </nav>
     <div class="flex flex-col gap-1">
       <h1 class="text-2xl font-semibold">{{ t('workflows.editor.title') }}</h1>

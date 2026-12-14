@@ -39,6 +39,7 @@ func TestFormSources(t *testing.T) {
 		{"admin", "dns.zones", map[string]string{"provider": "nope"}, []any{}},
 		// The test provider has forward zones only.
 		{"viewer", "dns.reversezones", map[string]string{"provider": "cf"}, []any{}},
+		{"viewer", "dns.forwardzones", map[string]string{"provider": "cf"}, []any{"example.net", "example.org"}},
 	} {
 		if got := values(c.user, c.source, c.params); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s %s %v: %v, want %v", c.user, c.source, c.params, got, c.want)

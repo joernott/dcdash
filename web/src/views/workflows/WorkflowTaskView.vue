@@ -7,7 +7,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
-import AppIcon from '@/components/ui/AppIcon.vue'
+import BackLink from '@/components/ui/BackLink.vue'
 import DcForm from '@/forms/DcForm.vue'
 import { fieldMessages } from '@/forms/errors'
 import type { FormDefinition } from '@/forms/schema'
@@ -73,13 +73,8 @@ watch([id, token], () => void load(), { immediate: true })
 
 <template>
   <div class="flex max-w-2xl flex-col gap-6">
-    <nav :aria-label="t('workflows.breadcrumb')" class="flex gap-2 text-sm">
-      <RouterLink
-        :to="{ name: 'workflows' }"
-        class="inline-flex items-center gap-1 text-primary underline"
-      >
-        <AppIcon name="back" />{{ t('nav.workflows') }}
-      </RouterLink>
+    <nav :aria-label="t('workflows.breadcrumb')" class="flex items-center gap-2 text-sm">
+      <BackLink :to="{ name: 'workflows' }" :label="t('nav.workflows')" />
       <span aria-hidden="true">/</span>
       <RouterLink
         :to="{ name: 'workflow-instance', params: { id } }"

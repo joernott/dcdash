@@ -37,6 +37,8 @@ async function install(app: App, messages: RuleMessages) {
   for (const [name, check] of Object.entries(sharedRules)) {
     rules[name] = class extends Validator {
       check(value: unknown) {
+        // A number input (forceNumbers) gives numbers; the rules check their text.
+        if (typeof value === 'number') return Number.isFinite(value) && check(String(value))
         return typeof value === 'string' && check(value)
       }
     }

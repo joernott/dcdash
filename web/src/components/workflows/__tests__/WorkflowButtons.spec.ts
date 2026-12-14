@@ -76,7 +76,10 @@ describe('WorkflowButtons', () => {
     ])
     expect(w.find('[data-zone="a.example"] a').exists()).toBe(false)
     const link = w.find('[data-zone="b.example"] a')
-    expect(link.text()).toBe('Prüfen')
+    // An icon button as large as the refresh button of the toolbar; the label names it.
+    expect(link.text()).toBe('')
+    expect(link.attributes('aria-label')).toBe('Prüfen')
+    expect(link.classes()).toEqual(expect.arrayContaining(['border', 'px-4', 'py-2']))
     expect(link.find('svg[data-icon="search"]').exists()).toBe(true)
     const href = decodeURIComponent(link.attributes('href')!)
     expect(href).toContain('/workflows/check-zone/start?slot=dns.zone.toolbar')

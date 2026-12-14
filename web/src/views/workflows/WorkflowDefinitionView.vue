@@ -7,6 +7,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import BackLink from '@/components/ui/BackLink.vue'
 import WorkflowDiagram from '@/components/workflows/WorkflowDiagram.vue'
 import WorkflowTriggers from '@/components/workflows/WorkflowTriggers.vue'
 import { localized } from '@/workflows/workflows'
@@ -38,13 +39,8 @@ watch(name, () => void load(), { immediate: true })
 
 <template>
   <div class="flex flex-col gap-6">
-    <nav :aria-label="t('workflows.breadcrumb')" class="text-sm">
-      <RouterLink
-        :to="{ name: 'workflows' }"
-        class="inline-flex items-center gap-1 text-primary underline"
-      >
-        <AppIcon name="back" />{{ t('nav.workflows') }}
-      </RouterLink>
+    <nav :aria-label="t('workflows.breadcrumb')" class="flex items-center gap-2 text-sm">
+      <BackLink :to="{ name: 'workflows' }" :label="t('nav.workflows')" />
     </nav>
     <p v-if="error" role="alert" class="text-danger">{{ error }}</p>
     <template v-if="workflow">

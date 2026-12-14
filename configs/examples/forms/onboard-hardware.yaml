@@ -60,7 +60,7 @@ elements:
   dnsZone:
     type: select
     label: {en: Zone, de: Zone}
-    items: {source: dns.zones, params: {provider: dnsProvider}}
+    items: {source: dns.forwardzones, params: {provider: dnsProvider}}
     rules: [required]
     columns: 6
 

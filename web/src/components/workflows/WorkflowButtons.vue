@@ -3,11 +3,12 @@
      page of its workflow with the slot and the page's context. Nothing is shown for users
      who may start no workflow, or if no workflow has a button here. -->
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
+import { buttonClasses } from '@/components/ui/buttonClasses'
 import type { IconName } from '@/components/ui/icons'
 import { useSessionStore } from '@/stores/session'
 import { slotButtons, startQuery, type SlotContext, type WorkflowButton } from '@/workflows/buttons'
@@ -19,6 +20,11 @@ const props = defineProps<{ at: string; context: SlotContext }>()
 const { locale } = useI18n()
 const session = useSessionStore()
 const buttons = ref<WorkflowButton[]>([])
+// Buttons look like the icon buttons next to them (task 28.8.8): as large as the refresh
+// button in a toolbar, small in the actions of a row. With an icon they show only the icon.
+const classes = computed(() =>
+  buttonClasses('secondary', props.at.endsWith('.toolbar') ? 'md' : 'sm'),
+)
 
 watch(
   () => [props.at, JSON.stringify(props.context), session.canAny('workflow', 'operate')] as const,
@@ -47,11 +53,12 @@ watch(
         params: { name: b.workflow },
         query: startQuery(at, context),
       }"
-      class="link-button inline-flex items-center gap-1"
-      :title="localized(b.title, locale, b.workflow)"
+      :class="classes"
+      :title="localized(b.title ?? b.label, locale, b.workflow)"
+      :aria-label="b.icon ? localized(b.label, locale, b.workflow) : undefined"
     >
       <AppIcon v-if="b.icon" :name="b.icon as IconName" />
-      {{ localized(b.label, locale, b.workflow) }}
+      <template v-else>{{ localized(b.label, locale, b.workflow) }}</template>
     </RouterLink>
   </span>
 </template>

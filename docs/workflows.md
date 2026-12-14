@@ -166,7 +166,9 @@ from a slot whose button the workflow doesn't have or that isn't shown for the c
 
 `when` sees `context` and `starter` (`username`, `displayName`); a condition that fails at
 run time hides the button. dcdash checks the slots, icons and conditions when it loads the
-file (and `dcdash workflow validate`).
+file (and `dcdash workflow validate`). A button with an icon shows only the icon, its label
+is the tooltip; in a toolbar it is as large as the other buttons there, in the actions of
+a row as small as theirs.
 
 | Slot | Place | Context |
 |---|---|---|
@@ -614,6 +616,7 @@ start of dcdash refuse a form that names an unknown source or other parameters.
 | `dns.providers` | | DNS providers |
 | `dns.zones` | `provider` | zones of the provider |
 | `dns.reversezones` | `provider` | reverse zones of the provider (`in-addr.arpa`, `ip6.arpa`), for PTR records |
+| `dns.forwardzones` | `provider` | forward zones of the provider (all but the reverse zones), for A, AAAA and CNAME records |
 | `dhcp.servers` | | DHCP servers |
 | `dhcp.subnets` | `server` | subnets of the server (subnet ID) |
 | `directories` | | directories |

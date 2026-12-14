@@ -818,3 +818,10 @@ In the workflow and form editor, the Link "Workflows" should use the icon arrow-
 Please push the local commits as usual
 
 Use the vmid:cluster rule, and open the NetBox copy
+
+Findings: 
+- On the Proxmox page, the create button does not have the same height/layout as the refresh button next to it. It also shows the word "Create" next to the symbol. Please use the same layout as the other button 
+- When creating a VM:
+  - the reverse zone is now selectable for the forward DNS entry. The field should only show forward zones
+  - When associating a VM with a project, the dropdown field shows "Ein Element ausgewählt" afterwards and the dropdown list is empty
+  - Entering 1002 as ID fails, even though it is in the range suggested by the red text "ID (optional) muss eine VM-ID von 100 bis 999999999 sein."- The link in the top left of sub forms show arrows and text. This should be replaced by just a button with the symbol in it and the button should be styled similarly to other buttons
