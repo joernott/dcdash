@@ -582,7 +582,7 @@ func (f *Form) check(e *Element, p *problems) {
 	}
 	e.rules = rules
 	for _, r := range rules {
-		if (r.Name == "same" || r.Name == "different") && !f.isField(r.Args[0], e) {
+		if (r.Name == "same" || r.Name == "different" || r.Name == "vmid") && !f.isField(r.Args[0], e) {
 			p.add(e, "rules: %s: %s is not another field of the form", r.Name, r.Args[0])
 		}
 	}

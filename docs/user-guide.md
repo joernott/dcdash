@@ -105,16 +105,19 @@ cluster, choose it at the top.
 - **Node shell:** a root shell on a node, with the "Shell" button on the node's tile. It
   requires administrator rights on the node. The tile also has UI and SSH buttons for the
   node (`node_links` in the configuration, or the endpoint named after the node).
-- **Create:** if your administrator allows it for the cluster, "Create" starts the workflow
-  "Create a guest" with a form for a virtual machine from a template, a virtual machine from
-  an ISO image, or a container. You choose the name, the resources, one or two network
+- **Create:** if your administrator allows it for the cluster, the "Create" button (a plus)
+  starts the workflow "Create a guest" with a form for a virtual machine from a template, a
+  virtual machine from an ISO image, a virtual machine without image that boots from the
+  network, or a container. You choose the name, the resources, one or two network
   devices and, for templates and containers, the login (password or SSH keys) and IP
   settings. Leave the ID empty to get the next free one. The form can also add a DHCP
   reservation and DNS records. After "Start", the page of the workflow instance shows the
   progress of each step; it continues if you close the page. If the reservation, a record or
   the start fails, the workflow deletes what it has created.
 - **Delete:** on the guest's page, for stopped guests. You type the name to confirm. The
-  guest and its disks are deleted; this can't be undone.
+  guest and its disks are deleted; this can't be undone. If your administrator set up a
+  workflow for deleting guests, the button starts it instead, for example to delete the DNS
+  records and DHCP reservations of the guest as well.
 - **Hardware:** on the page of a VM, change its options (for example memory, cores, boot
   order, guest agent), add, grow, detach, attach and delete disks, and add, change and remove
   network devices, if you may change the VM. Changes Proxmox can't apply to a running VM are
@@ -305,6 +308,15 @@ browser, **My open tasks** at the top of the Workflows page lists every form tha
 you; it only appears while there is one. The options of a selection are the objects you may
 see, and a selection that depends on another field (the ports of the chosen switch) loads
 its options again when you change that field.
+
+If you design workflows (permission `workflow:*:definition:read`), the Workflows page links
+to the **Workflow editor** and the **Form editor**. Both show the file on the left and the
+result on the right: the diagram of the workflow, or the form as users will see it. dcdash
+checks the file while you type and marks problems at their lines. In the workflow editor,
+the buttons above the file insert elements and triggers through a dialog, and choosing an
+element in the diagram opens its dialog again. Nothing is saved on the server: download or
+copy the file and give it to the administrator for the workflow or forms directory. See
+[workflows.md](workflows.md#workflow-editor).
 
 ## Administration
 

@@ -22,11 +22,21 @@ import { localized } from '@/workflows/workflows'
  * readers get the list; the drawing is an image.
  */
 const props = withDefaults(
-  defineProps<{ diagram: Diagram; states?: Map<string, ElementState> }>(),
+  defineProps<{
+    diagram: Diagram
+    states?: Map<string, ElementState>
+    /** The elements can be chosen (the workflow editor, task 28.5). */
+    selectable?: boolean
+    /** The marked element. */
+    selected?: string
+  }>(),
   {
     states: undefined,
+    selectable: false,
+    selected: '',
   },
 )
+const emit = defineEmits<{ select: [id: string] }>()
 const { t, locale } = useI18n()
 const uid = useId()
 
@@ -50,6 +60,7 @@ function stateOf(id: string): ElementState {
 }
 /** The stroke of an element by its state. */
 function stroke(id: string): string {
+  if (props.selected && id === props.selected) return 'stroke-primary'
   switch (stateOf(id)) {
     case 'active':
       return 'stroke-primary'
@@ -64,6 +75,7 @@ function stroke(id: string): string {
   }
 }
 function strokeWidth(p: PlacedNode): number {
+  if (props.selected && p.node.id === props.selected) return 3
   const s = stateOf(p.node.id)
   if (s === 'active' || s === 'incident') return 3
   return p.node.type === 'endEvent' ? 3 : 1.5
@@ -127,6 +139,15 @@ function fit() {
   if (!b || !l.width) return
   scale.value = Math.max(0.2, Math.min(1, Math.floor(((b.clientWidth - 4) / l.width) * 100) / 100))
 }
+function choose(id: string) {
+  if (props.selectable) emit('select', id)
+}
+function onKey(ev: KeyboardEvent, id: string) {
+  if (ev.key !== 'Enter' && ev.key !== ' ') return
+  ev.preventDefault()
+  choose(id)
+}
+
 /** The points of a gateway's diamond. */
 const diamond = `0,${-GATEWAY_R} ${GATEWAY_R},0 0,${GATEWAY_R} ${-GATEWAY_R},0`
 </script>
@@ -172,9 +193,11 @@ const diamond = `0,${-GATEWAY_R} ${GATEWAY_R},0 0,${GATEWAY_R} ${-GATEWAY_R},0`
         :width="layout.width * scale"
         :height="layout.height * scale"
         :viewBox="`0 0 ${layout.width} ${layout.height}`"
-        role="img"
+        :role="selectable ? 'group' : 'img'"
         data-drawing
-        :aria-label="t('workflows.diagram.label')"
+        :aria-label="
+          t(selectable ? 'workflows.diagram.labelSelectable' : 'workflows.diagram.label')
+        "
         class="block text-xs select-none"
       >
         <defs>
@@ -213,6 +236,16 @@ const diamond = `0,${-GATEWAY_R} ${GATEWAY_R},0 0,${GATEWAY_R} ${-GATEWAY_R},0`
           :transform="`translate(${p.x},${p.y})`"
           :data-element="p.node.id"
           :data-state="stateOf(p.node.id) || undefined"
+          :data-selected="selected === p.node.id || undefined"
+          :role="selectable ? 'button' : undefined"
+          :tabindex="selectable ? 0 : undefined"
+          :aria-label="selectable ? tooltip(p.node) : undefined"
+          :aria-pressed="selectable ? selected === p.node.id : undefined"
+          :class="
+            selectable ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-focus' : ''
+          "
+          @click="choose(p.node.id)"
+          @keydown="onKey($event, p.node.id)"
         >
           <title>{{ tooltip(p.node) }}</title>
           <template v-if="p.shape === 'task'">
@@ -309,7 +342,16 @@ const diamond = `0,${-GATEWAY_R} ${GATEWAY_R},0 0,${GATEWAY_R} ${-GATEWAY_R},0`
       :caption="t('workflows.diagram.list')"
     >
       <template #cell-element="{ row }">
-        <span>{{ name((row as Row).n) }}</span>
+        <button
+          v-if="selectable"
+          type="button"
+          class="text-left text-primary underline focus-visible:outline-2 focus-visible:outline-focus"
+          :aria-pressed="selected === (row as Row).n.id"
+          @click="choose((row as Row).n.id)"
+        >
+          {{ name((row as Row).n) }}
+        </button>
+        <span v-else>{{ name((row as Row).n) }}</span>
         <span
           v-if="name((row as Row).n) !== (row as Row).n.id"
           class="ml-2 font-mono text-xs text-fg-muted"

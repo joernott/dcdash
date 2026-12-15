@@ -60,5 +60,13 @@
   { "rule": "ipv6", "value": "1:2:3:4:5:6:7:8:9", "valid": false },
   { "rule": "ip", "value": "192.0.2.1", "valid": true },
   { "rule": "ip", "value": "2001:db8::1", "valid": true },
-  { "rule": "ip", "value": "example.net", "valid": false }
+  { "rule": "ip", "value": "example.net", "valid": false },
+  { "rule": "vmid", "value": "100", "valid": true },
+  { "rule": "vmid", "value": "1001", "valid": true },
+  { "rule": "vmid", "value": "999999999", "valid": true },
+  { "rule": "vmid", "value": "99", "valid": false },
+  { "rule": "vmid", "value": "1000000000", "valid": false },
+  { "rule": "vmid", "value": "-5", "valid": false },
+  { "rule": "vmid", "value": "12.5", "valid": false },
+  { "rule": "vmid", "value": "abc", "valid": false }
 ]

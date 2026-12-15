@@ -29,6 +29,8 @@ func FormSourceSpecs() []formsource.Spec {
 			Description: "ISO images on the image storages of a node (value: volume); only with provisioning"},
 		{Name: "proxmox.ostemplates", Params: []string{"cluster", "node"},
 			Description: "Container templates on the image storages of a node (value: volume); only with provisioning"},
+		{Name: "proxmox.vmids", Params: []string{"cluster"},
+			Description: "The ranges of VM IDs of new guests (value: min-max, e.g. 1000-1999); only with provisioning"},
 	}
 }
 
@@ -41,6 +43,7 @@ func (s *Service) FormSources() []formsource.Source {
 		formsource.Bind(specs, "proxmox.templates", s.sourceTemplates),
 		formsource.Bind(specs, "proxmox.storages", s.sourceStorages),
 		formsource.Bind(specs, "proxmox.bridges", s.sourceBridges),
+		formsource.Bind(specs, "proxmox.vmids", s.sourceVMIDs),
 		formsource.Bind(specs, "proxmox.isos", func(ctx context.Context, subj *rbac.Subject, params map[string]string) ([]formsource.Option, error) {
 			return s.sourceVolumes(ctx, subj, params, "iso")
 		}),
@@ -192,5 +195,28 @@ func (s *Service) sourceVolumes(ctx context.Context, subj *rbac.Subject, params 
 		}
 	}
 	slices.SortFunc(out, func(a, b formsource.Option) int { return cmp.Compare(a.Label, b.Label) })
+	return out, nil
+}
+
+// sourceVMIDs offers the ranges of VM IDs that new guests of the cluster may have, as
+// "min-max"; the rule vmid of forms checks an ID against them (task 28.8.7). Without a
+// range in the configuration every ID from 100 is allowed.
+func (s *Service) sourceVMIDs(_ context.Context, subj *rbac.Subject, params map[string]string) ([]formsource.Option, error) {
+	c, err := s.actionCluster(subj, params["cluster"])
+	if err != nil {
+		return nil, nil //nolint:nilerr // an unknown cluster has no options
+	}
+	p, on := c.Provisioning()
+	if !on {
+		return nil, nil
+	}
+	ranges := p.VMIDs.Strings()
+	if len(ranges) == 0 {
+		ranges = []string{"100-999999999"}
+	}
+	out := make([]formsource.Option, 0, len(ranges))
+	for _, r := range ranges {
+		out = append(out, formsource.Option{Value: r, Label: r})
+	}
 	return out, nil
 }

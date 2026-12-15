@@ -138,6 +138,34 @@ describe('DcForm', () => {
     w.unmount()
   })
 
+  // A number input gives Vueform numbers: the rules check them too (task 28.8.8, 1002 was
+  // refused as a VM ID).
+  it('checks the rules of number inputs', async () => {
+    const numberForm: FormDefinition = {
+      elements: {
+        cluster: { type: 'text', label: 'Cluster' },
+        vmid: {
+          type: 'text',
+          'input-type': 'number',
+          label: 'ID',
+          rules: ['integer', 'vmid:cluster'],
+        },
+      },
+    }
+    const w = mountWith(DcForm, {
+      props: { form: numberForm, submitLabel: 'Save' },
+      attachTo: document.body,
+    })
+    await ready(w)
+    await fill(w, 'vmid', '1')
+    await submit(w)
+    expect(w.emitted('submit')).toBeUndefined()
+    await fill(w, 'vmid', '1002')
+    await submit(w)
+    expect(w.emitted('submit')?.[0]?.[0]).toMatchObject({ vmid: 1002 })
+    w.unmount()
+  })
+
   // The cases of the shared rules (internal/workflow/form/testdata/rules.json) also run in
   // Go: here they go through Vueform, as a user enters them (task 25.9).
   it('checks the shared rules in Vueform like the server', async () => {
@@ -146,7 +174,9 @@ describe('DcForm', () => {
     ) as { rule: string; value: string; valid: boolean }[]
     const rules = [...new Set(cases.map((c) => c.rule))]
     const ruleForm: FormDefinition = {
-      elements: Object.fromEntries(rules.map((r) => [r, { type: 'text', label: r, rules: [r] }])),
+      elements: Object.fromEntries(
+        rules.map((r) => [r, { type: 'text', label: r, rules: [r === 'vmid' ? 'vmid:mac' : r] }]),
+      ),
     }
     const w = mountWith(DcForm, {
       props: { form: ruleForm, submitLabel: 'Save' },

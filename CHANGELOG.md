@@ -6,6 +6,8 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-15
+
 ### Added
 
 - Workflows: processes in a subset of BPMN, as YAML or JSON files in `workflows.dir`, that
@@ -34,8 +36,17 @@ All notable changes to dcdash are listed here. The format follows
   and aliases. A selection that depends on another field loads its options again when that
   field changes. API: `GET /api/v1/form-sources/{source}`.
 - Start forms replace the form generated from the input schema.
-- Form preview for designers (`workflow:*:definition:read`): shows a form file with live data
-  sources and checks values on the server.
+- Form editor for designers (`workflow:*:definition:read`): the form file in a code editor,
+  checked while typing with the problems at their lines, next to the form with live data
+  sources; checks entered values on the server. New, open a loaded form, download, copy.
+- Workflow editor for designers (`workflow:*:definition:read`): the file in a code editor
+  next to its diagram, checked while typing against the published schema and the checks of
+  the loader. Buttons insert elements and triggers through dialogs with their properties
+  (actions with their fields, forms, flows, ...); choosing an element in the diagram selects
+  its text and opens its dialog. New, open a loaded workflow, download, copy; nothing is
+  stored on the server. API: `POST /api/v1/workflow-editor/check`,
+  `GET /api/v1/workflow-editor/catalog` and `GET /api/v1/workflow-editor/forms/{name}`.
+  Uses CodeMirror 6 (MIT) and yaml (ISC).
 - Buttons on pages: a workflow's `ui` entries put a button with label, icon and condition into
   named slots of the Proxmox, DNS, DHCP, NetBox, switch, firewall, directory and project
   pages; the button starts the workflow with the context of the page. API:
@@ -82,18 +93,51 @@ All notable changes to dcdash are listed here. The format follows
 
 ### Changed
 
+- `create-guest` creates VMs without image that boot from the network, for PXE (source
+  `empty` of `proxmox.guest.create`).
+- Forms: the rule `vmid:<field>` checks a VM ID against the ranges of new guests of the
+  cluster in the field and names them; `create-guest` uses it. New data source
+  `proxmox.vmids`.
+- Workflow pages: icons on Start, Definition and the editors. API tokens show checkboxes for
+  their workflows.
+- Workflow buttons in the toolbars and rows of pages (such as "Create" on the Proxmox page)
+  are icon buttons as large as the buttons next to them; the label is their tooltip.
+- All links back to a page (Proxmox guest and console, DNS zone, project, directories,
+  firewalls, switches, workflows) are buttons with an arrow.
+- A workflow in the new slot `proxmox.guest.delete` takes over the Delete button of a guest:
+  red and enabled only for a stopped guest, it starts the workflow. The example
+  `delete-guest` uses it.
+- Forms: a multiselect keeps the chosen options in its list and names them instead of
+  "1 option selected".
 - Roles may have no groups: such a role is given to no user and is meant for `run_as`.
 - Proxmox: "Create" on the page of a cluster starts the workflow `create-guest` instead of
   the creation wizard. The NetBox hints of the wizard (VLAN names, free addresses) are gone.
-- Dependencies: lego 5.10.2, vue-i18n 11.4.29, vue-router 5.7.1; for development and tests
-  Playwright 1.66, ESLint 10.17 and jsdom 31.2. TypeScript stays at 6.0; the major update
-  to 7.0 is left for a later release.
+- Dependencies: lego 5.10.3, klauspost/compress 1.21.0, vue-i18n 11.5.1, vue-router 5.7.1,
+  Vite 8.4.3, CodeMirror YAML 6.1.4; for development and tests Playwright 1.66, ESLint 10.17,
+  oxlint 1.98, Prettier 3.10.3 and jsdom 31.3. TypeScript stays at 6.0; the major update to
+  7.0 is left for a later release.
 
 ### Removed
 
 - Proxmox: the creation wizard and its API, `POST /api/v1/proxmox/clusters/{cluster}/guests`
   and `GET /api/v1/proxmox/clusters/{cluster}/jobs/{id}`; use the workflow `create-guest` or
   the action `proxmox.guest.create`. The action's output has no `jobId` any more.
+
+### Fixed
+
+- Workflow editor: workflows with forms (such as `create-guest`) opened as a JSON bundle
+  and were called invalid; `GET /api/v1/workflows/{name}` returns the workflow file.
+- `create-guest` and `delete-guest`: the reverse zone of PTR records offers only reverse
+  zones (new data source `dns.reversezones`), the zone of the forward record only forward
+  zones (`dns.forwardzones`); also in `onboard-hardware`.
+- Forms: rules of number fields refused every number in the browser, such as the VM ID 1002
+  of `create-guest`.
+- Proxmox: a refused VM ID or VLAN names the allowed ranges.
+- Directories: a managed container that is a critical system object, such as `CN=Users`
+  on Windows, wasn't offered as the container of new users and groups, so they couldn't be
+  created there. The create dialogs now say so when no container is available.
+- Documentation: the example condition of a NetBox webhook used `payload.model`, which
+  NetBox 4.x doesn't send; it is `payload.object_type == "virtualization.virtualmachine"`.
 
 ## [0.10.0] - 2026-12-10
 
@@ -540,7 +584,8 @@ TOTP, roles and an audit log.
   [docs/security.md](https://github.com/joernott/dcdash/blob/v0.1.0/docs/security.md#security-review) for the results and the known
   limitations.
 
-[Unreleased]: https://github.com/joernott/dcdash/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/joernott/dcdash/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/joernott/dcdash/releases/tag/v0.11.0
 [0.10.0]: https://github.com/joernott/dcdash/releases/tag/v0.10.0
 [0.9.0]: https://github.com/joernott/dcdash/releases/tag/v0.9.0
 [0.8.0]: https://github.com/joernott/dcdash/releases/tag/v0.8.0

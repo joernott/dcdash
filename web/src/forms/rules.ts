@@ -74,8 +74,16 @@ export function isUrl(value: string): boolean {
   }
 }
 
+/** A VM ID that Proxmox allows; the server also checks the range of the cluster (rule vmid:cluster). */
+export function isVmid(value: string): boolean {
+  const s = value.trim()
+  if (!/^\d+$/.test(s)) return false
+  const n = Number(s)
+  return n >= 100 && n <= 999999999
+}
+
 /** dcdash's own rules, with messages of their own. */
-export const customRules = { mac: isMac, cidr: isCidr, hostname: isHostname } as const
+export const customRules = { mac: isMac, cidr: isCidr, hostname: isHostname, vmid: isVmid } as const
 export type CustomRule = keyof typeof customRules
 
 /** All rules dcdash implements itself: its own, and those that replace Vueform's. */

@@ -373,6 +373,9 @@ defineExpose({ load })
       <form id="dir-user" class="flex flex-col gap-3" @submit.prevent="save">
         <template v-if="!editing">
           <BaseSelect v-model="form.ou" :label="t('directories.container')" :options="containers" />
+          <p v-if="!containers.length" class="-mt-2 text-sm text-danger" role="alert">
+            {{ t('directories.noContainers') }}
+          </p>
           <BaseInput
             v-model="form.name"
             :label="t('directories.users.name')"

@@ -38,6 +38,12 @@ The dependency tree of the switches is laid out with
 [d3-hierarchy](https://github.com/d3/d3-hierarchy) (`d3-hierarchy`), licensed under the ISC
 license.
 
+## CodeMirror and yaml
+
+The workflow and form editors use [CodeMirror 6](https://codemirror.net/) (`codemirror`,
+`@codemirror/*`, `@lezer/highlight`), licensed under the MIT license, and the YAML library
+[yaml](https://github.com/eemeli/yaml), licensed under the ISC license.
+
 ## Vueform
 
 The forms of workflows are rendered with [Vueform](https://github.com/vueform/vueform)

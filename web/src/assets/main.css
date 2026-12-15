@@ -42,6 +42,10 @@
   --dc-success: #15803d;
   --dc-warning: #a16207;
   --dc-focus: #2563eb;
+  /* Syntax colors of the code editor; each reaches 4.5:1 on --dc-surface. */
+  --dc-code-key: #1d4ed8;
+  --dc-code-string: #15803d;
+  --dc-code-number: #7e22ce;
   /* Colors of the systems (overview tiles, DNS zones): text and lines; the background is a
      tint of their base color (--dc-sys-*-base, --dc-sys-tint). Each reaches 4.5:1 on its tint (systems.spec.ts).
      DNS has one color for all server types. */
@@ -81,6 +85,9 @@
   --dc-success: #4ade80;
   --dc-warning: #facc15;
   --dc-focus: #93c5fd;
+  --dc-code-key: #93c5fd;
+  --dc-code-string: #86efac;
+  --dc-code-number: #d8b4fe;
   --dc-sys-tint: 15%;
   --dc-sys-tint-alt: 7%;
   --dc-sys-proxmox: #f102f2;

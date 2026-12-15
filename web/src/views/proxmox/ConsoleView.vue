@@ -7,6 +7,7 @@ import { useRoute } from 'vue-router'
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import AppIcon from '@/components/ui/AppIcon.vue'
+import BackLink from '@/components/ui/BackLink.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
@@ -272,22 +273,21 @@ onBeforeUnmount(() => cleanup?.())
 
 <template>
   <div class="flex h-full flex-col gap-4">
-    <nav :aria-label="t('proxmox.breadcrumb')" class="text-sm">
-      <RouterLink :to="{ name: 'proxmox', params: { cluster } }" class="text-primary underline">
-        {{ t('nav.proxmox') }} · {{ cluster }}
-      </RouterLink>
-      <template v-if="!node">
-        ›
-        <RouterLink
-          :to="{
-            name: 'proxmox-guest',
-            params: { cluster, type: route.params.type, vmid: route.params.vmid },
-          }"
-          class="text-primary underline"
-        >
-          {{ route.params.type }}/{{ route.params.vmid }}
-        </RouterLink>
-      </template>
+    <!-- Back to the page the console was opened from: the guest, or the cluster (node shell). -->
+    <nav :aria-label="t('proxmox.breadcrumb')" class="flex items-center gap-2">
+      <BackLink
+        v-if="!node"
+        :to="{
+          name: 'proxmox-guest',
+          params: { cluster, type: route.params.type, vmid: route.params.vmid },
+        }"
+        :label="`${cluster} › ${route.params.type}/${route.params.vmid}`"
+      />
+      <BackLink
+        v-else
+        :to="{ name: 'proxmox', params: { cluster } }"
+        :label="`${t('nav.proxmox')} · ${cluster}`"
+      />
     </nav>
 
     <div class="flex flex-wrap items-center justify-between gap-3">

@@ -146,7 +146,7 @@ async function choose(page: Page, label: string, option: string | RegExp) {
   await page.getByRole('option', { name: option }).first().click()
 }
 
-test('workflows: start form, user task with data sources, form preview', async ({ page }) => {
+test('workflows: start form, user task with data sources, form editor', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('User name').fill('bob')
   await page.getByLabel(/^Password$/).fill('bob-test-only')
@@ -203,15 +203,50 @@ test('workflows: start form, user task with data sources, form preview', async (
   await expect(page.getByText('"zone": "example.net"')).toBeVisible()
   await page.screenshot({ path: '../.e2e/screenshots/workflow-forms.png', fullPage: true })
 
-  // Designers preview a form and check values on the server.
+  // Designers write a form in the form editor and check values on the server (task 28.6).
   await page.goto('/workflows')
-  await page.getByRole('link', { name: 'Form preview' }).click()
-  await expect(page.getByRole('heading', { name: 'Form preview', level: 1 })).toBeVisible()
-  await page.getByRole('button', { name: 'Show' }).click()
-  await expect(page.getByLabel('Name', { exact: true })).toBeVisible({ timeout: 15_000 })
-  await page.getByLabel('Name', { exact: true }).fill('web1')
+  await page.getByRole('link', { name: 'Form editor' }).click()
+  await expect(page.getByRole('heading', { name: 'Form editor', level: 1 })).toBeVisible()
+  await expect(page.getByLabel('Host name', { exact: true })).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('[data-check-status]')).toHaveText('The file is valid.')
+  await page.getByLabel('Host name', { exact: true }).fill('web1')
   await page.getByRole('button', { name: 'Check' }).click()
-  await expect(page.getByRole('status')).toContainText('The values are valid.')
-  await expect(page.getByRole('status')).toContainText('"name": "web1"')
-  await expectAccessible(page, 'Form preview')
+  await expect(page.locator('[data-checked]')).toContainText('The values are valid.')
+  await expect(page.locator('[data-checked]')).toContainText('"host": "web1"')
+  await expectAccessible(page, 'Form editor')
+})
+
+test('workflows: designers edit a workflow in the workflow editor', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('User name').fill('bob')
+  await page.getByLabel(/^Password$/).fill('bob-test-only')
+  await page.getByRole('button', { name: 'Log in' }).click()
+  await expect(page.getByRole('heading', { name: /Welcome/ })).toBeVisible()
+  await page.goto('/workflows')
+  await page.getByRole('link', { name: 'Workflow editor' }).click()
+  await expect(page.getByRole('heading', { name: 'Workflow editor', level: 1 })).toBeVisible()
+  // The server checks the draft against the schema and draws its diagram.
+  await expect(page.locator('[data-check-status]')).toHaveText('The file is valid.')
+  await expect(page.locator('svg[data-drawing] [data-element]')).toHaveCount(2)
+
+  // An element of the diagram opens its dialog; Apply writes it into the text.
+  await page.locator('[data-element="end"]').click()
+  const dialog = page.getByRole('dialog', { name: 'Edit: End event' })
+  await expect(dialog).toBeVisible()
+  await dialog.getByLabel('Name (English)').fill('Done')
+  await expectAccessible(page, 'Workflow editor dialog')
+  await dialog.getByRole('button', { name: 'Apply' }).click()
+  await expect(page.locator('.cm-content')).toContainText('{id: end, type: endEvent, name: Done}')
+  await expect(page.locator('[data-check-status]')).toHaveText('The file is valid.')
+
+  // A service task with an unknown action is reported with its line.
+  await page.getByRole('button', { name: 'Service task' }).click()
+  const insert = page.getByRole('dialog', { name: 'New: Service task' })
+  await insert.getByLabel('Action').selectOption({ index: 1 })
+  await insert.getByLabel('Next elements').fill('missing')
+  await insert.getByRole('button', { name: 'Insert' }).click()
+  await expect(page.locator('[data-check-status]')).toHaveText(/problem/)
+  await expect(page.getByText('missing')).not.toHaveCount(0)
+  await page.screenshot({ path: '../.e2e/screenshots/workflow-editor.png', fullPage: true })
+  await expectAccessible(page, 'Workflow editor')
 })

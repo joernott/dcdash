@@ -61,18 +61,24 @@ type Container struct {
 }
 
 // Containers returns the managed organizational units and containers (CN=Users, ...),
-// sorted by DN from the domain down.
+// sorted by DN from the domain down. Every entry of managed_ous is a container itself,
+// whatever its class: CN=Users and CN=Computers are critical system objects on Windows,
+// which the filter for the containers below it leaves out.
 func (c *Client) Containers(ctx context.Context) ([]Container, error) {
 	var out []Container
 	err := c.with(ctx, func(conn *ldap.Conn) error {
 		for _, ou := range c.cfg.ManagedOUs {
+			base, _, err := search(ctx, conn, ou, ldap.ScopeBaseObject, "(objectClass=*)", []string{"ou", "cn", "dc"}, 0)
+			if err != nil {
+				return err
+			}
 			entries, _, err := search(ctx, conn, ou, ldap.ScopeWholeSubtree,
-				"(|(objectClass=organizationalUnit)(&(objectClass=container)(!(isCriticalSystemObject=TRUE))(|(cn=Users)(cn=Computers)))(objectClass=domainDNS))",
+				"(|(objectClass=organizationalUnit)(&(objectClass=container)(|(cn=Users)(cn=Computers)))(objectClass=domainDNS))",
 				[]string{"ou", "cn", "dc"}, 0)
 			if err != nil {
 				return err
 			}
-			for _, e := range entries {
+			for _, e := range append(base, entries...) {
 				if strings.Contains(strings.ToLower(e.DN), "dc=domaindnszones") || strings.Contains(strings.ToLower(e.DN), "dc=forestdnszones") {
 					continue
 				}

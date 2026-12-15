@@ -284,3 +284,25 @@ again, so it belongs to the service task:
   event can catch. `timeout` and `retries` of the task still apply to each run of the action.
 - Only actions marked idempotent can be polled; the loader checks it (24.5).
 - A timer event only waits (`wait`).
+
+## Amendment: workflow editor (Sprint 28, 2026-12-12)
+
+Designers asked for a graphical editor. dcdash gets a workflow editor that keeps the files as
+the source (decision W1 stands):
+
+- **A design tool, no storage.** The editor shows the YAML on the left and the diagram on the
+  right; it validates, and the result is downloaded or copied into `workflows.dir`. Saving
+  through dcdash would need versioning, permissions for writing files, an audit of changes
+  and conflict handling with deployments that manage the directory (configuration
+  management, Git); the files remain the only source, as before.
+- **Text first.** The text is the model: the element palette and the dialogs write YAML into
+  the text, and choosing an element in the diagram selects its text. There is no separate
+  graph model that could drift from the file. A replaced element loses comments inside it.
+- **One check.** `POST /api/v1/workflow-editor/check` runs the published JSON schema and the
+  checks of the loader on the draft (with the loaded workflows for called workflows) and
+  returns the problems with lines and the diagram of W6, so that the editor reports exactly
+  what loading the file would report.
+- **Permissions.** The editor, its check and its catalog need `workflow:*:definition:read`;
+  they change nothing and aren't audited.
+- **Dependencies.** CodeMirror 6 (MIT) as the code editor and `yaml` (ISC) to find the
+  elements in the text; both are bundled and loaded only with the editors.

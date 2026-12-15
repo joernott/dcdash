@@ -31,7 +31,7 @@ input:
     cluster: {type: string}
 triggers:
   - webhook: netbox
-    when: 'payload.event == "created" and payload.model == "virtualmachine"'
+    when: 'payload.event == "created" and payload.object_type == "virtualization.virtualmachine"'
     input: {name: "${payload.data.name}", id: "${payload.data.id}", cluster: "${payload.data.cluster?.name ?? ''}"}
 elements:
   - {id: start, type: startEvent, next: work}
@@ -122,7 +122,7 @@ func TestWebhook(t *testing.T) {
 		return res.StatusCode, out.Error.Code, out.WebhookResult
 	}
 
-	created := []byte(`{"event": "created", "model": "virtualmachine", "data": {"id": 42, "name": "vm1"}}`)
+	created := []byte(`{"event": "created", "object_type": "virtualization.virtualmachine", "data": {"id": 42, "name": "vm1"}}`)
 	status, _, res := post("netbox", created, "X-Hook-Signature", hmacHex(false, created))
 	if status != http.StatusAccepted || len(res.Started) != 2 || len(res.Failed) != 0 {
 		t.Fatalf("created: %d %+v", status, res)
@@ -143,13 +143,13 @@ func TestWebhook(t *testing.T) {
 	}
 
 	// The condition doesn't hold: only the workflow without a condition starts.
-	updated := []byte(`{"event": "updated", "model": "virtualmachine", "data": {"id": 42, "name": "vm1"}}`)
+	updated := []byte(`{"event": "updated", "object_type": "virtualization.virtualmachine", "data": {"id": 42, "name": "vm1"}}`)
 	if status, _, res := post("netbox", updated, "X-Hook-Signature", hmacHex(false, updated)); status != http.StatusAccepted ||
 		len(res.Started) != 1 || res.Started[0].Workflow != "all" {
 		t.Errorf("updated: %d %+v", status, res)
 	}
 	// Input that the input schema refuses.
-	noName := []byte(`{"event": "created", "model": "virtualmachine", "data": {"id": 43}}`)
+	noName := []byte(`{"event": "created", "object_type": "virtualization.virtualmachine", "data": {"id": 43}}`)
 	if status, _, res := post("netbox", noName, "X-Hook-Signature", hmacHex(false, noName)); status != http.StatusAccepted ||
 		len(res.Failed) != 1 || res.Failed[0].Workflow != "hooked" {
 		t.Errorf("bad input: %d %+v", status, res)

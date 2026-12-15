@@ -2,12 +2,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink } from 'vue-router'
 
 import { api, unwrap } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import TopologyGraph from '@/components/switches/TopologyGraph.vue'
 import TopologyNode from '@/components/switches/TopologyNode.vue'
+import BackLink from '@/components/ui/BackLink.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import IconButton from '@/components/ui/IconButton.vue'
@@ -75,11 +75,7 @@ onMounted(load)
 
 <template>
   <div class="flex flex-col gap-6">
-    <RouterLink
-      :to="{ name: 'switches' }"
-      class="-mb-4 self-start text-sm text-primary hover:underline"
-      >← {{ t('switches.back') }}</RouterLink
-    >
+    <BackLink :to="{ name: 'switches' }" :label="t('switches.back')" class="-mb-2 self-start" />
     <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <h1 class="text-2xl font-semibold sm:pt-7">{{ t('switches.tree.title') }}</h1>
       <form class="flex flex-wrap items-start gap-3" role="search" @submit.prevent>

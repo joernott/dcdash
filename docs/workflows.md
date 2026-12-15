@@ -62,7 +62,7 @@ Who may do what (see [permissions.md](permissions.md#workflows)):
 
 | Permission | Allows |
 |---|---|
-| `workflow:<name>:definition:read` | Seeing the workflow and its file; `workflow:*:definition:read` also opens the form preview |
+| `workflow:<name>:definition:read` | Seeing the workflow and its file; `workflow:*:definition:read` also opens the workflow and form editors |
 | `workflow:<name>:instance:operate` | Starting it; seeing, retrying and canceling one's own instances |
 | `workflow:<name>:instance:admin` | Seeing, retrying and canceling the instances of all users |
 
@@ -114,6 +114,36 @@ elements:                                                 # required: the proces
 **Texts** (`title`, `description` and the `name` of an element) are a string or a text per
 language, `{en: ..., de: ...}`; `en` is required, a missing `de` falls back to it.
 
+### Workflow editor
+
+Designers with `workflow:*:definition:read` find **Workflow editor** on the workflows page
+(and **Open in the workflow editor** on the definition of a workflow). It is a design tool:
+the files in `workflows.dir` remain the only source, and nothing is stored on the server.
+
+- **Left:** the file, with line numbers, search (Ctrl+F) and undo. While you type, dcdash
+  checks it against the published schema ([workflow.schema.json](workflow.schema.json)) and
+  as it checks the files it loads: the parser, forms, data sources, actions, `run_as`,
+  webhooks and called workflows. Problems are marked at their lines and listed on the right;
+  a click on one selects its line. The **Name** is the file name; a loaded workflow of the
+  same name is replaced in the check, so that changing an existing workflow doesn't report
+  it as defined twice.
+- **Right:** the diagram. It stays at the last version dcdash could read while the text is
+  broken. Choosing an element (click, or Tab and Enter) selects its YAML and opens its
+  dialog; the element at the cursor is marked.
+- **Insert an element:** a button per element type and one for triggers. Each opens a dialog
+  for the properties of the element: ID, names in English and German, next elements, the
+  action with its input and output fields, forms, flows with conditions, durations, retries,
+  polling and compensation. The lists come from the running dcdash (its actions, forms,
+  roles, webhooks and workflows). **Insert** adds the element after the one at the cursor;
+  in an element's dialog, **Apply** replaces its text. Short elements are written on one
+  line, long ones as a block; comments inside a replaced element are lost.
+- **New**, **Open a workflow** (one that dcdash loaded), **Download** and **Copy**. The draft
+  stays in the browser until it is replaced.
+
+API: `POST /api/v1/workflow-editor/check` returns the problems with their lines and the
+diagram, `GET /api/v1/workflow-editor/catalog` the lists of the dialogs and
+`GET /api/v1/workflow-editor/forms/{name}` the file of a loaded form.
+
 ### Buttons on pages
 
 Besides the Workflows page, a workflow can put a button on the pages of dcdash. The pages
@@ -136,12 +166,15 @@ from a slot whose button the workflow doesn't have or that isn't shown for the c
 
 `when` sees `context` and `starter` (`username`, `displayName`); a condition that fails at
 run time hides the button. dcdash checks the slots, icons and conditions when it loads the
-file (and `dcdash workflow validate`).
+file (and `dcdash workflow validate`). A button with an icon shows only the icon, its label
+is the tooltip; in a toolbar it is as large as the other buttons there, in the actions of
+a row as small as theirs.
 
 | Slot | Place | Context |
 |---|---|---|
 | `proxmox.cluster.toolbar` | Proxmox page, above the guests of a cluster | `cluster` |
 | `proxmox.guest.actions` | Page of a guest, next to its actions | `cluster`, `node`, `type` (`qemu` or `lxc`), `vmid` (a number), `name` |
+| `proxmox.guest.delete` | Page of a guest: the red Delete button (see below) | `cluster`, `node`, `type`, `vmid`, `name` (as above) |
 | `dns.zone.toolbar` | Page of a DNS zone | `provider`, `zone` |
 | `dhcp.subnet.actions` | DHCP page, in the row of a subnet | `server`, `subnet` (its ID), `prefix` |
 | `netbox.toolbar` | NetBox page | `netbox` (the name of the instance) |
@@ -151,10 +184,16 @@ file (and `dcdash workflow validate`).
 | `directories.directory.toolbar` | Directories page of one directory, next to its links | `directory` |
 | `projects.project.toolbar` | Page of a project | `project` |
 
-Icons: `add`, `backup`, `close`, `console`, `ctrlAltDel`, `delete`, `download`, `edit`,
-`exitFullscreen`, `file`, `fit`, `folder`, `fullscreen`, `leases`, `members`, `password`,
-`power`, `reboot`, `refresh`, `restore`, `search`, `send`, `snapshot`, `stop`, `suspend`,
-`tree`, `unlock`, `unsaved`, `zoomIn`, `zoomOut`.
+A workflow in `proxmox.guest.delete` takes over the red Delete button of a guest: the button
+keeps its colour and is enabled only for a stopped guest, but opens the start page of the
+workflow instead of the deletion dialog. Its label is the tooltip; the icon is always
+`delete`. Users who may start the workflow see the button even without `admin` on the
+guest. If several workflows have a button there, the first one (by name) counts.
+
+Icons: `add`, `back`, `backup`, `close`, `console`, `ctrlAltDel`, `definition`, `delete`,
+`download`, `edit`, `exitFullscreen`, `file`, `fit`, `folder`, `formEditor`, `fullscreen`,
+`leases`, `members`, `password`, `power`, `reboot`, `refresh`, `restore`, `search`, `send`,
+`snapshot`, `stop`, `suspend`, `tree`, `unlock`, `unsaved`, `workflowEditor`, `zoomIn`, `zoomOut`.
 
 ### Start variables
 
@@ -265,7 +304,7 @@ input:
     cluster: {type: string}
 triggers:
   - webhook: netbox
-    when: 'payload.event == "created" and payload.model == "virtualmachine"'
+    when: 'payload.event == "created" and payload.object_type == "virtualization.virtualmachine"'
     input:
       name: "${payload.data.name}"
       cluster: "${payload.data.cluster?.name ?? ''}"
@@ -504,13 +543,16 @@ browser shows it with [Vueform](https://vueform.com); dcdash checks the submitte
 again with the same rules, so a form can't be bypassed. The design is in
 [ADR 0012](adr/0012-workflow-forms.md).
 
-**Form preview.** Designers with `workflow:*:definition:read` find **Form preview** on the
-workflows page: paste or write a form file, **Show** displays it with the options of its
-data sources (with the designer's permissions), and **Check** sends the values to dcdash,
-which checks them as it checks a submitted form and shows the values a workflow would get.
-Nothing is stored; a form with errors (unknown elements, rules or data sources) is refused
-with the problems by line. `dcdash workflow validate --forms <dir>` checks the files before
-they are deployed.
+**Form editor.** Designers with `workflow:*:definition:read` find **Form editor** on the
+workflows page: the form file is on the left, the form as users will see it on the right,
+with the options of its data sources (with the designer's permissions). dcdash checks the
+file while it is typed; problems (unknown elements, rules or data sources) are marked at
+their lines, and the form stays at the last version dcdash could read. **Check** sends the
+entered values to dcdash, which checks them as it checks a submitted form and shows the
+values a workflow would get. **Open a form** loads a form of `workflows.forms_dir`. Nothing
+is stored on the server: the draft stays in the browser until it is replaced, and
+**Download** or **Copy** take it to the forms directory. `dcdash workflow validate --forms
+<dir>` checks the files before they are deployed.
 
 ```yaml
 title: {en: Onboard hardware, de: Hardware anbinden}
@@ -575,10 +617,13 @@ start of dcdash refuse a form that names an unknown source or other parameters.
 | `proxmox.bridges` | `cluster`, `node` | bridges and SDN VNets of the node; with provisioning only the allowed ones |
 | `proxmox.isos` | `cluster`, `node` | ISO images on the image storages of the node (volume); only with provisioning |
 | `proxmox.ostemplates` | `cluster`, `node` | container templates on the image storages of the node (volume); only with provisioning |
+| `proxmox.vmids` | `cluster` | the ranges of VM IDs of new guests (`min-max`); only with provisioning |
 | `netbox.vlans` | | VLANs in the configured VLAN group or site (VLAN ID) |
 | `netbox.prefixes` | `vlan` | prefixes of the VLAN in the configured VRF |
 | `dns.providers` | | DNS providers |
 | `dns.zones` | `provider` | zones of the provider |
+| `dns.reversezones` | `provider` | reverse zones of the provider (`in-addr.arpa`, `ip6.arpa`), for PTR records |
+| `dns.forwardzones` | `provider` | forward zones of the provider (all but the reverse zones), for A, AAAA and CNAME records |
 | `dhcp.servers` | | DHCP servers |
 | `dhcp.subnets` | `server` | subnets of the server (subnet ID) |
 | `directories` | | directories |
@@ -599,9 +644,10 @@ list, otherwise the length of a text), `integer`, `numeric`, `boolean`, `accepte
 `uuid`, `alpha`, `alpha_num`, `alpha_dash`, `digits:<n>`, `in:<a>,<b>`, `not_in:...`,
 `regex:<expression>`, `not_regex:...` (without slashes; only syntax that Go and JavaScript
 share), `same:<field>`, `different:<field>`, and dcdash's own `mac`, `cidr` (a network like
-`192.0.2.0/24`) and `hostname`. A field without `required` may stay empty; its other rules
-only check a value that was entered. On a list, the rules for single values check every
-entry.
+`192.0.2.0/24`), `hostname` and `vmid:<field>` (a VM ID; dcdash also checks it against the
+ranges of new guests of the cluster in `<field>` and names them if it is outside). A field
+without `required` may stay empty; its other rules only check a value that was entered. On a
+list, the rules for single values check every entry.
 
 **Conditions** show a field only if all of them hold: `[field, value]`,
 `[field, operator, value]` with `=`, `!=`, `in`, `not_in` (with a list), or
@@ -886,7 +932,7 @@ reservations and DNS records are added with their own actions, as `create-guest`
 | `node` | string | The node; ignored for clones, which are created on the template's node |
 | `vmid` | integer | Optional; default: the next free ID of the cluster's range |
 | `name` | string | |
-| `source` | string | VMs: `template` (clone `template`, `full` for a full clone) or `iso` (`iso`, `osType`) |
+| `source` | string | VMs: `template` (clone `template`, `full` for a full clone), `iso` (`iso`, `osType`) or `empty` (`osType`; an empty disk, boots from the network first, for PXE) |
 | `osTemplate` | string | Containers: the template volume |
 | `cores`, `memory` | integer | `memory` in MiB |
 | `disk`, `storage` | integer, string | Disk size in GiB (0 keeps the size of a template) and its storage |
@@ -937,14 +983,16 @@ by the actions as before.
 
 The form asks for:
 
-- **Guest:** cluster, kind (VM from a template, VM from an ISO image, container), node,
+- **Guest:** cluster, kind (VM from a template, VM from an ISO image, VM without image that
+  boots from the network, container), node,
   template, ISO image or container template, name and an optional ID.
 - **Resources:** CPU cores, memory, disk and storage.
 - **Network:** a first network device with bridge, VLAN, IPv4 and IPv6 (none, DHCP, SLAAC or
   static with gateway), DNS servers and search domain, and an optional second device. VMs
-  from an ISO image get no IP settings.
+  from an ISO image or without image get no IP settings; for a network installation, reserve
+  the address with DHCP.
 - **Login:** the cloud-init user (clones), the password and SSH keys (not for VMs from an ISO
-  image).
+  image or without image).
 - **DHCP:** an optional reservation for the first device: server, subnet and address.
 - **DNS:** an optional A or AAAA record for the reserved address (or the static IPv4 address)
   with the first label of the name in the chosen zone, and optionally the PTR record in a
@@ -971,7 +1019,7 @@ adapt it, check it with `dcdash workflow validate`, and give the users
 
 | Workflow | Button | What it does |
 |---|---|---|
-| `delete-guest` | "Delete with records" on the page of a guest | Reads the guest, deletes it (stopping it, and removing it from backup jobs, replication, HA and NetBox), then deletes the DNS records with the first label of its name in a zone, the PTR records in a reverse zone that point to that name, and the DHCP reservations of its MAC addresses in a subnet. The form asks for a confirmation. |
+| `delete-guest` | The Delete button of a guest ("Delete with records", slot `proxmox.guest.delete`) | Reads the guest, deletes it (stopping it, and removing it from backup jobs, replication, HA and NetBox), then deletes the DNS records with the first label of its name in a zone, the PTR records in a reverse zone that point to that name, and the DHCP reservations of its MAC addresses in a subnet. The form asks for a confirmation. |
 | `new-project` | "New project" on the page of a directory | Creates the security group `prj-<project>` in a container of the directory and adds members, creates the NetBox tag `<project>`, and creates the VLAN `prj-<project>` on a switch. If a step fails, the steps done so far are undone. |
 | `onboard-hardware` | "Onboard device" on the page of a switch | Asks the switches every 30 seconds (for up to 30 minutes) until the device's MAC address is seen on an access port, puts the port into the VLAN of the device's purpose (server 10, printer 20, camera 40: change them in the file), reserves the address, adds the A record, and adds the address to a firewall alias. If a step after the port change fails, the steps done so far are undone, the port included. |
 

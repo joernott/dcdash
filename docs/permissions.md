@@ -155,7 +155,7 @@ the workflow needs. Their instances are seen by the users with `instance:admin`.
 
 | Permission | Allows |
 |---|---|
-| `workflow:<workflow>:definition:read` | Seeing the workflow and the content of its file; with `*` as workflow also the form preview for designers |
+| `workflow:<workflow>:definition:read` | Seeing the workflow and the content of its file; with `*` as workflow also the workflow and form editors for designers |
 | `workflow:<workflow>:instance:operate` | Starting the workflow; seeing, retrying and canceling one's own instances; completing the user tasks (forms) of one's own instances |
 | `workflow:<workflow>:instance:admin` | Seeing, retrying and canceling the instances of all users |
 

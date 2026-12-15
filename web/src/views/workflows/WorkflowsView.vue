@@ -6,6 +6,7 @@ import { RouterLink } from 'vue-router'
 
 import { api, unwrap } from '@/api/client'
 import { errorMessage } from '@/api/errors'
+import AppIcon from '@/components/ui/AppIcon.vue'
 import DataTable from '@/components/ui/DataTable.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import WorkflowTriggers from '@/components/workflows/WorkflowTriggers.vue'
@@ -111,13 +112,20 @@ onMounted(() => {
   <div class="flex flex-col gap-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <h1 class="text-2xl font-semibold">{{ t('nav.workflows') }}</h1>
-      <RouterLink
-        v-if="session.can(PERMISSIONS.workflowDefinitionsRead)"
-        :to="{ name: 'workflow-form-preview' }"
-        class="text-sm text-primary underline"
-      >
-        {{ t('workflows.preview.link') }}
-      </RouterLink>
+      <div v-if="session.can(PERMISSIONS.workflowDefinitionsRead)" class="flex gap-4 text-sm">
+        <RouterLink
+          :to="{ name: 'workflow-editor' }"
+          class="inline-flex items-center gap-1 text-primary underline"
+        >
+          <AppIcon name="workflowEditor" />{{ t('workflows.editor.link') }}
+        </RouterLink>
+        <RouterLink
+          :to="{ name: 'workflow-form-editor' }"
+          class="inline-flex items-center gap-1 text-primary underline"
+        >
+          <AppIcon name="formEditor" />{{ t('workflows.formEditor.link') }}
+        </RouterLink>
+      </div>
     </div>
     <p v-if="error" role="alert" class="text-danger">{{ error }}</p>
 
@@ -185,16 +193,16 @@ onMounted(() => {
         <RouterLink
           v-if="(row as WorkflowInfo).canStart"
           :to="{ name: 'workflow-start', params: { name: (row as WorkflowInfo).name } }"
-          class="inline-flex items-center rounded-md bg-primary px-2.5 py-1 text-sm font-medium text-primary-fg hover:bg-primary-hover"
+          class="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 text-sm font-medium text-primary-fg hover:bg-primary-hover"
         >
-          {{ t('workflows.start') }}
+          <AppIcon name="power" />{{ t('workflows.start') }}
         </RouterLink>
         <RouterLink
           v-if="(row as WorkflowInfo).canRead"
           :to="{ name: 'workflow-definition', params: { name: (row as WorkflowInfo).name } }"
-          class="ml-2 text-sm text-primary underline"
+          class="ml-2 inline-flex items-center gap-1 text-sm text-primary underline"
         >
-          {{ t('workflows.definition.link') }}
+          <AppIcon name="definition" />{{ t('workflows.definition.link') }}
         </RouterLink>
       </template>
     </DataTable>

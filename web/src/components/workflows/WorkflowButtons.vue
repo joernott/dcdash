@@ -3,22 +3,31 @@
      page of its workflow with the slot and the page's context. Nothing is shown for users
      who may start no workflow, or if no workflow has a button here. -->
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
 import AppIcon from '@/components/ui/AppIcon.vue'
+import { buttonClasses } from '@/components/ui/buttonClasses'
 import type { IconName } from '@/components/ui/icons'
 import { useSessionStore } from '@/stores/session'
 import { slotButtons, startQuery, type SlotContext, type WorkflowButton } from '@/workflows/buttons'
 import { localized } from '@/workflows/workflows'
 
-/** at is the name of the slot (see GET /api/v1/workflow-slots). */
-const props = defineProps<{ at: string; context: SlotContext }>()
+/**
+ * at is the name of the slot (see GET /api/v1/workflow-slots). size is that of the buttons
+ * next to them; without it, toolbars have large buttons and the actions of a row small ones.
+ */
+const props = defineProps<{ at: string; context: SlotContext; size?: 'sm' | 'md' }>()
 
 const { locale } = useI18n()
 const session = useSessionStore()
 const buttons = ref<WorkflowButton[]>([])
+// Buttons look like the icon buttons next to them (tasks 28.8.8, 28.8.9). With an icon they
+// show only the icon.
+const classes = computed(() =>
+  buttonClasses('secondary', props.size ?? (props.at.endsWith('.toolbar') ? 'md' : 'sm')),
+)
 
 watch(
   () => [props.at, JSON.stringify(props.context), session.canAny('workflow', 'operate')] as const,
@@ -47,11 +56,12 @@ watch(
         params: { name: b.workflow },
         query: startQuery(at, context),
       }"
-      class="link-button inline-flex items-center gap-1"
-      :title="localized(b.title, locale, b.workflow)"
+      :class="classes"
+      :title="localized(b.title ?? b.label, locale, b.workflow)"
+      :aria-label="b.icon ? localized(b.label, locale, b.workflow) : undefined"
     >
       <AppIcon v-if="b.icon" :name="b.icon as IconName" />
-      {{ localized(b.label, locale, b.workflow) }}
+      <template v-else>{{ localized(b.label, locale, b.workflow) }}</template>
     </RouterLink>
   </span>
 </template>

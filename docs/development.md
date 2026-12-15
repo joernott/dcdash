@@ -252,6 +252,23 @@ self-service change of a "must change" user and the lockout), DNS records and zo
 `dcdashdev-zone.test`, and remove them again. Wrong passwords are only sent for the test users
 they create.
 
+## Manual test of the workflows
+
+On 2026-12-14 and 2026-12-15 (task 28.8) a dcdash with the shipped and example workflows
+ran on the dev VM against the real test Proxmox cluster, a copy of the production NetBox
+4.7.7 (with a webhook to dcdash), the real Active Directory as login, and bind9, Kea and
+Samba from the container environment.
+
+| Test | Result |
+|---|---|
+| `create-guest`: VM from a template with cloud-init, VLAN, DHCP reservation, A and PTR record, written to NetBox | passed |
+| The example workflows | passed |
+| Triggers: schedule, a dcdash event, an API token, and a NetBox webhook (a new VM in NetBox creates a TXT record) | passed |
+
+The findings (tasks 28.8.1–28.8.9) were fixed before the release: the webhook condition
+uses `payload.object_type`, the zone fields offer only forward or reverse zones, rules of
+number fields work in the browser, and the workflow buttons look like the other buttons.
+
 ## Configuration
 
 See `configs/config.d` for all options (one file per section; dcdash merges the `*.yaml`

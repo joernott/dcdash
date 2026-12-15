@@ -99,6 +99,16 @@ describe('form schema', () => {
     expect(s.tier!.items).toEqual([{ value: 1, label: 'Gold' }])
   })
 
+  it('keeps the chosen options of a multiselect in its list and names them', () => {
+    const s = toVueform(
+      { elements: { roles: { type: 'multiselect', items: { a: 'Alpha', b: 'Beta' } } } },
+      'en',
+    )
+    expect(s.roles).toMatchObject({ hideSelected: false, closeOnSelect: false })
+    const label = s.roles!.multipleLabel as (o: { label?: string; value: string }[]) => string
+    expect(label([{ value: 'a', label: 'Alpha' }, { value: 'b' }])).toBe('Alpha, b')
+  })
+
   it('loads options from data sources with the values of other fields', async () => {
     const load = vi.fn<ItemLoader>().mockResolvedValue([{ value: 'p1', label: 'Port 1' }])
     const s = toVueform(form, 'en', load)

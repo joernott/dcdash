@@ -170,14 +170,25 @@ export const routes = [
         meta: { title: 'nav.workflows', module: 'workflow' },
       },
       {
-        path: 'workflows/form-preview',
-        name: 'workflow-form-preview',
-        component: () => import('@/views/workflows/FormPreviewView.vue'),
+        path: 'workflows/editor',
+        name: 'workflow-editor',
+        component: () => import('@/views/workflows/WorkflowEditorView.vue'),
         meta: {
-          title: 'workflows.preview.title',
+          title: 'workflows.editor.title',
           permission: PERMISSIONS.workflowDefinitionsRead,
         },
       },
+      {
+        path: 'workflows/form-editor',
+        name: 'workflow-form-editor',
+        component: () => import('@/views/workflows/FormEditorView.vue'),
+        meta: {
+          title: 'workflows.formEditor.title',
+          permission: PERMISSIONS.workflowDefinitionsRead,
+        },
+      },
+      // The form preview of Sprint 25 became the form editor (task 28.6).
+      { path: 'workflows/form-preview', redirect: { name: 'workflow-form-editor' } },
       {
         path: 'workflows/instances/:id/tasks/:token',
         name: 'workflow-task',

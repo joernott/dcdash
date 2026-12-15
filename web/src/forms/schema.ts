@@ -135,6 +135,14 @@ export function toVueform(
       out.search = true
       out.native = false
     }
+    // A multiselect keeps the chosen options in its list (ticked) and names them, instead
+    // of hiding them and showing "1 option selected" (task 28.8.8).
+    if (el.type === 'multiselect') {
+      out.hideSelected = false
+      out.closeOnSelect = false
+      out.multipleLabel = (opts: { label?: unknown; value?: unknown }[]) =>
+        opts.map((o) => String(o.label ?? o.value)).join(', ')
+    }
     if (isSource(el.items)) {
       const { source, params = {} } = el.items
       // A native select calls this with its element, the non-native one (multiselect) with

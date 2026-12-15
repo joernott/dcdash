@@ -4,7 +4,8 @@ import { useId, useTemplateRef, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ title: string }>()
+/** wide: for dialogs with many fields, such as those of the workflow editor. */
+const props = defineProps<{ title: string; wide?: boolean }>()
 const { t } = useI18n()
 const id = useId()
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
@@ -29,7 +30,8 @@ onMounted(() => sync(open.value))
   <dialog
     ref="dialog"
     :aria-labelledby="`${id}-title`"
-    class="m-auto w-full max-w-lg rounded-lg border border-border bg-surface-raised p-0 text-fg shadow-xl backdrop:bg-black/50"
+    class="m-auto w-full rounded-lg border border-border bg-surface-raised p-0 text-fg shadow-xl backdrop:bg-black/50"
+    :class="props.wide ? 'max-w-3xl' : 'max-w-lg'"
     @close="open = false"
   >
     <div class="flex items-center justify-between border-b border-border px-5 py-3">
@@ -43,7 +45,7 @@ onMounted(() => sync(open.value))
         <span aria-hidden="true">✕</span>
       </button>
     </div>
-    <div class="px-5 py-4">
+    <div class="px-5 py-4" :class="props.wide ? 'max-h-[70vh] overflow-y-auto' : ''">
       <slot />
     </div>
     <div v-if="$slots.footer" class="flex justify-end gap-2 border-t border-border px-5 py-3">

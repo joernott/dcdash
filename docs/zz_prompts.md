@@ -784,3 +784,53 @@ a) a workflow editor that has 2 panes: The editor on the left and a graph on the
 b) a form editor with a similar layout: A code editor on the left and the rendered form on the right.
 
 Answers: Saving: Design tool, no saving (Recommended). Release: New sprint 28 in v0.11.0 (Recommended).
+
+key loaded, yes squash-merge sprint 27 and start sprint 28
+
+## 2026-12-14 — Sprint 28 (Workflow and form editors, tests and release preparation)
+
+This weekend I used my laptop to implement a new workflow feature. I did not have aaccess to the test environment, so there are a few tests left open. Please run the tests and prepare the test server for the manual tests required to release 11.0
+
+I wanted to create a user in active directory, but the "Save" button stays disabled. The "Container" dropdown is empty, so I didn't fill in anything but filled all the other text fields. Where does Container gets its data from?
+
+I used my own instance and have the following value there:
+    managed_ous:
+      - CN=Users,DC=windows,DC=test,DC=sf,DC=thse,DC=net
+
+Findings:
+Creating a VM:
+- I entered the ID 1 in the form and it told me, the ID must be at leat 100. It should tell me about the 1000 to 9999 range instead. I entered 777 and got no warning. 
+- Virtul Machine without Image is not available. If I want to create a VM from scratch and have it provisioned via bootp, that collides
+- Login
+The German phrase "Des cloud-init-Benutzers oder von root im Container." is wrong. It refers to the label above the inputs. 
+- DNS: I chose to create a PTR and the only zone I could choose was the forward zone "static.dcdash.test"
+- The creation workflow was successful but the created VM does not show in netbox
+There is no way to create something in your Netbox copy
+
+When creating a token, it was not clear in the ui that you need to click on a workflow. Please add checkboxes or rduio buttons in front of the workflows a token is intended for.
+
+The "Start" buttons on the Workflow pages should use the same icon as the other start buttons, e.g. for the VM. For "Definition" use the chart-gantt icon, For the "workflow editor" link use file-pen and for the "form editor" link  use pen-to-square
+
+When trying to open create-guest and delete-guest in the workflow editor, it complains about the file being invalid. Both appear to be json, while the others are yaml
+
+In the workflow and form editor, the Link "Workflows" should use the icon arrow-left.
+
+Please push the local commits as usual
+
+Use the vmid:cluster rule, and open the NetBox copy
+
+Findings: 
+- On the Proxmox page, the create button does not have the same height/layout as the refresh button next to it. It also shows the word "Create" next to the symbol. Please use the same layout as the other button 
+- When creating a VM:
+  - the reverse zone is now selectable for the forward DNS entry. The field should only show forward zones
+  - When associating a VM with a project, the dropdown field shows "Ein Element ausgewählt" afterwards and the dropdown list is empty
+  - Entering 1002 as ID fails, even though it is in the range suggested by the red text "ID (optional) muss eine VM-ID von 100 bis 999999999 sein."- The link in the top left of sub forms show arrows and text. This should be replaced by just a button with the symbol in it and the button should be styled similarly to other buttons
+
+Findings:
+- The button on the workflow page should have the same size as the regular action buttons.
+- There are other "back" links, e.g. on a VM page pointing back to the proxmox cluster, in DNS zone pages and more that are still links. They alls hould be a back button 
+- On the vm details, we now have a red delete button and the deletion workflow. Please recycle the existing button with its color and logic of being enabled/disabled). Also, workflow buttons should have the same style/size as the existing buttons.
+
+## 2026-12-15 — Sprint 28 (Workflow and form editors, release v0.11.0)
+
+Manual tests passed, go ahead with 28.9

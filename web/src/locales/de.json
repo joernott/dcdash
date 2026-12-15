@@ -350,6 +350,7 @@
     "create": "Token anlegen",
     "noRoles": "Keine Rolle kann an ein Token gebunden werden: Konfigurieren Sie eine Rolle außer root.",
     "noWorkflows": "Es sind keine Workflows geladen.",
+    "workflowsHint": "Die Workflows ankreuzen, die das Token starten darf (mindestens einen).",
     "secretTitle": "Das Token {name}",
     "secretHint": "Kopieren Sie das Token jetzt: Es wird nur einmal angezeigt und kann nicht wiederhergestellt werden.",
     "copy": "Kopieren",
@@ -1467,6 +1468,7 @@
     "searchButton": "Suchen",
     "truncated": "Es werden nur die ersten Einträge angezeigt. Grenzen Sie die Suche ein, um die übrigen zu sehen.",
     "container": "Container",
+    "noContainers": "Kein Container zum Anlegen: managed_ous des Verzeichnisses und die Leserechte des Dienstkontos prüfen.",
     "description": "Beschreibung",
     "delete": "Löschen",
     "users": {
@@ -1647,15 +1649,8 @@
       "compensated": "Rückgängig gemacht"
     },
     "preview": {
-      "title": "Formularvorschau",
-      "intro": "Zeigt eine Formulardatei (YAML oder JSON) so, wie Benutzer sie sehen, mit den Optionen ihrer Datenquellen, wie Sie sie sehen dürfen. Prüfen sendet die Werte an dcdash, das sie wie ein abgeschicktes Formular in einem Workflow prüft. Es wird nichts gespeichert.",
-      "source": "Formulardatei",
-      "show": "Anzeigen",
-      "form": "Formular",
-      "empty": "Schreiben oder fügen Sie eine Formulardatei ein und wählen Sie Anzeigen.",
       "check": "Prüfen",
-      "valid": "Die Werte sind gültig. Ein Workflow bekäme:",
-      "link": "Formularvorschau"
+      "valid": "Die Werte sind gültig. Ein Workflow bekäme:"
     },
     "diagram": {
       "title": "Diagramm",
@@ -1696,7 +1691,8 @@
         "intermediateTimerEvent": "Zeitgeber",
         "intermediateThrowEvent": "Auslösendes Ereignis",
         "boundaryEvent": "Randereignis"
-      }
+      },
+      "labelSelectable": "Diagramm des Workflows; wählen Sie ein Element, um es zu bearbeiten. Die Liste zeigt dasselbe als Text."
     },
     "definition": {
       "link": "Definition",
@@ -1715,6 +1711,131 @@
       "webhook": "Webhook",
       "when": "wenn",
       "event": "Ereignis"
+    },
+    "editor": {
+      "title": "Workflow-Editor",
+      "intro": "Schreiben Sie eine Workflow-Datei und sehen Sie ihr Diagramm. dcdash prüft die Datei während der Eingabe gegen das veröffentlichte Schema und so, wie es geladene Dateien prüft. Auf dem Server wird nichts gespeichert: Der Entwurf bleibt in diesem Browser; laden Sie ihn herunter oder kopieren Sie ihn, um ihn in das Workflow-Verzeichnis zu legen.",
+      "link": "Workflow-Editor",
+      "openIn": "Im Workflow-Editor öffnen",
+      "name": "Name",
+      "nameHint": "Der Dateiname ohne .yaml; ein geladener Workflow gleichen Namens wird bei der Prüfung ersetzt.",
+      "nameInvalid": "Kleinbuchstaben, Ziffern und -, höchstens 64.",
+      "new": "Neu",
+      "open": "Workflow öffnen",
+      "choose": "Auswählen…",
+      "load": "Öffnen",
+      "download": "Herunterladen",
+      "copy": "Kopieren",
+      "copied": "Die Datei ist kopiert.",
+      "copyFailed": "Die Datei konnte nicht kopiert werden.",
+      "source": "Workflow-Datei",
+      "result": "Prüfung und Diagramm",
+      "checking": "Wird geprüft…",
+      "valid": "Die Datei ist gültig.",
+      "problems": "Keine Probleme | Ein Problem | {n} Probleme",
+      "line": "Zeile {line}",
+      "schema": "Schema",
+      "stale": "Das Diagramm zeigt die letzte Fassung, die dcdash lesen konnte.",
+      "noDiagram": "Ein Diagramm gibt es erst, wenn dcdash die Datei lesen kann.",
+      "palette": "Element einfügen",
+      "trigger": "Auslöser",
+      "editAtCursor": "Element am Cursor bearbeiten",
+      "notInText": "Das Element {id} ist nicht mehr im Text.",
+      "dialog": {
+        "titleNew": "Neu: {what}",
+        "titleEdit": "Bearbeiten: {what}",
+        "insert": "Einfügen",
+        "apply": "Übernehmen",
+        "none": "(keine)",
+        "ids": "Elemente: {ids}.",
+        "idHint": "Buchstaben, Ziffern, _ und -; beginnt mit einem Buchstaben.",
+        "invalidId": "Buchstaben, Ziffern, _ und -, beginnend mit einem Buchstaben; höchstens 64.",
+        "requiredField": "Erforderlich.",
+        "problems": "Bitte prüfen Sie: {fields}.",
+        "optional": "optional",
+        "required": "erforderlich",
+        "secret": "geheim",
+        "undo": "Rückgängig mit {action}.",
+        "inputHint": "Werte sind Text, Zahlen, true/false, [Listen] oder {'{'}Maps{'}'} in YAML oder Ausdrücke wie ${'{'}input.name{'}'}. Zeilen ohne Wert entfallen.",
+        "outputHint": "Instanzvariablen aus dem Ergebnis, z. B. record: ${'{'}result.id{'}'}.",
+        "outputFields": "Instanzvariablen aus dem Ergebnis: {fields}.",
+        "retriesHint": "0 bis 10: Wiederholung bei Fehlern unavailable, backend oder timeout.",
+        "durationHint": "Zum Beispiel 90s, 5m, 1h30m oder 7d.",
+        "pollHint": "Wiederholt die Aktion in jedem Intervall, bis die Bedingung über result gilt; nach dem Timeout der Fehlercode timeout. Leer lassen, um sie einmal auszuführen.",
+        "flowsHint": "Der erste Fluss, dessen Bedingung gilt, wird genommen; der Standardfluss, wenn keine gilt.",
+        "nextHint": "Die IDs der nächsten Elemente, durch Kommas getrennt; mehrere starten parallele Pfade.",
+        "errorCodeHint": "Leer: jeder Fehler.",
+        "eventError": "Fehler",
+        "eventTimer": "Timer",
+        "scheduleHint": "Cron mit fünf Feldern wie 0 6 * * 1-5 oder {'@'}daily, {'@'}hourly …",
+        "timezoneHint": "IANA-Zeitzone wie Europe/Berlin; leer: die des Servers.",
+        "eventHint": "Eine Audit-Aktion wie dns.record.create oder ein Präfix wie dns.*.",
+        "runAsHint": "Auslöser starten den Workflow mit der Rolle aus run_as oben in der Datei.",
+        "when": {
+          "webhook": "Bedingung über payload und headers; leer: jede Anfrage.",
+          "event": "Bedingung über event; leer: jeder erfolgreiche Eintrag."
+        },
+        "kinds": {
+          "schedule": "Zeitplan",
+          "webhook": "Webhook",
+          "event": "Ereignis"
+        },
+        "addInput": "Feld hinzufügen",
+        "addOutput": "Variable hinzufügen",
+        "addFlow": "Fluss hinzufügen",
+        "removeRow": "{key} entfernen",
+        "fields": {
+          "id": "ID",
+          "nameEn": "Name (Englisch)",
+          "nameDe": "Name (Deutsch)",
+          "next": "Nächste Elemente",
+          "action": "Aktion",
+          "workflow": "Workflow",
+          "form": "Formular",
+          "attachedTo": "Angeheftet an",
+          "event": "Ereignis",
+          "errorCode": "Fehlercode",
+          "after": "Nach",
+          "wait": "Warten",
+          "task": "Rückgängig zu machende Aufgabe (leer: alle)",
+          "input": "Eingabe",
+          "output": "Ausgabe",
+          "key": "Feld",
+          "value": "Wert",
+          "variable": "Variable",
+          "expression": "Ausdruck",
+          "retries": "Wiederholungen",
+          "timeout": "Timeout",
+          "poll": "Abfragen",
+          "pollUntil": "Bis",
+          "pollEvery": "Alle",
+          "pollTimeout": "Timeout",
+          "compensation": "Kompensationsaufgabe",
+          "terminate": "Alle Pfade der Instanz beenden",
+          "flows": "Flüsse",
+          "to": "Nach",
+          "when": "Bedingung",
+          "default": "Standard",
+          "kind": "Art",
+          "schedule": "Zeitplan",
+          "timezone": "Zeitzone",
+          "overlap": "Auch starten, während ein früherer Lauf aktiv ist",
+          "webhook": "Webhook",
+          "eventName": "Audit-Aktion",
+          "startInput": "Startvariablen"
+        }
+      }
+    },
+    "formEditor": {
+      "title": "Formular-Editor",
+      "intro": "Schreiben Sie eine Formulardatei (YAML oder JSON) und sehen Sie das Formular so, wie Benutzer es sehen, mit den Optionen seiner Datenquellen, wie Sie sie sehen dürfen. dcdash prüft die Datei während der Eingabe; Prüfen sendet die eingegebenen Werte an dcdash, das sie wie ein abgeschicktes Formular in einem Workflow prüft. Auf dem Server wird nichts gespeichert: Der Entwurf bleibt in diesem Browser; laden Sie ihn herunter oder kopieren Sie ihn, um ihn in das Formular-Verzeichnis zu legen.",
+      "link": "Formular-Editor",
+      "nameHint": "Der Dateiname ohne .yaml; Workflows verweisen damit auf das Formular.",
+      "open": "Formular öffnen",
+      "source": "Formulardatei",
+      "form": "Formular",
+      "stale": "Das Formular zeigt die letzte Fassung, die dcdash lesen konnte.",
+      "empty": "Ein Formular gibt es erst, wenn dcdash die Datei lesen kann."
     }
   },
   "forms": {
@@ -1723,15 +1844,20 @@
     "rules": {
       "mac": ":attribute muss eine MAC-Adresse sein.",
       "cidr": ":attribute muss ein Netz in CIDR-Schreibweise sein (192.0.2.0/24).",
-      "hostname": ":attribute muss ein Hostname sein."
+      "hostname": ":attribute muss ein Hostname sein.",
+      "vmid": ":attribute muss eine VM-ID von 100 bis 999999999 sein."
     },
     "errors": {
       "required": "Bitte füllen Sie dieses Feld aus.",
       "invalid": "Der Wert ist ungültig (Regel {rule}).",
       "type": "Der Wert hat den falschen Typ.",
       "option": "Diese Option ist nicht (mehr) verfügbar.",
-      "unknown": "Das Formular hat kein Feld {field}."
+      "unknown": "Das Formular hat kein Feld {field}.",
+      "range": "Außerhalb des erlaubten Bereichs: {allowed}."
     },
     "clear": "Auswahl löschen"
+  },
+  "editor": {
+    "keyboardHint": "Tab rückt ein. Um den Editor mit der Tastatur zu verlassen, drücken Sie Escape und dann Tab. Strg+F sucht."
   }
 }

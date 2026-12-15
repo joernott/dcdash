@@ -336,6 +336,9 @@ defineExpose({ load })
           :label="t('directories.container')"
           :options="containers"
         />
+        <p v-if="!editing && !containers.length" class="-mt-2 text-sm text-danger" role="alert">
+          {{ t('directories.noContainers') }}
+        </p>
         <BaseInput v-model="form.name" :label="t('directories.groups.name')" required />
         <BaseInput v-model="form.description" :label="t('directories.description')" />
         <BaseInput v-model="form.mail" :label="t('directories.users.mail')" type="email" />

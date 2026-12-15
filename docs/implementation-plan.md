@@ -59,7 +59,7 @@ These apply to every task:
 | 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | done |
 | 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view | v0.11.0 | done |
 | 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events | v0.11.0 | done |
-| 28 | `sprint/28-workflow-editors` | Workflow and form editors (code and graph side by side), manual tests, **v0.11.0** | v0.11.0 | planned |
+| 28 | `sprint/28-workflow-editors` | Workflow and form editors (code and graph side by side), manual tests, **v0.11.0** | v0.11.0 | done |
 
 ---
 
@@ -1119,34 +1119,60 @@ Design tools in the browser: they check what is written and show the result, but
 download or copy the result and deploy it as before. Both editors need
 `workflow:*:definition:read`, like the form preview.
 
-- [ ] **28.1** Code editor component: CodeMirror 6 (MIT) with YAML highlighting, line numbers,
+- [x] **28.1** Code editor component: CodeMirror 6 (MIT) with YAML highlighting, line numbers,
   search, lint markers, light and dark theme, keyboard and screen reader use; the `yaml`
   library (ISC) for the positions of elements; `NOTICE.md`
-- [ ] **28.2** Server check for the editor: `POST /api/v1/workflow-editor/check` with the
+- [x] **28.2** Server check for the editor: `POST /api/v1/workflow-editor/check` with the
   content returns the problems with their lines (the published schema, the parser, actions,
   forms, data sources, `run_as`, webhooks, called workflows) and the diagram;
   `GET /api/v1/workflow-editor/catalog` lists the actions with their input and output
   fields, the forms, roles, webhooks, slots and workflows for the dialogs
-- [ ] **28.3** Workflow editor page: the editor on the left, the diagram on the right (one
+- [x] **28.3** Workflow editor page: the editor on the left, the diagram on the right (one
   below the other on narrow screens); checked while typing, problems as lint markers and in a
   list; the last valid diagram stays while the text is invalid; new from a template, open a
   loaded workflow, download, copy; the text is kept in the browser until it is discarded
-- [ ] **28.4** Element palette: a button per element type (start and end events, service
+- [x] **28.4** Element palette: a button per element type (start and end events, service
   and user tasks, gateways, timer, boundary and throw events, call activity) and for
   triggers; each opens a dialog for the element's properties (ID, names in English and
   German, next elements, action with its input fields, form, flows with conditions, ...)
   and inserts the element as YAML
-- [ ] **28.5** Diagram and text together: clicking an element of the diagram (or pressing
+- [x] **28.5** Diagram and text together: clicking an element of the diagram (or pressing
   Enter on it) selects its YAML and opens its dialog with the current properties; the
   dialog replaces the element's text; the element at the cursor is marked in the diagram
-- [ ] **28.6** Form editor: the code editor on the left, the rendered form on the right
+- [x] **28.6** Form editor: the code editor on the left, the rendered form on the right
   (with live data sources), checked while typing with lint markers; replaces the form
   preview page and keeps its check of entered values; new, open a loaded form, download,
   copy
-- [ ] **28.7** Tests (Go, vitest, e2e with accessibility checks), English and German texts,
+- [x] **28.7** Tests (Go, vitest, e2e with accessibility checks), English and German texts,
   light and dark mode, OpenAPI, documentation (`workflows.md`, user guide), ADR 0011 and
   0012 amended: editors are design tools, the files remain the source
-- [ ] **28.8** Manual test of `create-guest`, the example workflows and the triggers against
+- [x] **28.8** Manual test of `create-guest`, the example workflows and the triggers against
   the real Proxmox, NetBox (including a webhook), Kea and bind9 (from 27.7)
-- [ ] **28.9** Review of the documentation, `CHANGELOG.md`, dependency updates (Go modules,
+  - [x] **28.8.1** NetBox 4.x webhooks send `object_type` (`virtualization.virtualmachine`),
+    not `model`: example condition in `workflows.md` and the webhook test corrected
+  - [x] **28.8.2** Directories: an entry of `managed_ous` is always a container, also
+    `CN=Users` (a critical system object on Windows, which the filter left out, so no user
+    could be created); a hint in the create dialogs when there is no container
+  - [x] **28.8.3** The workflow editor opened workflows with forms as the stored version
+    (a JSON bundle of the workflow and its forms) and called them invalid: the API returns
+    the file; a test checks the shipped and example workflows against the schema
+  - [x] **28.8.4** PTR records: data source `dns.reversezones` (only `in-addr.arpa` and
+    `ip6.arpa` zones) for the reverse zone in `create-guest` and `delete-guest`
+  - [x] **28.8.5** `create-guest`: a VM without image that boots from the network (source
+    `empty` of `proxmox.guest.create`, for PXE); the refused VM ID and VLAN name the allowed
+    ranges; German description of the password as a sentence
+  - [x] **28.8.6** Icons: Start like the other start buttons (power), Definition
+    (chart-gantt), workflow editor (file-pen), form editor (pen-to-square), back to the
+    workflows (arrow-left); visible checkboxes and a hint for the workflows of an API token
+  - [x] **28.8.7** Form rule `vmid:<field>`: a VM ID (100–999999999) in the browser and on the
+    server, which also checks it against the ranges of the cluster (data source
+    `proxmox.vmids`) and names them (field error `range`); used by `create-guest`
+  - [x] **28.8.8** Findings of the second manual test: forward zones only for the A record
+    (`dns.forwardzones`); rules of number fields in the browser; a multiselect names its
+    chosen options; workflow buttons and the way back as icon buttons
+  - [x] **28.8.9** Findings of the third manual test: all links back to a page are buttons
+    with an arrow; workflow buttons as large as their neighbours (`size`); slot
+    `proxmox.guest.delete` lets a workflow take over the Delete button of a guest
+    (`delete-guest`)
+- [x] **28.9** Review of the documentation, `CHANGELOG.md`, dependency updates (Go modules,
   npm packages, GitHub Actions, container base images), tag `v0.11.0` (from 27.8)

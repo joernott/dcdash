@@ -27,6 +27,8 @@ var Slots = []Slot{
 		Description: "Proxmox page, above the guests of a cluster"},
 	{Name: "proxmox.guest.actions", Context: []string{"cluster", "node", "type", "vmid", "name"},
 		Description: "Page of a Proxmox guest (type qemu or lxc, vmid a number), next to its actions"},
+	{Name: "proxmox.guest.delete", Context: []string{"cluster", "node", "type", "vmid", "name"},
+		Description: "Page of a Proxmox guest: the Delete button (only for a stopped guest) starts the workflow instead of deleting the guest"},
 	{Name: "dns.zone.toolbar", Context: []string{"provider", "zone"},
 		Description: "Page of a DNS zone, above its records"},
 	{Name: "dhcp.subnet.actions", Context: []string{"server", "subnet", "prefix"},
@@ -56,10 +58,10 @@ func SlotByName(name string) (Slot, bool) {
 
 // Icons are the icons a button can have: the names of web/src/components/ui/icons.ts.
 var Icons = []string{
-	"add", "backup", "close", "console", "ctrlAltDel", "delete", "download", "edit", "exitFullscreen",
-	"file", "fit", "folder", "fullscreen", "leases", "members", "password", "power", "reboot",
-	"refresh", "restore", "search", "send", "snapshot", "stop", "suspend", "tree", "unlock",
-	"unsaved", "zoomIn", "zoomOut",
+	"add", "back", "backup", "close", "console", "ctrlAltDel", "definition", "delete", "download", "edit",
+	"exitFullscreen", "file", "fit", "folder", "formEditor", "fullscreen", "leases", "members", "password",
+	"power", "reboot", "refresh", "restore", "search", "send", "snapshot", "stop", "suspend", "tree",
+	"unlock", "unsaved", "workflowEditor", "zoomIn", "zoomOut",
 }
 
 // UIEntry puts a button that starts the workflow into a slot.

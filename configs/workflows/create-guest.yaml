@@ -31,7 +31,7 @@ elements:
       node: "${input.node}"
       vmid: "${input.vmid ?? 0}"
       name: "${input.name}"
-      source: '${input.kind == "clone" ? "template" : (input.kind == "iso" ? "iso" : "")}'
+      source: '${input.kind == "clone" ? "template" : (input.kind == "lxc" ? "" : input.kind)}'
       template: "${input.template ?? 0}"
       full: "${input.full ?? false}"
       iso: '${input.iso ?? ""}'

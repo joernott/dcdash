@@ -2,10 +2,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { api, unwrap, type Schemas } from '@/api/client'
 import { errorMessage } from '@/api/errors'
+import AppIcon from '@/components/ui/AppIcon.vue'
+import BackLink from '@/components/ui/BackLink.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
@@ -108,10 +110,8 @@ watch(name, () => void load(), { immediate: true })
 
 <template>
   <div class="flex max-w-2xl flex-col gap-6">
-    <nav :aria-label="t('workflows.breadcrumb')" class="text-sm">
-      <RouterLink :to="{ name: 'workflows' }" class="text-primary underline">
-        {{ t('nav.workflows') }}
-      </RouterLink>
+    <nav :aria-label="t('workflows.breadcrumb')" class="flex items-center gap-2 text-sm">
+      <BackLink :to="{ name: 'workflows' }" :label="t('nav.workflows')" />
     </nav>
     <p v-if="error" role="alert" class="text-danger">{{ error }}</p>
     <template v-if="workflow">
@@ -187,7 +187,9 @@ watch(name, () => void load(), { immediate: true })
         </template>
         <p v-if="submitError" role="alert" class="text-sm text-danger">{{ submitError }}</p>
         <div>
-          <BaseButton type="submit" :loading="busy">{{ t('workflows.start') }}</BaseButton>
+          <BaseButton type="submit" :loading="busy"
+            ><AppIcon name="power" />{{ t('workflows.start') }}</BaseButton
+          >
         </div>
       </form>
     </template>

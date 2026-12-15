@@ -274,4 +274,61 @@ describe('GuestView', () => {
     expect(router.currentRoute.value.query.tab).toBe('backups')
     w.unmount()
   })
+
+  // A workflow in the slot proxmox.guest.delete takes over the red Delete button (task
+  // 28.8.9): enabled only for a stopped guest, it opens the start page of the workflow.
+  it('lets a workflow take over the Delete button', async () => {
+    const router = await setup()
+    router.addRoute({ path: '/workflows/:name/start', name: 'workflow-start', component: Dummy })
+    let status = 'running'
+    api.on('GET /api/v1/proxmox/clusters/{cluster}/guests/{type}/{vmid}', () => [
+      200,
+      { guest: guest({ vmid: 102, name: 'db', status }), status: { status }, config: {} },
+    ])
+    api.on('POST /api/v1/workflow-buttons', (b) => {
+      const slot = (b as { slot: string }).slot
+      return [
+        200,
+        slot === 'proxmox.guest.delete'
+          ? [
+              {
+                workflow: 'delete-guest',
+                label: { en: 'Delete with records' },
+                icon: 'delete',
+                contexts: [0],
+              },
+            ]
+          : [],
+      ]
+    })
+    await router.push('/proxmox/lab/qemu/102')
+    // No admin on the guest: the button is there for the workflow only.
+    const login = () =>
+      (useSessionStore().info = sessionInfo({
+        permissions: ['proxmox:lab:*:read', 'workflow:delete-guest:instance:operate'],
+        roles: ['x'],
+      }))
+    const w = mountWith(GuestView, { attachTo: document.body, global: { plugins: [router] } })
+    login()
+    await flushPromises()
+    const del = () => w.get('button[aria-label="Delete with records"]')
+    expect(del().classes()).toContain('bg-danger')
+    expect(del().attributes('disabled')).toBeDefined()
+    expect(w.text()).toContain('Stop the guest')
+
+    status = 'stopped'
+    w.unmount()
+    const w2 = mountWith(GuestView, { attachTo: document.body, global: { plugins: [router] } })
+    login()
+    await flushPromises()
+    const btn = w2.get('button[aria-label="Delete with records"]')
+    expect(btn.attributes('disabled')).toBeUndefined()
+    await btn.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('workflow-start')
+    expect(router.currentRoute.value.params.name).toBe('delete-guest')
+    expect(router.currentRoute.value.query.slot).toBe('proxmox.guest.delete')
+    expect(String(router.currentRoute.value.query.context)).toContain('"vmid":102')
+    w2.unmount()
+  })
 })

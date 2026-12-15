@@ -283,7 +283,9 @@ func (a *API) handleGet(w http.ResponseWriter, r *http.Request) {
 		out.StartForm = f
 	}
 	if out.CanRead {
-		out.Content = string(d.Content())
+		// The file, not the stored version: with forms, that is a bundle of the workflow
+		// and its forms (task 28.8.3).
+		out.Content = string(d.workflowContent())
 		dia := d.Diagram()
 		out.Diagram = &dia
 	}
