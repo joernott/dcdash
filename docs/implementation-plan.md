@@ -59,7 +59,7 @@ These apply to every task:
 | 25 | `sprint/25-workflow-forms` | Forms with Vueform as user tasks, data sources, open tasks | v0.11.0 | done |
 | 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view | v0.11.0 | done |
 | 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events | v0.11.0 | done |
-| 28 | `sprint/28-workflow-editors` | Workflow and form editors (code and graph side by side), manual tests, **v0.11.0** | v0.11.0 | planned |
+| 28 | `sprint/28-workflow-editors` | Workflow and form editors (code and graph side by side), manual tests, **v0.11.0** | v0.11.0 | done |
 
 ---
 
@@ -1146,7 +1146,7 @@ download or copy the result and deploy it as before. Both editors need
 - [x] **28.7** Tests (Go, vitest, e2e with accessibility checks), English and German texts,
   light and dark mode, OpenAPI, documentation (`workflows.md`, user guide), ADR 0011 and
   0012 amended: editors are design tools, the files remain the source
-- [ ] **28.8** Manual test of `create-guest`, the example workflows and the triggers against
+- [x] **28.8** Manual test of `create-guest`, the example workflows and the triggers against
   the real Proxmox, NetBox (including a webhook), Kea and bind9 (from 27.7)
   - [x] **28.8.1** NetBox 4.x webhooks send `object_type` (`virtualization.virtualmachine`),
     not `model`: example condition in `workflows.md` and the webhook test corrected
@@ -1174,5 +1174,5 @@ download or copy the result and deploy it as before. Both editors need
     with an arrow; workflow buttons as large as their neighbours (`size`); slot
     `proxmox.guest.delete` lets a workflow take over the Delete button of a guest
     (`delete-guest`)
-- [ ] **28.9** Review of the documentation, `CHANGELOG.md`, dependency updates (Go modules,
+- [x] **28.9** Review of the documentation, `CHANGELOG.md`, dependency updates (Go modules,
   npm packages, GitHub Actions, container base images), tag `v0.11.0` (from 27.8)

@@ -171,6 +171,9 @@ creation wizard). Its "Create" button is on the page of a cluster; users need
 
 Deleting a guest requires it to be stopped and the user to type its name. dcdash deletes
 the guest with its disks and, by default, removes it from backup jobs, replication and HA.
+A workflow in the slot `proxmox.guest.delete` (such as the example `delete-guest`) takes
+over the Delete button: it is still enabled only for a stopped guest and starts the
+workflow instead (see [workflows.md](workflows.md#buttons-on-pages)).
 
 ### Configure provisioning
 

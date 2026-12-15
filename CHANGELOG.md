@@ -6,6 +6,8 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-15
+
 ### Added
 
 - Workflows: processes in a subset of BPMN, as YAML or JSON files in `workflows.dir`, that
@@ -110,9 +112,10 @@ All notable changes to dcdash are listed here. The format follows
 - Roles may have no groups: such a role is given to no user and is meant for `run_as`.
 - Proxmox: "Create" on the page of a cluster starts the workflow `create-guest` instead of
   the creation wizard. The NetBox hints of the wizard (VLAN names, free addresses) are gone.
-- Dependencies: lego 5.10.2, vue-i18n 11.4.29, vue-router 5.7.1; for development and tests
-  Playwright 1.66, ESLint 10.17 and jsdom 31.2. TypeScript stays at 6.0; the major update
-  to 7.0 is left for a later release.
+- Dependencies: lego 5.10.3, klauspost/compress 1.21.0, vue-i18n 11.5.1, vue-router 5.7.1,
+  Vite 8.4.3, CodeMirror YAML 6.1.4; for development and tests Playwright 1.66, ESLint 10.17,
+  oxlint 1.98, Prettier 3.10.3 and jsdom 31.3. TypeScript stays at 6.0; the major update to
+  7.0 is left for a later release.
 
 ### Removed
 
@@ -581,7 +584,8 @@ TOTP, roles and an audit log.
   [docs/security.md](https://github.com/joernott/dcdash/blob/v0.1.0/docs/security.md#security-review) for the results and the known
   limitations.
 
-[Unreleased]: https://github.com/joernott/dcdash/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/joernott/dcdash/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/joernott/dcdash/releases/tag/v0.11.0
 [0.10.0]: https://github.com/joernott/dcdash/releases/tag/v0.10.0
 [0.9.0]: https://github.com/joernott/dcdash/releases/tag/v0.9.0
 [0.8.0]: https://github.com/joernott/dcdash/releases/tag/v0.8.0

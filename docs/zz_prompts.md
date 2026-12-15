@@ -830,3 +830,7 @@ Findings:
 - The button on the workflow page should have the same size as the regular action buttons.
 - There are other "back" links, e.g. on a VM page pointing back to the proxmox cluster, in DNS zone pages and more that are still links. They alls hould be a back button 
 - On the vm details, we now have a red delete button and the deletion workflow. Please recycle the existing button with its color and logic of being enabled/disabled). Also, workflow buttons should have the same style/size as the existing buttons.
+
+## 2026-12-15 — Sprint 28 (Workflow and form editors, release v0.11.0)
+
+Manual tests passed, go ahead with 28.9
