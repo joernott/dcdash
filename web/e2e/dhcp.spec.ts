@@ -28,7 +28,7 @@ test('subnets, leases and reservations of a Kea server', async ({ page }) => {
   await expect(subnets.getByRole('row', { name: /192\.0\.2\.0\/24/ })).toContainText('2 of 100')
   await expectAccessible(page, 'DHCP subnets')
   await page.screenshot({ path: '../.e2e/screenshots/dhcp-light-en.png', fullPage: true })
-  await page.getByLabel('Server').selectOption('kea4')
+  await page.getByLabel('Server', { exact: true }).selectOption('kea4')
   await expect(page).toHaveURL(/\/dhcp\/kea4$/)
   await expect(page.getByRole('table', { name: 'Subnets of kea6', exact: true })).toHaveCount(0)
 
@@ -86,7 +86,7 @@ test('subnets, leases and reservations of a Kea server', async ({ page }) => {
   await expect(reservations.getByRole('row')).toHaveCount(2)
 
   // The DHCPv6 server: bob may only read.
-  await page.getByLabel('Server').selectOption('kea6')
+  await page.getByLabel('Server', { exact: true }).selectOption('kea6')
   await expect(page).toHaveURL(/\/dhcp\/kea6/)
   await expect(page.getByRole('table', { name: 'Subnets of kea6', exact: true })).toContainText(
     '2001:db8:1::/64',
