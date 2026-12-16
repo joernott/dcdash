@@ -100,6 +100,7 @@ roles:
 sudo -u dcdash dcdash token create foreman-proxy --role foreman-proxy --api --days 366
 ```
 
-Put the secret into the smart proxy's settings (a file readable only by `foreman-proxy`), and
-renew the token before it expires: Foreman's DNS and DHCP orchestration fails with
+Put the secret into a file readable only by `foreman-proxy` (for example
+`/etc/foreman-proxy/dcdash.token`), set `:token_file` in `dns_dcdash.yml` and
+`dhcp_dcdash.yml` to it, and renew the token before it expires: Foreman's DNS and DHCP orchestration fails with
 `401 invalid_token` once it has expired.
