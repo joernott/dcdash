@@ -1807,10 +1807,15 @@ paths:
       tags: [dns]
       operationId: listDNSRecords
       summary: List the records of a zone
-      description: Requires `read` on the zone.
+      description: |
+        Requires `read` on the zone. The filters `name`, `type` and `content` return only the
+        matching records; the version stays the zone's.
       parameters:
         - $ref: "#/components/parameters/DNSProvider"
         - $ref: "#/components/parameters/DNSZone"
+        - { name: name, in: query, schema: { type: string }, description: "Only records with this name: fully qualified (a trailing dot is ignored), relative to the zone, or @ for the apex." }
+        - { name: type, in: query, schema: { type: string }, description: "Only records of this type, e.g. A or PTR (case ignored)." }
+        - { name: content, in: query, schema: { type: string }, description: "Only records with this content (case and a trailing dot ignored)." }
       responses:
         "200":
           description: Records.

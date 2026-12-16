@@ -1195,7 +1195,7 @@ interface can do is also available to scripts, with the permissions of the token
   token; refused tokens audited as `api_token.use`; the last use written at most once a
   minute; endpoints bound to a person (own sessions, TOTP, preferences, password change,
   user tasks, console, starting a workflow outside `/start`) refuse tokens
-- [ ] **29.3** DNS: the record list can be filtered by `name` and `type`
+- [x] **29.3** DNS: the record list can be filtered by `name` and `type`
 - [ ] **29.4** DHCP: next server and boot file name of DHCPv4 reservations (API, dialog,
   workflow actions)
 - [ ] **29.5** DHCP: the option data of each subnet (for example routers and name servers)
