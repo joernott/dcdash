@@ -851,3 +851,19 @@ Answers to the design questions:
 - Boot options: Yes, per reservation
 
 yes, push the sprint branch and tell me, where I can get the dcdash binary to deploy on the real dcdash server
+
+yes, add the release workflow for the gem
+
+The user claude on the dev vm is in the sudoers group, you should be able to do sudo with paassword
+
+I created a sudo rule for you. As this is a dev VM for AI development, you are not limited to specific commands there
+
+I have added the encrypted token to the control repo as thse_linux::server::foreman_proxy::dcdash_token and deployed the gem. I started modifying thse_linux/manifests/server/foreman_proxy.pp with creating the file containing the token. Implement managing the dcdash dns/dhcp functionality inside that class. It should deploy the config files as templates and I would like to configure them via the control repo. The control repo should contain settings in the foreman_aio.yaml for the DNS forward zone thse.net using the provider cloudflare-thse and the reverse zones using the provider bind-internal. The dhcp server thse-ipv4 should manage the dhcp reservations for the vlan 40,44,48,168,172,176. The kea ids for those zones are 15000 + vlan, while the ip range is 10.15.<vlan>.0/22
+
+Answers: dcdash URL https://dcdash.sf.thse.net; its certificate is trusted by the system CAs.
+
+yes, enable dhcp_proxy and ipam on those subnets. I have configured the role as described in the readme and installed the gem and file in bundler.d
+
+fix the ntp-server typo, it should be 10.15.176.1
+
+pushed and deployed, testing a host tomorrow morning
