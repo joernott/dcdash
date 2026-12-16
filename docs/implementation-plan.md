@@ -1200,7 +1200,7 @@ interface can do is also available to scripts, with the permissions of the token
   workflow actions)
 - [x] **29.5** DHCP: the option data of each subnet (for example routers and name servers)
   in the subnet list
-- [ ] **29.6** Tests, English and German texts, light and dark mode, OpenAPI (bearer for
+- [x] **29.6** Tests, English and German texts, light and dark mode, OpenAPI (bearer for
   all endpoints), documentation (security, API tokens, a page on the Foreman integration)
 - [ ] **29.7** Manual test with the Foreman proxy plugins against the real bind9,
   Cloudflare and Kea; documentation review, `CHANGELOG.md`, dependency updates, tag `v0.12.0`

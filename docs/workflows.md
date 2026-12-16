@@ -399,7 +399,9 @@ sudo -u dcdash dcdash token revoke ci-dns
 ```
 
 - A token is bound to a role (any configured role but `root`) and to the workflows it may
-  start. Its instances run as that role, like a service account: the starter is
+  start. A token can also be allowed the whole REST API (`--api`, see [api.md](api.md));
+  then it can start the workflows its role may start with `POST /api/v1/workflows/{name}/instances`
+  as well. Its instances run as that role, like a service account: the starter is
   `token:<name>` with the source `token` and the trigger `api`. The workflow's `run_as`
   doesn't apply; it is the identity of the schedules.
 - The secret is shown once; dcdash stores only its SHA-256 hash. A token expires after 90
@@ -836,9 +838,11 @@ server and writes its addresses to NetBox. Needs `dhcp:<server>:<subnet>:write`.
 | `ipAddresses` | list of strings | Optional; reserved addresses |
 | `prefixes` | list of strings | Optional; delegated prefixes (DHCPv6) |
 | `hostname` | string | Optional |
+| `nextServer` | string | Optional; DHCPv4 boot server (an IPv4 address) |
+| `bootFileName` | string | Optional; DHCPv4 boot file name, e.g. `pxelinux.0` or an `http://` URL |
 
 Output: `server`, `subnetId`, `subnet`, `identifierType`, `identifier`, `ipAddresses`,
-`prefixes`, `hostname`, `storedOn` (the server that stores it: an HA partner with the host database if the server has none), `netbox`.
+`prefixes`, `hostname`, `nextServer`, `bootFileName`, `storedOn` (the server that stores it: an HA partner with the host database if the server has none), `netbox`.
 
 **`dhcp.reservation.delete`** — Deletes a reservation; one that doesn't exist is no error.
 Idempotent. Needs `dhcp:<server>:<subnet>:write`. Input: `server`, `subnetId` or `subnet`,

@@ -6,6 +6,25 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- API tokens for the whole REST API: a token created with `--api` (or the checkbox *Allow
+  the whole REST API*) authenticates every request under `/api/v1` with the permissions of
+  its role, without a session or a CSRF token. Changes are audited with the actor
+  `token:<name>`; endpoints bound to a person refuse tokens with `session_required`. See
+  `docs/api.md`.
+- DNS: the record list takes the filters `name`, `type` and `content`.
+- DHCP: DHCPv4 reservations have a next server and a boot file name (for PXE and HTTP boot),
+  in the API, the reservation dialog and the action `dhcp.reservation.create`.
+- DHCP: the subnet list of the API returns the option data of each subnet.
+- Documentation: the page *REST API and API tokens*, with the role and token for the Foreman
+  smart proxy plugins in `joernott/dcdash-foreman_proxy`.
+
+### Changed
+
+- Migration 0010 adds the column `api` to the API tokens; existing tokens keep starting
+  their workflows only.
+
 ## [0.11.0] - 2026-12-15
 
 ### Added

@@ -4,6 +4,12 @@ info:
   description: |
     REST API of dcdash. All endpoints below `/api/v1` return JSON.
     Errors use the `ErrorBody` schema; `error.code` is stable and translated by the frontend.
+
+    Requests are authenticated with the session cookie of a login (state-changing requests
+    also send the CSRF token) or with an API token for the REST API (`Authorization: Bearer
+    dcd_...`), which has the permissions of its role. Endpoints bound to a person (login,
+    TOTP, the user's preferences, sessions, consoles and the administration) need a session
+    and answer `session_required` (403) to a token.
   version: 0.1.0
   license:
     name: GPL-3.0-or-later
@@ -38,6 +44,10 @@ tags:
     description: "Aruba CX switches: inventory, health, ports, VLANs, MAC addresses and backups"
   - name: workflows
     description: "Workflows: definitions, starting them, instances with their history, retry and cancel"
+
+security:
+  - session: []
+  - apiToken: []
 
 paths:
   /healthz:
@@ -869,6 +879,7 @@ paths:
         Proxmox task; poll the task for the result. Audited as `proxmox.guest.delete`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -937,6 +948,7 @@ paths:
         `proxmox.guest.configure`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -969,6 +981,7 @@ paths:
         `key`. Audited as `proxmox.disk.create`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1000,6 +1013,7 @@ paths:
         `proxmox.disk.resize` (size only) or `proxmox.disk.update`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1031,6 +1045,7 @@ paths:
         stopped (code guest_running otherwise). Audited as `proxmox.disk.delete`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1066,6 +1081,7 @@ paths:
         Requires `write` on `qemu/<vmid>`. Audited as `proxmox.disk.detach`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1098,6 +1114,7 @@ paths:
         free slot of `bus`, returned as `key`. Audited as `proxmox.disk.attach`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1131,6 +1148,7 @@ paths:
         free `netN`, returned as `key`. Audited as `proxmox.network.create`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1161,6 +1179,7 @@ paths:
         Requires `write` on `qemu/<vmid>`. `mac` is ignored. Audited as `proxmox.network.update`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1190,6 +1209,7 @@ paths:
         Requires `write` on `qemu/<vmid>`. Audited as `proxmox.network.delete`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1248,6 +1268,7 @@ paths:
         task for the result. Audited as `proxmox.guest.<action>`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1302,6 +1323,7 @@ paths:
         Starts a Proxmox task; poll it for the result. Audited as `proxmox.snapshot.create`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1329,6 +1351,7 @@ paths:
       description: Requires `write` on `<type>/<vmid>`. Starts a Proxmox task. Audited as `proxmox.snapshot.delete`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1355,6 +1378,7 @@ paths:
         `proxmox.snapshot.rollback`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1412,6 +1436,7 @@ paths:
         `{{guestname}}`, `{{node}}` and `{{vmid}}`. Audited as `proxmox.backup.create`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1439,6 +1464,7 @@ paths:
         backups can't be deleted (409 backup_protected). Audited as `proxmox.backup.delete`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1468,6 +1494,7 @@ paths:
         `proxmox.backup.restore`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/ProxmoxCluster"
         - $ref: "#/components/parameters/ProxmoxGuestType"
@@ -1751,6 +1778,7 @@ paths:
         registrar must delegate it to the returned name servers. Audited as `dns.zone.create`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/DNSProvider"
       requestBody:
@@ -1783,6 +1811,7 @@ paths:
         Audited as `dns.zone.delete`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/DNSProvider"
         - $ref: "#/components/parameters/DNSZone"
@@ -1837,6 +1866,7 @@ paths:
         `dns.record.create`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/DNSProvider"
         - $ref: "#/components/parameters/DNSZone"
@@ -1871,6 +1901,7 @@ paths:
         the ID changes when the name, type or content changes. Audited as `dns.record.update`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/DNSProvider"
         - $ref: "#/components/parameters/DNSZone"
@@ -1902,6 +1933,7 @@ paths:
       description: Requires `write` on the zone. Audited as `dns.record.delete`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/DNSProvider"
         - $ref: "#/components/parameters/DNSZone"
@@ -2005,6 +2037,7 @@ paths:
         result per partner. Audited as `dhcp.lease.delete`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/DHCPServer"
         - { name: ip, in: path, required: true, schema: { type: string }, description: Address or delegated prefix. }
@@ -2058,6 +2091,7 @@ paths:
         `dhcp.reservation.create`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/DHCPServer"
       requestBody:
@@ -2091,6 +2125,7 @@ paths:
         options and boot fields are kept. Audited as `dhcp.reservation.update`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/DHCPServer"
         - $ref: "#/components/parameters/DHCPReservationID"
@@ -2121,6 +2156,7 @@ paths:
       description: Requires `write` on the subnet. Audited as `dhcp.reservation.delete`.
       security:
         - { session: [], csrf: [] }
+        - { apiToken: [] }
       parameters:
         - $ref: "#/components/parameters/DHCPServer"
         - $ref: "#/components/parameters/DHCPReservationID"
@@ -2745,7 +2781,7 @@ paths:
         address. Results on ports the user may not read are left out. Access ports come first:
         there the device is connected; on uplinks the device is behind another switch.
       parameters:
-        - { name: q, in: query, required: true, schema: { type: string }, description: "At least 4 hex digits; colons, dashes and dots are ignored.", examples: [bc:24:11] }
+        - { name: q, in: query, required: true, schema: { type: string }, description: "At least 4 hex digits; colons, dashes and dots are ignored.", example: "bc:24:11" }
       responses:
         "200":
           description: The hits and the switches that could not be searched.
@@ -4341,7 +4377,10 @@ components:
       scheme: bearer
       description: |
         An API token (dcd_<id>_<secret>), created by root in the web UI or with
-        `dcdash token create`. Only for POST /api/v1/workflows/{name}/start.
+        `dcdash token create`. A token with `api` authenticates every endpoint under
+        /api/v1 except those bound to a person, with the permissions of its role and without
+        a CSRF token. A token without `api` only starts its workflows with
+        POST /api/v1/workflows/{name}/start.
     session:
       type: apiKey
       in: cookie
