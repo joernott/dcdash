@@ -1190,7 +1190,7 @@ interface can do is also available to scripts, with the permissions of the token
 - [x] **29.1** Tokens for the REST API: a token can be allowed the API (`api`), in
   addition to or instead of its workflows; `dcdash token create --api`, a checkbox in the
   administration; migration of the token table (existing tokens stay workflow-only)
-- [ ] **29.2** Bearer authentication: a valid token with `api` authenticates every request
+- [x] **29.2** Bearer authentication: a valid token with `api` authenticates every request
   under `/api/v1` as its role (`token:<name>`, source `token`), without a session or a CSRF
   token; refused tokens audited as `api_token.use`; the last use written at most once a
   minute; endpoints bound to a person (own sessions, TOTP, preferences, password change,

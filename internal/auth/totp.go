@@ -98,7 +98,7 @@ func (s *Service) registerTOTP(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/auth/totp", s.handleTOTP)
 	mux.HandleFunc("POST /api/v1/auth/totp/enroll", s.handleEnrollStart)
 	mux.HandleFunc("POST /api/v1/auth/totp/enroll/confirm", s.handleEnrollConfirm)
-	mux.Handle("POST /api/v1/auth/totp/recovery-codes", RequireAuthenticated(http.HandlerFunc(s.handleRegenerateCodes)))
+	mux.Handle("POST /api/v1/auth/totp/recovery-codes", RequireSession(http.HandlerFunc(s.handleRegenerateCodes)))
 }
 
 // requireStage returns the session if it is in one of the stages; otherwise it

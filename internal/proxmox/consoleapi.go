@@ -167,9 +167,15 @@ func (s *Service) handleNodeShell(w http.ResponseWriter, r *http.Request) {
 }
 
 // consoleSlot reserves the preparation of a console for the session, or
-// answers 429 if the session has too many consoles in preparation.
+// answers 429 if the session has too many consoles in preparation. A console belongs to a
+// session: API tokens can't open one (task 29.2).
 func (s *Service) consoleSlot(w http.ResponseWriter, r *http.Request) (func(), bool) {
-	release, ok := s.consoles.reserve(session.FromContext(r.Context()).ID)
+	sess := session.FromContext(r.Context())
+	if sess == nil {
+		httpx.WriteError(w, http.StatusForbidden, "session_required", "a console needs a session; API tokens can't open one")
+		return nil, false
+	}
+	release, ok := s.consoles.reserve(sess.ID)
 	if !ok {
 		w.Header().Set("Retry-After", strconv.Itoa(int(consoleTicketTTL.Seconds())))
 		httpx.WriteError(w, http.StatusTooManyRequests, "too_many_consoles", "too many consoles are being opened, try again later")

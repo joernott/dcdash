@@ -148,9 +148,28 @@ func (l *Log) Record(ctx context.Context, e Entry) error {
 	return nil
 }
 
+// Actor is the actor of a request without a session, e.g. an API token (task 29.2).
+type Actor struct {
+	Name   string // e.g. token:ci
+	Source string // e.g. SourceToken
+}
+
+type actorKey struct{}
+
+// WithActor returns a context whose requests are made by the actor instead of a session.
+func WithActor(ctx context.Context, a Actor) context.Context {
+	return context.WithValue(ctx, actorKey{}, a)
+}
+
+// ActorFromContext returns the actor set with WithActor.
+func ActorFromContext(ctx context.Context) (Actor, bool) {
+	a, ok := ctx.Value(actorKey{}).(Actor)
+	return a, ok
+}
+
 // FromRequest builds an entry for an action performed in an HTTP request. The
-// actor is taken from the request's session; without a session it is
-// "anonymous" (use Entry.Actor for failed logins).
+// actor is the one set with WithActor (an API token), or the request's session;
+// without either it is "anonymous" (use Entry.Actor for failed logins).
 func FromRequest(r *http.Request, action, target, result string) Entry {
 	e := Entry{
 		Actor: "", ActorSource: SourceAnonymous, ClientIP: httpx.RequestIP(r).String(),
@@ -159,7 +178,9 @@ func FromRequest(r *http.Request, action, target, result string) Entry {
 	if id, ok := hlog.IDFromRequest(r); ok {
 		e.RequestID = id.String()
 	}
-	if s := session.FromContext(r.Context()); s != nil {
+	if a, ok := ActorFromContext(r.Context()); ok {
+		e.Actor, e.ActorSource = a.Name, a.Source
+	} else if s := session.FromContext(r.Context()); s != nil {
 		e.Actor, e.ActorSource = s.Username, s.Source
 	}
 	return e

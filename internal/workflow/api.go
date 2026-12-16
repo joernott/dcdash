@@ -318,6 +318,11 @@ func (a *API) handleStart(w http.ResponseWriter, r *http.Request) {
 	if s := session.FromContext(r.Context()); s != nil {
 		starter.DisplayName, starter.Source = s.DisplayName, s.Source
 	}
+	if auth.IsToken(r) && len(subj.Roles) == 1 {
+		// An API token with the REST API (task 29.2): the instance runs as the token's role,
+		// like one started with POST /api/v1/workflows/{name}/start.
+		starter.Source, starter.Role, starter.Trigger = audit.SourceToken, subj.Roles[0], TriggerAPI
+	}
 	inst, err := a.engine.Start(r.Context(), StartRequest{Workflow: d.Name, Input: body.Input, Slot: body.Slot, Context: body.Context,
 		Sources: a.sourcesFor(subj), Starter: starter, Audit: audit.FromRequest(r, "", "", "")})
 	if err != nil {

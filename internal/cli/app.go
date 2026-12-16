@@ -104,7 +104,7 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 		func(mux *http.ServeMux) {
 			auditLog.Register(mux, func(h http.Handler) http.Handler { return auth.Require(rbac.PermAuditRead, h) })
 		},
-		func(mux *http.ServeMux) { prefs.NewStore(st.DB()).Register(mux, auditLog, auth.RequireAuthenticated) },
+		func(mux *http.ServeMux) { prefs.NewStore(st.DB()).Register(mux, auditLog, auth.RequireSession) },
 	)
 	docsSvc, err := help.New(docs.FS, version.Version)
 	if err != nil {
@@ -336,7 +336,10 @@ func newApp(ctx context.Context, cfg *config.Config, st *store.Store, log zerolo
 	a.routes = append(a.routes, editor.Register)
 	a.statusChecks = append(a.statusChecks, workflows.StatusChecks()...)
 	a.middleware = append(a.middleware,
-		httpx.ClientIPMiddleware(proxies), sessions.Middleware, authz.Middleware, session.CSRFExcept(auth.LoginPath, directories.ChangePasswordPath))
+		httpx.ClientIPMiddleware(proxies), sessions.Middleware, authz.Middleware,
+		// API tokens for the REST API (task 29.2) replace the session of a request.
+		tokens.Middleware(roles.Role, auditLog),
+		session.CSRFExcept(auth.LoginPath, directories.ChangePasswordPath))
 	return a, nil
 }
 
