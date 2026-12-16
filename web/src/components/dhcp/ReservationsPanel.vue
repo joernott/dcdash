@@ -203,7 +203,16 @@ onMounted(load)
             <li v-for="p in (row as DhcpReservation).prefixes ?? []" :key="p">{{ p }}</li>
           </ul>
         </template>
-        <template #cell-hostname="{ row }">{{ (row as DhcpReservation).hostname || '–' }}</template>
+        <template #cell-hostname="{ row }">
+          {{ (row as DhcpReservation).hostname || '–' }}
+          <span
+            v-if="(row as DhcpReservation).bootFileName"
+            class="block font-mono text-xs break-all text-fg-muted"
+            data-boot
+          >
+            {{ t('dhcp.bootFile', { file: (row as DhcpReservation).bootFileName }) }}
+          </span>
+        </template>
         <template #cell-subnet="{ row }">
           <span class="font-mono text-xs">{{
             (row as DhcpReservation).subnetId === 0

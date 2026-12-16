@@ -29,6 +29,9 @@ type ReservationInput struct {
 	IPAddresses    []string `json:"ipAddresses,omitempty"`
 	Prefixes       []string `json:"prefixes,omitempty"`
 	Hostname       string   `json:"hostname,omitempty"`
+	// NextServer and BootFileName are the boot fields of a DHCPv4 reservation (task 29.4).
+	NextServer   string `json:"nextServer,omitempty"`
+	BootFileName string `json:"bootFileName,omitempty"`
 }
 
 // ReservationRef names a reservation: the input of dhcp.reservation.delete.
@@ -50,6 +53,8 @@ type ReservationOutput struct {
 	IPAddresses    []string `json:"ipAddresses"`
 	Prefixes       []string `json:"prefixes,omitempty"`
 	Hostname       string   `json:"hostname,omitempty"`
+	NextServer     string   `json:"nextServer,omitempty"`
+	BootFileName   string   `json:"bootFileName,omitempty"`
 	// StoredOn is the server that stores the reservation (an HA partner with the host
 	// database, if the server itself has none).
 	StoredOn string         `json:"storedOn"`
@@ -101,7 +106,8 @@ func (s *Service) actionCreateReservation(ctx context.Context, rc action.RunCont
 		return ReservationOutput{}, err
 	}
 	res, err := q.reservation(ReservationRequest{SubnetID: subnetID, IdentifierType: in.IdentifierType, Identifier: in.Identifier,
-		IPAddresses: in.IPAddresses, Prefixes: in.Prefixes, Hostname: in.Hostname})
+		IPAddresses: in.IPAddresses, Prefixes: in.Prefixes, Hostname: in.Hostname,
+		NextServer: optional(in.NextServer), BootFileName: optional(in.BootFileName)})
 	if err != nil {
 		return ReservationOutput{}, actionError(err)
 	}
@@ -116,6 +122,7 @@ func (s *Service) actionCreateReservation(ctx context.Context, rc action.RunCont
 	}
 	return ReservationOutput{Server: q.name, SubnetID: res.SubnetID, Subnet: subnetName(q.subnets, res.SubnetID),
 		IdentifierType: typ, Identifier: id, IPAddresses: addrs, Prefixes: res.Prefixes, Hostname: res.Hostname,
+		NextServer: bootServer(res.NextServer), BootFileName: res.BootFileName,
 		StoredOn: b.Name(), NetBox: nb}, nil
 }
 
@@ -204,4 +211,12 @@ func actionError(err error) error {
 		return action.Wrap(action.ErrUnavailable, err)
 	}
 	return err // denied permissions keep their type; the rest is ErrBackend
+}
+
+// optional returns a pointer to s, or nil if it is empty: an empty input leaves a field out.
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

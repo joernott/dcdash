@@ -116,6 +116,8 @@ const reservations = {
       identifier: 'aa:bb:cc:00:00:02',
       ipAddresses: ['192.0.2.11'],
       hostname: 'scanner',
+      nextServer: '192.0.2.5',
+      bootFileName: 'pxelinux.0',
       source: 'database',
       readOnly: false,
     },
@@ -286,6 +288,7 @@ describe('DhcpView', () => {
     expect(rows[0]!.text()).toContain('read-only')
     expect(rows[0]!.text()).toContain('Configuration file')
     expect(rows[1]!.text()).toContain('Host database')
+    expect(rows[1]!.get('[data-boot]').text()).toBe('Boots pxelinux.0')
 
     await panel()
       .findAll('button')
@@ -303,6 +306,8 @@ describe('DhcpView', () => {
     await inputs[0]!.setValue('AA:BB:CC:00:00:03')
     await inputs[1]!.setValue('192.0.2.12')
     await inputs[2]!.setValue('nas')
+    await dialog.get('[data-next-server] input').setValue(' 192.0.2.5 ')
+    await dialog.get('[data-boot-file] input').setValue('grub2/grubx64.efi')
     await dialog.get('form').trigger('submit')
     await flushPromises()
     expect(body).toMatchObject({
@@ -311,12 +316,17 @@ describe('DhcpView', () => {
       identifier: 'AA:BB:CC:00:00:03',
       ipAddresses: ['192.0.2.12'],
       hostname: 'nas',
+      nextServer: '192.0.2.5',
+      bootFileName: 'grub2/grubx64.efi',
     })
     expect(useToastStore().toasts.map((t) => t.message)).toContain('Reservation nas added.')
 
     await panel().findAll('tbody tr')[1]!.findAll('button')[0]!.trigger('click')
     dialog = w.get('dialog[open]')
     expect(dialog.findAll('input')[0]!.attributes('disabled')).toBeDefined()
+    expect((dialog.get('[data-boot-file] input').element as HTMLInputElement).value).toBe(
+      'pxelinux.0',
+    )
     await dialog.get('form').trigger('submit')
     await flushPromises()
     expect(dialog.text()).toContain('Invalid reservation: invalid_reservation')

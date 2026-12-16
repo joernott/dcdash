@@ -6329,6 +6329,8 @@ components:
           type: array
           items: { type: string }
         options: { type: integer, description: Number of option values (not editable in dcdash). }
+        nextServer: { type: string, description: "DHCPv4: the boot server (Kea next-server)." }
+        bootFileName: { type: string, description: "DHCPv4: the boot file name (Kea boot-file-name)." }
         source: { type: string, enum: [config, database] }
         readOnly: { type: boolean }
 
@@ -6364,6 +6366,8 @@ components:
           items: { type: string }
           description: Delegated prefixes (DHCPv6).
         hostname: { type: string }
+        nextServer: { type: string, description: "DHCPv4: IPv4 address of the boot server (Kea next-server); missing keeps it, empty removes it." }
+        bootFileName: { type: string, maxLength: 128, description: "DHCPv4: boot file name (Kea boot-file-name), e.g. pxelinux.0 or an http:// URL; missing keeps it, empty removes it." }
         version: { type: string, description: Required for updates. }
 
     DirectoryList:

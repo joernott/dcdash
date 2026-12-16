@@ -1172,7 +1172,8 @@ export interface paths {
     }
     /**
      * List the records of a zone
-     * @description Requires `read` on the zone.
+     * @description Requires `read` on the zone. The filters `name`, `type` and `content` return only the
+     *     matching records; the version stays the zone's.
      */
     get: operations['listDNSRecords']
     put?: never
@@ -4614,6 +4615,10 @@ export interface components {
       clientClasses?: string[]
       /** @description Number of option values (not editable in dcdash). */
       options?: number
+      /** @description DHCPv4: the boot server (Kea next-server). */
+      nextServer?: string
+      /** @description DHCPv4: the boot file name (Kea boot-file-name). */
+      bootFileName?: string
       /** @enum {string} */
       source: 'config' | 'database'
       readOnly: boolean
@@ -4637,6 +4642,10 @@ export interface components {
       /** @description Delegated prefixes (DHCPv6). */
       prefixes?: string[]
       hostname?: string
+      /** @description DHCPv4: IPv4 address of the boot server (Kea next-server); missing keeps it, empty removes it. */
+      nextServer?: string
+      /** @description DHCPv4: boot file name (Kea boot-file-name), e.g. pxelinux.0 or an http:// URL; missing keeps it, empty removes it. */
+      bootFileName?: string
       /** @description Required for updates. */
       version?: string
     }
@@ -7736,7 +7745,14 @@ export interface operations {
   }
   listDNSRecords: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description Only records with this name: fully qualified (a trailing dot is ignored), relative to the zone, or @ for the apex. */
+        name?: string
+        /** @description Only records of this type, e.g. A or PTR (case ignored). */
+        type?: string
+        /** @description Only records with this content (case and a trailing dot ignored). */
+        content?: string
+      }
       header?: never
       path: {
         /** @description Provider name from the configuration. */

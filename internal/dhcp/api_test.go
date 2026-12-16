@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -390,5 +391,51 @@ func TestStatusChecks(t *testing.T) {
 	}
 	if c := byName["kea4-b"]; c.Status != "ok" || c.DetailCode != "dhcp.keaHA" || c.DetailParams["ha"] != "hot-standby: hot-standby" {
 		t.Errorf("kea4-b (HA): %+v", c)
+	}
+}
+
+func TestReservationBootFields(t *testing.T) {
+	e := newAPIEnv(t, nil)
+	path := base + "/kea4-a/reservations"
+	str := func(s string) *string { return &s }
+	req := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "hw-address", Identifier: "aa:bb:cc:00:00:07", IPAddresses: []string{"192.0.2.17"},
+		NextServer: str(" 192.0.2.5 "), BootFileName: str("grub2/grubx64.efi")}
+	var created dhcp.ReservationView
+	if code, c := e.do(t, "netops", "POST", path, req, &created); code != 201 || created.NextServer != "192.0.2.5" || created.BootFileName != "grub2/grubx64.efi" {
+		t.Fatalf("create: %d %s %+v", code, c, created)
+	}
+	if l := e.entries(t, "dhcp.reservation.create"); len(l) != 1 || l[0].Details["nextServer"] != "192.0.2.5" || l[0].Details["bootFileName"] != "grub2/grubx64.efi" {
+		t.Errorf("audit: %+v", l)
+	}
+	// Missing fields keep the boot fields.
+	upd := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "hw-address", Identifier: "aa:bb:cc:00:00:07", IPAddresses: []string{"192.0.2.17"},
+		Hostname: "pxe", Version: created.Version}
+	var updated dhcp.ReservationView
+	if code, c := e.do(t, "netops", "PUT", path+"/"+created.ID, upd, &updated); code != 200 || updated.NextServer != "192.0.2.5" || updated.BootFileName != "grub2/grubx64.efi" {
+		t.Fatalf("update keeping: %d %s %+v", code, c, updated)
+	}
+	// Empty fields remove them; an HTTP boot URL is a valid file name.
+	upd.Version, upd.NextServer, upd.BootFileName = updated.Version, str(""), str("http://192.0.2.5:8000/httpboot/grub2/grubx64.efi")
+	var changed dhcp.ReservationView
+	if code, c := e.do(t, "netops", "PUT", path+"/"+created.ID, upd, &changed); code != 200 || changed.NextServer != "" ||
+		changed.BootFileName != "http://192.0.2.5:8000/httpboot/grub2/grubx64.efi" {
+		t.Fatalf("update changing: %d %s %+v", code, c, changed)
+	}
+	for _, bad := range []dhcp.ReservationRequest{
+		{NextServer: str("pxe.example.com")},
+		{NextServer: str("2001:db8::1")},
+		{NextServer: str("0.0.0.0")},
+		{BootFileName: str("has space.efi")},
+		{BootFileName: str(strings.Repeat("a", 129))},
+	} {
+		bad.SubnetID, bad.IdentifierType, bad.Identifier, bad.IPAddresses = 1, "hw-address", "aa:bb:cc:00:00:08", []string{"192.0.2.18"}
+		if code, c := e.do(t, "netops", "POST", path, bad, nil); code != 400 || c != "invalid_reservation" {
+			t.Errorf("invalid %+v: %d %s", bad, code, c)
+		}
+	}
+	// DHCPv6 has no boot fields.
+	r6 := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "duid", Identifier: "00:01:02", IPAddresses: []string{"2001:db8:1::11"}, BootFileName: str("x.efi")}
+	if code, c := e.do(t, "admin", "POST", base+"/kea6/reservations", r6, nil); code != 400 || c != "invalid_reservation" {
+		t.Errorf("v6 boot file: %d %s", code, c)
 	}
 }
