@@ -6709,12 +6709,13 @@ components:
 
     APIToken:
       type: object
-      required: [id, name, role, workflows, created, createdBy, expires]
+      required: [id, name, role, workflows, api, created, createdBy, expires]
       properties:
         id: { type: string }
         name: { type: string }
-        role: { type: string, description: The role the instances run as. }
-        workflows: { type: array, items: { type: string }, description: The workflows the token may start. }
+        role: { type: string, description: The role whose permissions the token has. }
+        workflows: { type: array, items: { type: string }, description: "The workflows the token may start with POST /api/v1/workflows/{name}/start." }
+        api: { type: boolean, description: The token may use every endpoint under /api/v1 with the permissions of its role. }
         created: { type: string, format: date-time }
         createdBy: { type: string }
         expires: { type: string, format: date-time }
@@ -6730,11 +6731,12 @@ components:
 
     APITokenCreate:
       type: object
-      required: [name, role, workflows]
+      required: [name, role]
       properties:
         name: { type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,63}$", description: "Lower case letters, digits, dashes and underscores." }
         role: { type: string }
         workflows: { type: array, items: { type: string } }
+        api: { type: boolean, default: false, description: "Allow every endpoint under /api/v1. A token needs this or at least one workflow." }
         days: { type: integer, minimum: 1, maximum: 366, default: 90, description: The lifetime in days. }
 
     APITokenCreated:

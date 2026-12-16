@@ -25,6 +25,7 @@ const ci = {
   name: 'ci',
   role: 'ops',
   workflows: ['add-dns', 'new-project'],
+  api: false,
   created: '2026-12-01T10:00:00Z',
   createdBy: 'admin',
   expires: '2099-03-01T10:00:00Z',
@@ -83,11 +84,14 @@ describe('ApiTokensView', () => {
     await w.findAll('input:not([type="checkbox"])')[0]!.setValue('deploy')
     await w.get('select').setValue('dns')
     await w.findAll('input:not([type="checkbox"])')[1]!.setValue('30')
-    await w.findAll('input[type="checkbox"]')[1]!.setValue(true)
+    // The first checkbox is the REST API, then the workflows.
+    await w.findAll('input[type="checkbox"]')[2]!.setValue(true)
     expect(submit().attributes('disabled')).toBeUndefined()
     await w.get('form').trigger('submit')
     await flushPromises()
-    expect(bodies).toEqual([{ name: 'deploy', role: 'dns', workflows: ['new-project'], days: 30 }])
+    expect(bodies).toEqual([
+      { name: 'deploy', role: 'dns', workflows: ['new-project'], api: false, days: 30 },
+    ])
     const dialog = w.findAll('dialog')[0]!
     expect(dialog.text()).toContain('The token deploy')
     expect(dialog.get('[data-secret]').text()).toBe('dcd_0123_secret')
@@ -99,11 +103,35 @@ describe('ApiTokensView', () => {
     w.unmount()
   })
 
+  it('creates a token for the REST API without workflows', async () => {
+    const bodies: unknown[] = []
+    api.on('POST /api/v1/admin/api-tokens', (body) => {
+      bodies.push(body)
+      return [
+        201,
+        { token: { ...ci, name: 'foreman', workflows: [], api: true }, secret: 'dcd_1_s' },
+      ]
+    })
+    const w = await mountView([{ ...ci, api: true }])
+    expect(w.findAll('tbody tr')[0]!.text()).toContain('allowed')
+    const submit = () => w.findAll('form button[type="submit"]')[0]!
+    await w.findAll('input:not([type="checkbox"])')[0]!.setValue('foreman')
+    expect(submit().attributes('disabled')).toBeDefined()
+    await w.get('[data-api] input').setValue(true)
+    expect(submit().attributes('disabled')).toBeUndefined()
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(bodies).toEqual([{ name: 'foreman', role: 'ops', workflows: [], api: true, days: 90 }])
+    // The form is reset.
+    expect((w.get('[data-api] input').element as HTMLInputElement).checked).toBe(false)
+    w.unmount()
+  })
+
   it('reports a failed creation', async () => {
     api.on('POST /api/v1/admin/api-tokens', () => [409, apiError('conflict')])
     const w = await mountView()
     await w.findAll('input:not([type="checkbox"])')[0]!.setValue('ci')
-    await w.findAll('input[type="checkbox"]')[0]!.setValue(true)
+    await w.findAll('input[type="checkbox"]')[1]!.setValue(true)
     await w.get('form').trigger('submit')
     await flushPromises()
     expect(useToastStore().toasts).toHaveLength(1)

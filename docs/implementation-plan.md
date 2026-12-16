@@ -60,6 +60,7 @@ These apply to every task:
 | 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view | v0.11.0 | done |
 | 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events | v0.11.0 | done |
 | 28 | `sprint/28-workflow-editors` | Workflow and form editors (code and graph side by side), manual tests, **v0.11.0** | v0.11.0 | done |
+| 29 | `sprint/29-api-tokens` | API tokens for the whole REST API; DNS record filters, DHCP boot options and subnet options for the Foreman proxy plugins | v0.12.0 | in progress |
 
 ---
 
@@ -1176,3 +1177,30 @@ download or copy the result and deploy it as before. Both editors need
     (`delete-guest`)
 - [x] **28.9** Review of the documentation, `CHANGELOG.md`, dependency updates (Go modules,
   npm packages, GitHub Actions, container base images), tag `v0.11.0` (from 27.8)
+
+## Sprint 29 — API tokens for the whole API, Foreman proxy plugins
+
+Foreman's smart proxy can use only one DNS and one DHCP server, and has no Cloudflare
+provider. The plugins in `joernott/dcdash-foreman_proxy` (one gem, `dns_dcdash` and
+`dhcp_dcdash`) send Foreman's DNS and DHCP changes to dcdash, which forwards them to the
+provider of each zone and the server of each subnet. They need synchronous calls, so API
+tokens become a way to use the whole REST API (decided 2026-12-16): everything the
+interface can do is also available to scripts, with the permissions of the token's role.
+
+- [x] **29.1** Tokens for the REST API: a token can be allowed the API (`api`), in
+  addition to or instead of its workflows; `dcdash token create --api`, a checkbox in the
+  administration; migration of the token table (existing tokens stay workflow-only)
+- [ ] **29.2** Bearer authentication: a valid token with `api` authenticates every request
+  under `/api/v1` as its role (`token:<name>`, source `token`), without a session or a CSRF
+  token; refused tokens audited as `api_token.use`; the last use written at most once a
+  minute; endpoints bound to a person (own sessions, TOTP, preferences, password change,
+  user tasks, console, starting a workflow outside `/start`) refuse tokens
+- [ ] **29.3** DNS: the record list can be filtered by `name` and `type`
+- [ ] **29.4** DHCP: next server and boot file name of DHCPv4 reservations (API, dialog,
+  workflow actions)
+- [ ] **29.5** DHCP: the option data of each subnet (for example routers and name servers)
+  in the subnet list
+- [ ] **29.6** Tests, English and German texts, light and dark mode, OpenAPI (bearer for
+  all endpoints), documentation (security, API tokens, a page on the Foreman integration)
+- [ ] **29.7** Manual test with the Foreman proxy plugins against the real bind9,
+  Cloudflare and Kea; documentation review, `CHANGELOG.md`, dependency updates, tag `v0.12.0`

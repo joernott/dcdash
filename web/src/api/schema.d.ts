@@ -4966,10 +4966,12 @@ export interface components {
     APIToken: {
       id: string
       name: string
-      /** @description The role the instances run as. */
+      /** @description The role whose permissions the token has. */
       role: string
-      /** @description The workflows the token may start. */
+      /** @description The workflows the token may start with POST /api/v1/workflows/{name}/start. */
       workflows: string[]
+      /** @description The token may use every endpoint under /api/v1 with the permissions of its role. */
+      api: boolean
       /** Format: date-time */
       created: string
       createdBy: string
@@ -4989,7 +4991,12 @@ export interface components {
       /** @description Lower case letters, digits, dashes and underscores. */
       name: string
       role: string
-      workflows: string[]
+      workflows?: string[]
+      /**
+       * @description Allow every endpoint under /api/v1. A token needs this or at least one workflow.
+       * @default false
+       */
+      api: boolean
       /**
        * @description The lifetime in days.
        * @default 90

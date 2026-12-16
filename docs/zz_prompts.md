@@ -834,3 +834,18 @@ Findings:
 ## 2026-12-15 — Sprint 28 (Workflow and form editors, release v0.11.0)
 
 Manual tests passed, go ahead with 28.9
+
+## 2026-12-16 — Sprint 29 (API tokens, Foreman proxy plugins)
+
+pushed and deployed, PXE menus are built.
+
+Now I have a different problem. The forward DNS zone is handled by cloudflare and the reverse zones by our local bind server. Foreman-Proxy does not have a cloudflare plugin and can handle only one dns server per smart proxy. As I am working on dcdash as unified dashboard in our data center, I'd like you to develop a series of plugins for foreman-proxxy that use the dcdash API to
+- create DNS records with any DNS servers configured in dcdash
+- create DHCP records with any DNS servers configured in dcdash
+
+Those plugins should reside in the repository git@github.com:joernott/dcdash-foreman_proxy.git. I created a deploy key /c/Users/ext-se-jo/.ssh/id_ed25519_dcdash-foreman_proxy for you.
+
+Answers to the design questions:
+- dcdash access: All dcdash functionality that is accessible by the UI should also be accessible via its API, tokens should be a valid way to access the API
+- Packaging: One gem, two providers
+- Boot options: Yes, per reservation

@@ -327,7 +327,11 @@
     "deleted": "The key of {name} was deleted."
   },
   "apiTokens": {
-    "hint": "API tokens let scripts and CI pipelines start workflows with POST /api/v1/workflows/{name}/start and the header Authorization: Bearer <token>. An instance runs with the permissions of the token's role; workflows with user tasks can't be started. Only root can manage tokens.",
+    "hint": "API tokens let scripts, CI pipelines and other services such as the Foreman smart proxy use dcdash with the header Authorization: Bearer <token>: the whole REST API, or only starting the ticked workflows with POST /api/v1/workflows/{name}/start. A token has the permissions of its role; workflows with user tasks can't be started. Only root can manage tokens.",
+    "api": "REST API",
+    "apiLabel": "Allow the whole REST API",
+    "apiHint": "Every request under /api/v1 with the permissions of the role, without a session. Changes are audited with token: and the name of the token as the actor.",
+    "apiYes": "allowed",
     "name": "Name",
     "nameHint": "Lower case letters, digits, dashes and underscores.",
     "role": "Role",
@@ -350,7 +354,7 @@
     "create": "Create token",
     "noRoles": "No role can be bound to a token: configure a role other than root.",
     "noWorkflows": "No workflows are loaded.",
-    "workflowsHint": "Tick the workflows the token may start (at least one).",
+    "workflowsHint": "Tick the workflows the token may start (at least one unless the REST API is allowed).",
     "secretTitle": "The token {name}",
     "secretHint": "Copy the token now: it is shown only once and can't be recovered.",
     "copy": "Copy",

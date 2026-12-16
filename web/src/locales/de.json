@@ -327,7 +327,11 @@
     "deleted": "Der Schlüssel von {name} wurde gelöscht."
   },
   "apiTokens": {
-    "hint": "Mit API-Tokens starten Skripte und CI-Pipelines Workflows über POST /api/v1/workflows/{name}/start mit dem Header Authorization: Bearer <Token>. Eine Instanz läuft mit den Berechtigungen der Rolle des Tokens; Workflows mit Benutzeraufgaben können nicht gestartet werden. Nur root verwaltet Tokens.",
+    "hint": "Mit API-Tokens nutzen Skripte, CI-Pipelines und andere Dienste wie der Foreman Smart Proxy dcdash über den Header Authorization: Bearer <Token>: die ganze REST-API oder nur den Start der angekreuzten Workflows über POST /api/v1/workflows/{name}/start. Ein Token hat die Berechtigungen seiner Rolle; Workflows mit Benutzeraufgaben können nicht gestartet werden. Nur root verwaltet Tokens.",
+    "api": "REST-API",
+    "apiLabel": "Die ganze REST-API erlauben",
+    "apiHint": "Jede Anfrage unter /api/v1 mit den Berechtigungen der Rolle, ohne Sitzung. Änderungen werden mit token: und dem Namen des Tokens als Akteur protokolliert.",
+    "apiYes": "erlaubt",
     "name": "Name",
     "nameHint": "Kleinbuchstaben, Ziffern, Binde- und Unterstriche.",
     "role": "Rolle",
@@ -350,7 +354,7 @@
     "create": "Token anlegen",
     "noRoles": "Keine Rolle kann an ein Token gebunden werden: Konfigurieren Sie eine Rolle außer root.",
     "noWorkflows": "Es sind keine Workflows geladen.",
-    "workflowsHint": "Die Workflows ankreuzen, die das Token starten darf (mindestens einen).",
+    "workflowsHint": "Die Workflows ankreuzen, die das Token starten darf (mindestens einen, wenn die REST-API nicht erlaubt ist).",
     "secretTitle": "Das Token {name}",
     "secretHint": "Kopieren Sie das Token jetzt: Es wird nur einmal angezeigt und kann nicht wiederhergestellt werden.",
     "copy": "Kopieren",
