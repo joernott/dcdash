@@ -849,3 +849,5 @@ Answers to the design questions:
 - dcdash access: All dcdash functionality that is accessible by the UI should also be accessible via its API, tokens should be a valid way to access the API
 - Packaging: One gem, two providers
 - Boot options: Yes, per reservation
+
+yes, push the sprint branch and tell me, where I can get the dcdash binary to deploy on the real dcdash server
