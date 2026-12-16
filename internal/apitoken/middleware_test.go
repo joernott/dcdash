@@ -105,25 +105,25 @@ func TestMiddleware(t *testing.T) {
 	}
 
 	// A token for the API: the role's permissions, no session, the token as the actor.
-	if code := do("POST", "/api/v1/dns/providers/cf/zones/example.com/records", "Bearer "+apiSecret); code != http.StatusNoContent {
+	if code := do(http.MethodPost, "/api/v1/dns/providers/cf/zones/example.com/records", "Bearer "+apiSecret); code != http.StatusNoContent {
 		t.Fatalf("api token: %d", code)
 	}
 	if got.session != nil || got.subject == nil || got.subject.Username != "token:foreman" || !got.token ||
 		got.actor != (audit.Actor{Name: "token:foreman", Source: audit.SourceToken}) || len(got.subject.Roles) != 1 {
 		t.Errorf("api token: %+v", got)
 	}
-	if code := do("GET", "/api/v1/dns/providers", "bearer "+apiSecret); code != http.StatusNoContent || !got.token {
+	if code := do(http.MethodGet, "/api/v1/dns/providers", "bearer "+apiSecret); code != http.StatusNoContent || !got.token {
 		t.Errorf("scheme in lower case: %d", code)
 	}
 
 	// Without a bearer token, outside the API and on endpoints with their own credentials,
 	// the request is passed on as it is.
 	for _, c := range []struct{ method, path, authz string }{
-		{"GET", "/api/v1/dns/providers", ""},
-		{"GET", "/api/v1/dns/providers", "Basic YTpi"},
-		{"GET", "/healthz", "Bearer " + apiSecret},
-		{"POST", "/api/v1/workflows/w/start", "Bearer " + wfSecret},
-		{"POST", "/api/v1/webhooks/netbox", "Bearer something"},
+		{http.MethodGet, "/api/v1/dns/providers", ""},
+		{http.MethodGet, "/api/v1/dns/providers", "Basic YTpi"},
+		{http.MethodGet, "/healthz", "Bearer " + apiSecret},
+		{http.MethodPost, "/api/v1/workflows/w/start", "Bearer " + wfSecret},
+		{http.MethodPost, "/api/v1/webhooks/netbox", "Bearer something"},
 	} {
 		if do(c.method, c.path, c.authz); got.session == nil || got.token {
 			t.Errorf("%s %s %q: %+v", c.method, c.path, c.authz, got)
@@ -141,7 +141,7 @@ func TestMiddleware(t *testing.T) {
 		{"Bearer " + revokedSecret, http.StatusUnauthorized, "token:revoked"},
 		{"Bearer dcd_nope_nope", http.StatusUnauthorized, ""},
 	} {
-		if code := do("GET", "/api/v1/dns/providers", c.authz); code != c.code || got.subject != nil {
+		if code := do(http.MethodGet, "/api/v1/dns/providers", c.authz); code != c.code || got.subject != nil {
 			t.Errorf("%s: %d %+v", c.actor, code, got)
 		}
 		e, err := log.Query(ctx, audit.Filter{Action: AuditUse, Limit: 1})
@@ -152,7 +152,7 @@ func TestMiddleware(t *testing.T) {
 	}
 	// No CSRF token is needed: the token replaces the session before the CSRF check.
 	withCSRF := s.Middleware(roles, log)(session.CSRF(inner))
-	req := httptest.NewRequest("POST", "/api/v1/dns/providers/cf/zones/example.com/records", strings.NewReader("{}"))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/dns/providers/cf/zones/example.com/records", strings.NewReader("{}"))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer "+apiSecret)
 	user := &session.Session{ID: "s", Username: "alice", Source: "ldap", Stage: session.StageAuthenticated, CSRFToken: "c"}
@@ -165,7 +165,7 @@ func TestMiddleware(t *testing.T) {
 
 	// The role's permissions as configured now apply.
 	perms[0], _ = rbac.Parse("dns:*:*:read")
-	if code := do("POST", "/api/v1/dns/providers/cf/zones/example.com/records", "Bearer "+apiSecret); code != http.StatusForbidden {
+	if code := do(http.MethodPost, "/api/v1/dns/providers/cf/zones/example.com/records", "Bearer "+apiSecret); code != http.StatusForbidden {
 		t.Errorf("role with read only: %d", code)
 	}
 }
@@ -173,7 +173,7 @@ func TestMiddleware(t *testing.T) {
 func TestRequireSession(t *testing.T) {
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	tokenReq := func() *http.Request {
-		r := httptest.NewRequest("GET", "/api/v1/me/preferences", nil)
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/me/preferences", nil)
 		ctx := audit.WithActor(r.Context(), audit.Actor{Name: "token:x", Source: audit.SourceToken})
 		return r.WithContext(auth.WithSubject(ctx, &rbac.Subject{Username: "token:x"}))
 	}
