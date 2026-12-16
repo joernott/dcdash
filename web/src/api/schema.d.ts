@@ -4552,6 +4552,20 @@ export interface components {
       sharedNetwork?: string
       pools: string[]
       pdPools?: string[]
+      /**
+       * @description The option data of the subnet itself (needs the subnet_cmds hook), e.g. routers and
+       *     domain-name-servers. Global and shared-network options aren't included.
+       */
+      options?: {
+        /** @example routers */
+        name?: string
+        /** @example 3 */
+        code?: number
+        /** @description Only for option spaces other than dhcp4 and dhcp6. */
+        space?: string
+        /** @example 192.0.2.1 */
+        data: string
+      }[]
       stats?: components['schemas']['DHCPSubnetStats']
     }
     DHCPSubnetList: {

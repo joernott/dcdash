@@ -1198,7 +1198,7 @@ interface can do is also available to scripts, with the permissions of the token
 - [x] **29.3** DNS: the record list can be filtered by `name` and `type`
 - [x] **29.4** DHCP: next server and boot file name of DHCPv4 reservations (API, dialog,
   workflow actions)
-- [ ] **29.5** DHCP: the option data of each subnet (for example routers and name servers)
+- [x] **29.5** DHCP: the option data of each subnet (for example routers and name servers)
   in the subnet list
 - [ ] **29.6** Tests, English and German texts, light and dark mode, OpenAPI (bearer for
   all endpoints), documentation (security, API tokens, a page on the Foreman integration)

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -42,7 +43,10 @@ type apiEnv struct {
 
 func subnets4() []keafake.Subnet {
 	return []keafake.Subnet{
-		{ID: 1, Prefix: "192.0.2.0/24", Pools: []string{"192.0.2.100-192.0.2.199"}, Total: 100},
+		{ID: 1, Prefix: "192.0.2.0/24", Pools: []string{"192.0.2.100-192.0.2.199"}, Total: 100, Options: []map[string]any{
+			{"name": "routers", "code": 3, "space": "dhcp4", "data": "192.0.2.1", "always-send": false},
+			{"name": "domain-name-servers", "code": 6, "space": "dhcp4", "data": "192.0.2.2, 192.0.2.3"},
+		}},
 		{ID: 2, Prefix: "198.51.100.0/24", Pools: []string{"198.51.100.10-198.51.100.19"}, Total: 10},
 	}
 }
@@ -437,5 +441,17 @@ func TestReservationBootFields(t *testing.T) {
 	r6 := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "duid", Identifier: "00:01:02", IPAddresses: []string{"2001:db8:1::11"}, BootFileName: str("x.efi")}
 	if code, c := e.do(t, "admin", "POST", base+"/kea6/reservations", r6, nil); code != 400 || c != "invalid_reservation" {
 		t.Errorf("v6 boot file: %d %s", code, c)
+	}
+}
+
+func TestSubnetOptions(t *testing.T) {
+	e := newAPIEnv(t, nil)
+	var subs dhcp.SubnetList
+	if code, _ := e.do(t, "viewer", "GET", base+"/kea4-a/subnets", nil, &subs); code != 200 || len(subs.Subnets) != 2 {
+		t.Fatalf("subnets: %d %+v", code, subs)
+	}
+	want := []dhcp.SubnetOption{{Name: "routers", Code: 3, Data: "192.0.2.1"}, {Name: "domain-name-servers", Code: 6, Data: "192.0.2.2, 192.0.2.3"}}
+	if !reflect.DeepEqual(subs.Subnets[0].Options, want) || subs.Subnets[1].Options != nil {
+		t.Errorf("options: %+v / %+v", subs.Subnets[0].Options, subs.Subnets[1].Options)
 	}
 }

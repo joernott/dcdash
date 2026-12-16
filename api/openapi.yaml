@@ -6254,6 +6254,19 @@ components:
         pdPools:
           type: array
           items: { type: string, examples: ["2001:db8:8000::/48 → /56"] }
+        options:
+          type: array
+          description: |
+            The option data of the subnet itself (needs the subnet_cmds hook), e.g. routers and
+            domain-name-servers. Global and shared-network options aren't included.
+          items:
+            type: object
+            required: [data]
+            properties:
+              name: { type: string, examples: [routers] }
+              code: { type: integer, examples: [3] }
+              space: { type: string, description: "Only for option spaces other than dhcp4 and dhcp6." }
+              data: { type: string, examples: ["192.0.2.1"] }
         stats: { $ref: "#/components/schemas/DHCPSubnetStats" }
 
     DHCPSubnetList:

@@ -26,6 +26,8 @@ type Subnet struct {
 	// Pools as "first-last"; Total is their size (set by the test).
 	Pools   []string
 	PDPools []map[string]any
+	// Options is the option-data of the subnet, as Kea returns it.
+	Options []map[string]any
 	Total   float64
 	TotalPD float64
 }
@@ -380,7 +382,11 @@ func (s *Server) subnetObjects() []map[string]any {
 		for _, p := range sn.Pools {
 			pools = append(pools, map[string]any{"pool": p, "option-data": []any{}})
 		}
-		o := map[string]any{"id": sn.ID, "subnet": sn.Prefix, "pools": pools, "valid-lifetime": 3600, "option-data": []any{}}
+		opts := sn.Options
+		if opts == nil {
+			opts = []map[string]any{}
+		}
+		o := map[string]any{"id": sn.ID, "subnet": sn.Prefix, "pools": pools, "valid-lifetime": 3600, "option-data": opts}
 		if s.family == "6" {
 			pd := sn.PDPools
 			if pd == nil {
