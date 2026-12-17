@@ -100,7 +100,7 @@ The command also prints warnings. Warnings don't stop dcdash:
 | Form | Value |
 |---|---|
 | `"env:NAME"` | The value of the environment variable `NAME`. It's an error if the variable isn't set. |
-| `"file:/path"` | The content of the file. One trailing newline (`\n` or `\r\n`) is removed. |
+| `"file:/path"` | The content of the file. All trailing line breaks (`\n` and `\r`) are removed. |
 | anything else | The literal value. |
 
 Prefer `file:` or `env:` so the configuration file can be shared without the secrets in it.

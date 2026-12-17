@@ -1204,3 +1204,5 @@ interface can do is also available to scripts, with the permissions of the token
   all endpoints), documentation (security, API tokens, a page on the Foreman integration)
 - [ ] **29.7** Manual test with the Foreman proxy plugins against the real bind9,
   Cloudflare and Kea; documentation review, `CHANGELOG.md`, dependency updates, tag `v0.12.0`
+  - [x] **29.7.1** `file:` secrets: remove all trailing line breaks (a blank last line in
+    the Cloudflare token file broke the authentication)

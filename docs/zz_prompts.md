@@ -873,3 +873,5 @@ We have moved ourt DNS zone to a different cloudflarre account. I have created t
 and
  curl -X GET "https://api.cloudflare.com/client/v4/zones/fafe3dac6cf25acf3315bcf51616d1e7/dns_records" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" works fine.
 The UI setting https://dash.cloudflare.com/da238baeb35e296c78656ea7727747e4/thse.net/dns/records reflects the new customer ID
+
+an addtional return in the token file was the issue

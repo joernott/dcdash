@@ -24,6 +24,8 @@ All notable changes to dcdash are listed here. The format follows
 
 - Migration 0010 adds the column `api` to the API tokens; existing tokens keep starting
   their workflows only.
+- Secrets read from a file (`file:`) lose all trailing line breaks, not only one: a blank
+  last line in a token file no longer breaks the authentication.
 
 ## [0.11.0] - 2026-12-15
 
