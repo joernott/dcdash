@@ -896,3 +896,43 @@ And the log shows
 2026-12-17T12:00:51 4c6901f0 [W] Subnet 10.15.40.0 could not found: <Exception>: Subnet 10.15.40.0 could not found
 2026-12-17T12:00:51 4c6901f0 [I] Finished GET /dhcp/10.15.40.0/unused_ip with 404 (15.61 ms)
 ```
+
+Fixing the roles worked and I could suggest an IP. However, since the last update of kea, ke frequently reports duplicate id errors, even though the mac and IP didn't exist before. It does set the record though. It does so also when interacting with stork. I assume we should work around that issue and handle a "duplicate id" like
+- wait a second
+- query if our record actually exists now 
+- if it doesn't, report the error, otherwise report "OK"
+
+The next error I encontered when creating a host, is a DNS issue:
+The UI reports Create Reverse IPv4 DNS record for thse-nb-test.wan.test.sf.thse.net task failed with the following error: ERF12-2357 [ProxyAPI::ProxyException]: Unable to set DNS entry ([RestClient::BadRequest]: 400 Bad Request) for proxy https://puppet.thse.net:8443/dns
+
+The foreman-proxy lo shows
+2026-12-17T12:11:50 b933f3bd [E] dcdash: GET /api/v1/dns/providers/bind-internal/zones/42.15.10.in-addr.arpa/records?name=215.42.15.10.in-addr.arpa&type=PTR: 502 upstream_error: DNS request failed
+2026-12-17T12:11:50 b933f3bd [W] Error details for dcdash: GET /api/v1/dns/providers/bind-internal/zones/42.15.10.in-addr.arpa/records?name=215.42.15.10.in-addr.arpa&type=PTR: 502 upstream_error: DNS request failed: <Proxy::Dns::Error>: dcdash: GET /api/v1/dns/providers/bind-internal/zones/42.15.10.in-addr.arpa/records?name=215.42.15.10.in-addr.arpa&type=PTR: 502 upstream_error: DNS request failed
+
+and dcdash logs:
+Dec 17 12:11:50 dcdash dcdash[118861]: {"level":"error","req_id":"dchs6tleg6ih7gb016o0","ip":"10.15.44.5:46138","error":"bind bind-internal: zone transfer: dns: bad xfr rcode: 5","time":"2026-12-17T12:11:50.449946627+01:00","message":"dns request failed"}
+Dec 17 12:11:50 dcdash dcdash[118861]: {"level":"error","req_id":"dchs6tleg6ih7gb016o0","ip":"10.15.44.5:46138","method":"GET","path":"/api/v1/dns/providers/bind-internal/zones/42.15.10.in-addr.arpa/records","status":502,"size":67,"duration":2.438628,"time":"2026-12-17T12:11:50.450009968+01:00","message":"request"}
+
+The DNS server reports
+Dec 17 11:11:50 mgmt named[266222]: client @0x7f687501bc00 10.15.44.9#34688/key rndc-key (42.15.10.in-addr.arpa): zone transfer '42.15.10.in-addr.arpa/AXFR/IN' denied
+
+The rndc-key file is the same on both, dcdash server and dns server and the zone definition looks OK to me:
+
+```
+zone "42.15.10.in-addr.arpa" {
+  type master;
+  file "/var/cache/bind/zones/db.42.15.10.in-addr.arpa";
+  allow-update {
+    key "rndc-key";
+  };
+  notify yes;
+  also-notify {
+    10.15.44.3;
+    10.15.172.3;
+  };
+  allow-transfer {
+    10.15.44.3;
+    10.15.172.3;
+  };
+};
+```

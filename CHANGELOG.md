@@ -24,6 +24,9 @@ All notable changes to dcdash are listed here. The format follows
 
 - Migration 0010 adds the column `api` to the API tokens; existing tokens keep starting
   their workflows only.
+- DHCP: when Kea reports a new reservation as a duplicate, dcdash checks after one second
+  whether Kea stored it anyway (a Kea bug) and then reports success; the audit entry has
+  `duplicateReported`.
 - Secrets read from a file (`file:`) lose all trailing line breaks, not only one: a blank
   last line in a token file no longer breaks the authentication.
 

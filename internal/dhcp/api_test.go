@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 
@@ -453,5 +454,35 @@ func TestSubnetOptions(t *testing.T) {
 	want := []dhcp.SubnetOption{{Name: "routers", Code: 3, Data: "192.0.2.1"}, {Name: "domain-name-servers", Code: 6, Data: "192.0.2.2, 192.0.2.3"}}
 	if !reflect.DeepEqual(subs.Subnets[0].Options, want) || subs.Subnets[1].Options != nil {
 		t.Errorf("options: %+v / %+v", subs.Subnets[0].Options, subs.Subnets[1].Options)
+	}
+}
+
+// TestReservationDuplicateReported covers the Kea bug that reports a new reservation as a
+// duplicate although it stores it.
+func TestReservationDuplicateReported(t *testing.T) {
+	e := newAPIEnv(t, func(e *apiEnv) {
+		for _, f := range []*keafake.Server{e.a, e.b} {
+			f.Set(func(s *keafake.Settings) { s.ReportDuplicate = true })
+		}
+	})
+	e.svc.SetDuplicateWait(time.Millisecond)
+	path := base + "/kea4-a/reservations"
+	req := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "hw-address", Identifier: "aa:bb:cc:00:00:21", IPAddresses: []string{"192.0.2.21"}, Hostname: "dup"}
+	var created dhcp.ReservationView
+	if code, c := e.do(t, "netops", "POST", path, req, &created); code != 201 || created.Hostname != "dup" {
+		t.Fatalf("stored despite the duplicate report: %d %s %+v", code, c, created)
+	}
+	if l := e.entries(t, "dhcp.reservation.create"); len(l) != 1 || l[0].Result != audit.ResultSuccess || l[0].Details["duplicateReported"] != true {
+		t.Errorf("audit: %+v", l)
+	}
+	// A real duplicate (another address for the identifier) stays an error.
+	req.IPAddresses = []string{"192.0.2.22"}
+	if code, c := e.do(t, "netops", "POST", path, req, nil); code != 422 || c != "rejected" {
+		t.Errorf("real duplicate: %d %s", code, c)
+	}
+	// The same reservation again is stored as requested.
+	req.IPAddresses = []string{"192.0.2.21"}
+	if code, c := e.do(t, "netops", "POST", path, req, nil); code != 201 {
+		t.Errorf("same reservation again: %d %s", code, c)
 	}
 }

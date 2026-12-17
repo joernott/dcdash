@@ -128,6 +128,12 @@ database work side by side: dcdash shows both and marks where each one is stored
 dcdash doesn't write reservations into the configuration file (`config-write`). Those changes
 would rewrite the operator's file without its comments.
 
+Some Kea versions answer `reservation-add` with a *duplicate entry* error although they
+stored the new reservation (Stork shows the same error). When Kea reports a duplicate,
+dcdash waits one second and reads the reservation back: if the host database holds it with
+the requested addresses and host name, the change counts as successful. The audit entry has
+`duplicateReported: true` and the log a warning. Otherwise the error stands.
+
 ## Permissions
 
 The permission instance is the server name, the resource is the subnet prefix:

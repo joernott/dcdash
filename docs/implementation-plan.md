@@ -1206,3 +1206,5 @@ interface can do is also available to scripts, with the permissions of the token
   Cloudflare and Kea; documentation review, `CHANGELOG.md`, dependency updates, tag `v0.12.0`
   - [x] **29.7.1** `file:` secrets: remove all trailing line breaks (a blank last line in
     the Cloudflare token file broke the authentication)
+  - [x] **29.7.2** DHCP: a reservation that Kea reports as a duplicate but stores anyway
+    counts as created (checked after one second)

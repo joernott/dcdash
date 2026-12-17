@@ -60,6 +60,9 @@ type Settings struct {
 	Version      string
 	// Unavailable answers every request with HTTP 503.
 	Unavailable bool
+	// ReportDuplicate imitates a Kea bug: reservation-add stores a new host and still answers
+	// with a duplicate entry error. An existing host gets the same error, without storing.
+	ReportDuplicate bool
 }
 
 // Server is the fake. Family is "4" or "6".
@@ -317,10 +320,17 @@ func (s *Server) command(cmd string, args map[string]any) answer {
 		}
 		h, _ := args["reservation"].(map[string]any)
 		key := hostKey(h)
+		const dup = "Database duplicate entry error: Duplicate entry for key 'key_dhcp4_identifier_subnet_id'"
 		if key == nil || findHost(s.database, key) >= 0 || findHost(s.config, key) >= 0 {
+			if s.settings.ReportDuplicate && key != nil {
+				return fail(dup)
+			}
 			return fail("failed to add new host: this host has already been added")
 		}
 		s.database = append(s.database, h)
+		if s.settings.ReportDuplicate {
+			return fail(dup)
+		}
 		return answer{Text: "Host added."}
 	case "reservation-update":
 		h, _ := args["reservation"].(map[string]any)

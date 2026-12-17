@@ -413,6 +413,11 @@ func (s *Service) createReservation(ctx context.Context, base audit.Entry, q req
 	if err == nil {
 		details["server"] = b.Name()
 		err = b.AddReservation(ctx, res)
+		if isDuplicate(err) && s.storedAnyway(ctx, b, res) {
+			s.log.Warn().Err(err).Str("server", b.Name()).Msg("kea reported a duplicate, but stored the reservation")
+			details["duplicateReported"] = true
+			err = nil
+		}
 	}
 	if err != nil {
 		details["error"] = err.Error()
@@ -569,4 +574,66 @@ func (s *Service) handleDeleteReservation(w http.ResponseWriter, r *http.Request
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// isDuplicate reports whether Kea rejected a reservation as a duplicate. Some Kea versions
+// report this for new reservations that they store nevertheless.
+func isDuplicate(err error) bool {
+	var ke *kea.Error
+	return errors.As(err, &ke) && strings.Contains(strings.ToLower(ke.Text), "duplicate")
+}
+
+// storedAnyway waits a moment and reports whether the host database now holds res: the same
+// identifier with the same addresses and host name.
+func (s *Service) storedAnyway(ctx context.Context, b Backend, res kea.Reservation) bool {
+	select {
+	case <-time.After(s.duplicateWait):
+	case <-ctx.Done():
+		return false
+	}
+	typ, id := res.Identifier()
+	got, found, err := b.Reservation(ctx, res.SubnetID, typ, id, kea.SourceDatabase)
+	if err != nil || !found {
+		return false
+	}
+	return sameAddrs(got.IPAddress, res.IPAddress) && sameAddrList(got.IPAddresses, res.IPAddresses) &&
+		sameAddrList(got.Prefixes, res.Prefixes) && strings.EqualFold(got.Hostname, res.Hostname)
+}
+
+// sameAddrs compares two addresses or prefixes; "" and Kea's default "0.0.0.0" are no address.
+func sameAddrs(a, b string) bool {
+	norm := func(s string) string {
+		if s == "0.0.0.0" {
+			return ""
+		}
+		if p, err := netip.ParsePrefix(s); err == nil {
+			return p.Masked().String()
+		}
+		if ip, err := netip.ParseAddr(s); err == nil {
+			return ip.String()
+		}
+		return s
+	}
+	return norm(a) == norm(b)
+}
+
+// sameAddrList compares two lists of addresses or prefixes, ignoring the order.
+func sameAddrList(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	used := make([]bool, len(b))
+	for _, x := range a {
+		match := false
+		for i, y := range b {
+			if !used[i] && sameAddrs(x, y) {
+				used[i], match = true, true
+				break
+			}
+		}
+		if !match {
+			return false
+		}
+	}
+	return true
 }
