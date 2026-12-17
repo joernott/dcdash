@@ -950,3 +950,10 @@ I am now trying to installa notebook via tftp and noticed the following problems
 the problem is that there are 6 networks, the puppet server hosting tftp is present in all of them but ideally, the host should get the files from the IP in its local network, so 10.15.40.5 instead of 10.50.44.5
 
 I pushed everything
+
+everything is deployed. I changed PXE loader to "Grub2 UEFI" for the host and cancelled/triggered the build of the host again. Looking at kea, I see
+- next server: 10.15.44.5
+- boot fil name: host-config/74-78-27-6e-2a-49/grub2/boot.efi
+which fails because of the firewall rightfully blocking tftp between these networks. I can see ":next_server: local" in the smart proxy config (deployed by puppet) and I have restarted the smart proxy before. The smart proxy log does not give any hint that the setting has changed anything:
+
+(smart proxy log of the rebuild: GET /tftp/serverName, GET /dhcp/10.15.40.0/mac/74:78:27:6e:2a:49, GET /dhcp/10.15.40.0/ip/10.15.42.215, POST /tftp/PXELinux, /tftp/PXEGrub2, /tftp/iPXE, /tftp/fetch_boot_file, puppet CA autosign; no POST /dhcp)
