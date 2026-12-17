@@ -867,3 +867,9 @@ yes, enable dhcp_proxy and ipam on those subnets. I have configured the role as 
 fix the ntp-server typo, it should be 10.15.176.1
 
 pushed and deployed, testing a host tomorrow morning
+
+We have moved ourt DNS zone to a different cloudflarre account. I have created the new token and stored in the configuration. I also changed the account ID but I am getting authentication issues. However, doing requests to the API with
+ curl -X GET "https://api.cloudflare.com/client/v4/zones/" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json"
+and
+ curl -X GET "https://api.cloudflare.com/client/v4/zones/fafe3dac6cf25acf3315bcf51616d1e7/dns_records" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" works fine.
+The UI setting https://dash.cloudflare.com/da238baeb35e296c78656ea7727747e4/thse.net/dns/records reflects the new customer ID
