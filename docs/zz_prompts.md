@@ -959,3 +959,5 @@ which fails because of the firewall rightfully blocking tftp between these netwo
 (smart proxy log of the rebuild: GET /tftp/serverName, GET /dhcp/10.15.40.0/mac/74:78:27:6e:2a:49, GET /dhcp/10.15.40.0/ip/10.15.42.215, POST /tftp/PXELinux, /tftp/PXEGrub2, /tftp/iPXE, /tftp/fetch_boot_file, puppet CA autosign; no POST /dhcp)
 
 yes, push it. Also, the installation now works, the notebook is installing
+
+prepare the v0.12.0 release. Regarding the gem, I would like to add dependabot scans and a release should also contain a .deb and .rpm package that installs the gem and integrates it with foreman-proxy. I also crated a secret RUBYGEMS_TOKEN containing a token for rubygems.org. I'd like to publish the gem there, too. Tell me, if I need to prepare anything or if you need another secret with the username.

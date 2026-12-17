@@ -96,11 +96,23 @@ roles:
       - "dhcp:dhcp4-a:10.15.*:write"         # subnets of the hosts (write includes read)
 ```
 
+`dhcp4-a` stands for the name of the DHCP server in dcdash, the one in the plugin's
+`:servers`. If the role can't read the server, dcdash leaves it out of the server list, and
+the plugin logs `no DHCPv4 server …` and Foreman reports the subnet as not found.
+
 ```sh
 sudo -u dcdash dcdash token create foreman-proxy --role foreman-proxy --api --days 366
 ```
 
 Put the secret into a file readable only by `foreman-proxy` (for example
 `/etc/foreman-proxy/dcdash.token`), set `:token_file` in `dns_dcdash.yml` and
-`dhcp_dcdash.yml` to it, and renew the token before it expires: Foreman's DNS and DHCP orchestration fails with
-`401 invalid_token` once it has expired.
+`dhcp_dcdash.yml` to it, and renew the token before it expires: Foreman's DNS and DHCP
+orchestration fails with `401 invalid_token` once it has expired.
+
+Before a record can be created, the plugin reads the existing records of the name. For bind9
+zones this is a zone transfer: `allow-transfer` of each zone must contain dcdash's TSIG key
+(see [dns.md](dns.md)), or the record fails with "the DNS backend refused the request".
+
+On a smart proxy with an address in each of the hosts' networks, the plugin setting
+`:next_server: local` gives each reservation the smart proxy's address in the host's subnet
+as next server, instead of Foreman's single TFTP server name.

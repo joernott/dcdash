@@ -6,6 +6,16 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-17
+
+### Upgrade notes
+
+- **Database:** migration 0010 adds the column `api` to the API tokens. Existing tokens keep
+  starting their workflows only; create a token with `--api` for the whole REST API.
+- **Foreman:** the smart proxy plugins `dns_dcdash` and `dhcp_dcdash`
+  ([joernott/dcdash-foreman_proxy](https://github.com/joernott/dcdash-foreman_proxy)) need
+  this version. Give their token a role of its own, see [docs/api.md](docs/api.md).
+
 ### Added
 
 - API tokens for the whole REST API: a token created with `--api` (or the checkbox *Allow
@@ -22,14 +32,19 @@ All notable changes to dcdash are listed here. The format follows
 
 ### Changed
 
-- Migration 0010 adds the column `api` to the API tokens; existing tokens keep starting
-  their workflows only.
 - DHCP: when Kea reports a new reservation as a duplicate, dcdash checks after one second
-  whether Kea stored it anyway (a Kea bug) and then reports success; the audit entry has
-  `duplicateReported`.
-- DNS (bind9): a refused zone transfer is reported as "the DNS backend refused the request"
-  with the hint on `allow-transfer` in the log, instead of "DNS request failed": the rcode
-  that miekg/dns reports as a number is now recognized.
+  whether Kea stored it anyway (a Kea bug, Stork shows it too) and then reports success; the
+  audit entry has `duplicateReported`.
+- Dependencies: go-git 5.19.5, goldmark 1.8.8, golang.org/x/crypto 0.62.0, pinia 4.1.1,
+  Vite 8.4.4, vue-i18n 11.5.2, vue-router 5.7.2, vue-tsc 3.4.3. TypeScript stays at 6.0:
+  typescript-eslint doesn't support TypeScript 7 yet.
+
+### Fixed
+
+- DNS (bind9): a refused zone transfer (`allow-transfer` without the TSIG key) is reported as
+  "the DNS backend refused the request", with the hint on `allow-transfer` in the log,
+  instead of "DNS request failed": the rcode that miekg/dns reports as a number is now
+  recognized.
 - Secrets read from a file (`file:`) lose all trailing line breaks, not only one: a blank
   last line in a token file no longer breaks the authentication.
 
@@ -611,7 +626,8 @@ TOTP, roles and an audit log.
   [docs/security.md](https://github.com/joernott/dcdash/blob/v0.1.0/docs/security.md#security-review) for the results and the known
   limitations.
 
-[Unreleased]: https://github.com/joernott/dcdash/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/joernott/dcdash/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/joernott/dcdash/releases/tag/v0.12.0
 [0.11.0]: https://github.com/joernott/dcdash/releases/tag/v0.11.0
 [0.10.0]: https://github.com/joernott/dcdash/releases/tag/v0.10.0
 [0.9.0]: https://github.com/joernott/dcdash/releases/tag/v0.9.0

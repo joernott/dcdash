@@ -60,7 +60,7 @@ These apply to every task:
 | 26 | `sprint/26-workflow-migration` | UI slots for workflow buttons, guest creation as a shipped workflow, diagram view | v0.11.0 | done |
 | 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events | v0.11.0 | done |
 | 28 | `sprint/28-workflow-editors` | Workflow and form editors (code and graph side by side), manual tests, **v0.11.0** | v0.11.0 | done |
-| 29 | `sprint/29-api-tokens` | API tokens for the whole REST API; DNS record filters, DHCP boot options and subnet options for the Foreman proxy plugins | v0.12.0 | in progress |
+| 29 | `sprint/29-api-tokens` | API tokens for the whole REST API; DNS record filters, DHCP boot options and subnet options for the Foreman proxy plugins | v0.12.0 | done |
 
 ---
 
@@ -1202,7 +1202,7 @@ interface can do is also available to scripts, with the permissions of the token
   in the subnet list
 - [x] **29.6** Tests, English and German texts, light and dark mode, OpenAPI (bearer for
   all endpoints), documentation (security, API tokens, a page on the Foreman integration)
-- [ ] **29.7** Manual test with the Foreman proxy plugins against the real bind9,
+- [x] **29.7** Manual test with the Foreman proxy plugins against the real bind9,
   Cloudflare and Kea; documentation review, `CHANGELOG.md`, dependency updates, tag `v0.12.0`
   - [x] **29.7.1** `file:` secrets: remove all trailing line breaks (a blank last line in
     the Cloudflare token file broke the authentication)
