@@ -27,6 +27,9 @@ All notable changes to dcdash are listed here. The format follows
 - DHCP: when Kea reports a new reservation as a duplicate, dcdash checks after one second
   whether Kea stored it anyway (a Kea bug) and then reports success; the audit entry has
   `duplicateReported`.
+- DNS (bind9): a refused zone transfer is reported as "the DNS backend refused the request"
+  with the hint on `allow-transfer` in the log, instead of "DNS request failed": the rcode
+  that miekg/dns reports as a number is now recognized.
 - Secrets read from a file (`file:`) lose all trailing line breaks, not only one: a blank
   last line in a token file no longer breaks the authentication.
 

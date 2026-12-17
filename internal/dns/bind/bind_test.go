@@ -136,3 +136,25 @@ func TestNormalizeNoCloudflareFields(t *testing.T) {
 		t.Errorf("%+v %v", r, err)
 	}
 }
+
+// TestTransferError checks the mapping of AXFR errors, as miekg/dns reports them.
+func TestTransferError(t *testing.T) {
+	p := testProvider(t)
+	for _, c := range []struct {
+		msg  string
+		want error
+	}{
+		{"dns: bad xfr rcode: 5", dns.ErrForbidden}, // REFUSED: allow-transfer
+		{"dns: bad xfr rcode: 9", dns.ErrForbidden}, // NOTAUTH: TSIG key
+		{"dns: bad xfr rcode: 10", dns.ErrNotFound}, // NOTZONE
+		{"dns: bad xfr rcode: 2", dns.ErrNotFound},  // SERVFAIL
+		{"REFUSED", dns.ErrForbidden},               // by name
+	} {
+		if err := p.transferError(errors.New(c.msg)); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v", c.msg, err)
+		}
+	}
+	if err := p.transferError(errors.New("dns: bad xfr rcode: 1")); errors.Is(err, dns.ErrForbidden) || errors.Is(err, dns.ErrNotFound) {
+		t.Errorf("FORMERR: %v", err)
+	}
+}

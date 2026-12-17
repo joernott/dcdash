@@ -1208,3 +1208,5 @@ interface can do is also available to scripts, with the permissions of the token
     the Cloudflare token file broke the authentication)
   - [x] **29.7.2** DHCP: a reservation that Kea reports as a duplicate but stores anyway
     counts as created (checked after one second)
+  - [x] **29.7.3** bind9: recognize refused zone transfers (`bad xfr rcode: 5`) as refused
+    by the backend, with the hint on `allow-transfer`

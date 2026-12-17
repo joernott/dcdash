@@ -938,3 +938,5 @@ zone "42.15.10.in-addr.arpa" {
 ```
 
 yes, push it
+
+deployed and the host creation works now after the dhcp fix and the change on the dns server
