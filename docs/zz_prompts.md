@@ -940,3 +940,9 @@ zone "42.15.10.in-addr.arpa" {
 yes, push it
 
 deployed and the host creation works now after the dhcp fix and the change on the dns server
+
+deployed and the host creation works now after the dhcp fix and the change on the dns server. The server gets the dhcp reservation and the ips are configured.
+
+I am now trying to installa notebook via tftp and noticed the following problems:
+- next-server is set to 10.15.44.1 by foreman/foreman-proxy, overriding the correct default in kea
+- the boot file name is set to an non-existent pxlinux.efi by foreman/foreman-proxy, overriding the correct default grub2/shimx64.efi
