@@ -877,3 +877,22 @@ The UI setting https://dash.cloudflare.com/da238baeb35e296c78656ea7727747e4/thse
 an addtional return in the token file was the issue
 
 yes, push it
+
+I have tested the host creation with the dcdash-dns foreman-proxy configured. Suggesting an IP fails with
+Failed to fetch a free IP from proxy puppet.thse.net (https://puppet.thse.net:8443): ERF12-8202 [ProxyAPI::ProxyException]: Unable to retrieve unused IP ([RestClient::NotFound]: 404 Not Found) for proxy https://puppet.thse.net:8443/dhcp
+in the UI.
+
+the plugin logs
+2026-12-17T11:43:29 785e9fbd [W] dcdash: no DHCPv4 server thse-ipv4 (or the API token's role may not read it)
+2026-12-17T11:43:29 785e9fbd [E] Subnet 10.15.40.0 could not found
+
+And the log shows
+
+```
+2026-12-17T12:00:51 4c6901f0 [I] Started GET /dhcp/10.15.40.0/unused_ip
+2026-12-17T12:00:51 4c6901f0 [W] dcdash: no DHCPv4 server thse-ipv4 (or the API token's role may not read it)
+2026-12-17T12:00:51 4c6901f0 [E] Subnet 10.15.40.0 could not found
+2026-12-17T12:00:51 4c6901f0 [W] Error details for Subnet 10.15.40.0 could not found: <Exception>: Subnet 10.15.40.0 could not found
+2026-12-17T12:00:51 4c6901f0 [W] Subnet 10.15.40.0 could not found: <Exception>: Subnet 10.15.40.0 could not found
+2026-12-17T12:00:51 4c6901f0 [I] Finished GET /dhcp/10.15.40.0/unused_ip with 404 (15.61 ms)
+```
