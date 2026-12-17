@@ -946,3 +946,5 @@ deployed and the host creation works now after the dhcp fix and the change on th
 I am now trying to installa notebook via tftp and noticed the following problems:
 - next-server is set to 10.15.44.1 by foreman/foreman-proxy, overriding the correct default in kea
 - the boot file name is set to an non-existent pxlinux.efi by foreman/foreman-proxy, overriding the correct default grub2/shimx64.efi
+
+the problem is that there are 6 networks, the puppet server hosting tftp is present in all of them but ideally, the host should get the files from the IP in its local network, so 10.15.40.5 instead of 10.50.44.5
