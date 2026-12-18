@@ -961,3 +961,5 @@ which fails because of the firewall rightfully blocking tftp between these netwo
 yes, push it. Also, the installation now works, the notebook is installing
 
 prepare the v0.12.0 release. Regarding the gem, I would like to add dependabot scans and a release should also contain a .deb and .rpm package that installs the gem and integrates it with foreman-proxy. I also crated a secret RUBYGEMS_TOKEN containing a token for rubygems.org. I'd like to publish the gem there, too. Tell me, if I need to prepare anything or if you need another secret with the username.
+
+yes, go ahead with both releases
