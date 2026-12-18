@@ -990,3 +990,13 @@ the configfile statement returned error: Fail to send a request! status 0x800000
 the IP version loads the menu
 
 yes, push it and release v0.1.1
+
+deployed and restarted the foreman-proxy. After a rebuild, the boot file name is http://10.15.40.5:8000/httpboot/host-config/74-78-27-6e-2a-49/grub2/boot.efi
+
+However, the boot fails again and in the foreman-proxy log, I can see
+
+(foreman-proxy log: GET /httpboot/host-config/74-78-27-6e-2a-49/grub2/boot.efi 200, then HEAD .../grub2/grub.cfg 404 and .../grub2/x86_64-efi/{command,fs,crypto,terminal}.lst 404)
+
+the symlink worked and grub reached the menu, just to fail later with more missing files:
+
+(foreman-proxy log: grub.cfg 200, the .lst files 404, then HEAD /httpboot/host-config/74-78-27-6e-2a-49/grub2/boot/debian-mirror-GeGJdiScbECY-linux 404)
