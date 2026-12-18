@@ -1008,3 +1008,5 @@ How does the script realize that foreman created a new host I want to install?
 With the manual fix, the installation started and now gets an error that the preconfiguration file may be corrupt. That one points to the boot file url and tries to load boot.efi, which is obviously a binary and not the debian preconfig
 
 the option 67 test worked, implement it
+
+yes, go ahead with all releases

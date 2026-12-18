@@ -6,6 +6,8 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-18
+
 ### Added
 
 - DHCP: the **boot file option** (option 67, `boot-file-name`, always sent) of DHCPv4
@@ -14,6 +16,11 @@ All notable changes to dcdash are listed here. The format follows
   URL from option 67, while the Debian installer loads a URL in the `file` field as its preseed
   file and stopped with "the preconfiguration file may be corrupt". smart_proxy_dcdash 0.1.2
   uses it for `http://` and `https://` boot files.
+
+### Changed
+
+- Dependencies: Vue 3.5.48, vue-router 5.7.5, @vitejs/plugin-vue 6.1.2, Playwright 1.66.1.
+  TypeScript stays at 6.0: typescript-eslint doesn't support TypeScript 7 yet.
 
 ### Fixed
 
@@ -640,7 +647,8 @@ TOTP, roles and an audit log.
   [docs/security.md](https://github.com/joernott/dcdash/blob/v0.1.0/docs/security.md#security-review) for the results and the known
   limitations.
 
-[Unreleased]: https://github.com/joernott/dcdash/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/joernott/dcdash/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/joernott/dcdash/releases/tag/v0.12.1
 [0.12.0]: https://github.com/joernott/dcdash/releases/tag/v0.12.0
 [0.11.0]: https://github.com/joernott/dcdash/releases/tag/v0.11.0
 [0.10.0]: https://github.com/joernott/dcdash/releases/tag/v0.10.0

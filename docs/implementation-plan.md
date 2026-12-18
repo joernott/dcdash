@@ -61,7 +61,7 @@ These apply to every task:
 | 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events | v0.11.0 | done |
 | 28 | `sprint/28-workflow-editors` | Workflow and form editors (code and graph side by side), manual tests, **v0.11.0** | v0.11.0 | done |
 | 29 | `sprint/29-api-tokens` | API tokens for the whole REST API; DNS record filters, DHCP boot options and subnet options for the Foreman proxy plugins | v0.12.0 | done |
-| 30 | `sprint/30-http-boot` | UEFI HTTP boot for the Foreman proxy plugins: the boot file as DHCP option 67, **v0.12.1** | v0.12.1 | in progress |
+| 30 | `sprint/30-http-boot` | UEFI HTTP boot for the Foreman proxy plugins: the boot file as DHCP option 67, **v0.12.1** | v0.12.1 | done |
 
 ---
 
@@ -1227,5 +1227,5 @@ reservation can carry the HTTP boot URL in option 67 instead of the `file` field
 - [x] **30.2** Kea: keep `always-send`, `never-send` and `csv-format` of option data when
   dcdash updates a reservation (they were dropped)
 - [x] **30.3** Tests, English and German texts, light and dark mode, OpenAPI, documentation
-- [ ] **30.4** smart_proxy_dcdash: `http://` and `https://` boot files as `bootFileOption`
+- [x] **30.4** smart_proxy_dcdash: `http://` and `https://` boot files as `bootFileOption`
   (plugin release); `CHANGELOG.md`, dependency updates, tag `v0.12.1`
