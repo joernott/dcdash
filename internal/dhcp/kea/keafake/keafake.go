@@ -125,6 +125,27 @@ func (s *Server) AddConfigReservation(h Host) {
 	s.config = append(s.config, n)
 }
 
+// AddDatabaseReservation stores a reservation of the host database (test setup).
+func (s *Server) AddDatabaseReservation(h Host) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b, _ := json.Marshal(h)
+	var n Host
+	_ = json.Unmarshal(b, &n)
+	s.database = append(s.database, n)
+}
+
+// DatabaseReservations returns copies of the reservations in the host database, as Kea's
+// JSON objects.
+func (s *Server) DatabaseReservations() []Host {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b, _ := json.Marshal(s.database)
+	var out []Host
+	_ = json.Unmarshal(b, &out)
+	return out
+}
+
 // Requests returns the number of commands served.
 func (s *Server) Requests() int {
 	s.mu.Lock()

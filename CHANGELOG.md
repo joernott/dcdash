@@ -6,6 +6,20 @@ All notable changes to dcdash are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- DHCP: the **boot file option** (option 67, `boot-file-name`, always sent) of DHCPv4
+  reservations, in the API (`bootFileOption`), the reservation dialog and list, and the
+  workflow action `dhcp.reservation.create`. For UEFI HTTP boot: the firmware takes the boot
+  URL from option 67, while the Debian installer loads a URL in the `file` field as its preseed
+  file and stopped with "the preconfiguration file may be corrupt". smart_proxy_dcdash 0.1.2
+  uses it for `http://` and `https://` boot files.
+
+### Fixed
+
+- DHCP: saving a reservation dropped the flags `always-send`, `never-send` and `csv-format`
+  of its option values.
+
 ## [0.12.0] - 2026-12-17
 
 ### Upgrade notes

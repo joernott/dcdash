@@ -118,6 +118,7 @@ const reservations = {
       hostname: 'scanner',
       nextServer: '192.0.2.5',
       bootFileName: 'pxelinux.0',
+      bootFileOption: 'http://192.0.2.5:8000/httpboot/grub2/grubx64.efi',
       source: 'database',
       readOnly: false,
     },
@@ -289,6 +290,9 @@ describe('DhcpView', () => {
     expect(rows[0]!.text()).toContain('Configuration file')
     expect(rows[1]!.text()).toContain('Host database')
     expect(rows[1]!.get('[data-boot]').text()).toBe('Boots pxelinux.0')
+    expect(rows[1]!.get('[data-boot-option]').text()).toBe(
+      'Boots http://192.0.2.5:8000/httpboot/grub2/grubx64.efi (option 67)',
+    )
 
     await panel()
       .findAll('button')
@@ -308,6 +312,9 @@ describe('DhcpView', () => {
     await inputs[2]!.setValue('nas')
     await dialog.get('[data-next-server] input').setValue(' 192.0.2.5 ')
     await dialog.get('[data-boot-file] input').setValue('grub2/grubx64.efi')
+    await dialog
+      .get('[data-boot-file-option] input')
+      .setValue(' http://192.0.2.5:8000/httpboot/grub2/grubx64.efi ')
     await dialog.get('form').trigger('submit')
     await flushPromises()
     expect(body).toMatchObject({
@@ -318,6 +325,7 @@ describe('DhcpView', () => {
       hostname: 'nas',
       nextServer: '192.0.2.5',
       bootFileName: 'grub2/grubx64.efi',
+      bootFileOption: 'http://192.0.2.5:8000/httpboot/grub2/grubx64.efi',
     })
     expect(useToastStore().toasts.map((t) => t.message)).toContain('Reservation nas added.')
 
@@ -326,6 +334,9 @@ describe('DhcpView', () => {
     expect(dialog.findAll('input')[0]!.attributes('disabled')).toBeDefined()
     expect((dialog.get('[data-boot-file] input').element as HTMLInputElement).value).toBe(
       'pxelinux.0',
+    )
+    expect((dialog.get('[data-boot-file-option] input').element as HTMLInputElement).value).toBe(
+      'http://192.0.2.5:8000/httpboot/grub2/grubx64.efi',
     )
     await dialog.get('form').trigger('submit')
     await flushPromises()

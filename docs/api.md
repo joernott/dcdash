@@ -1,4 +1,4 @@
-# REST API and API tokens
+, `bootFileName` and `bootFileOption` (option 67) |# REST API and API tokens
 
 Everything the web interface does goes through dcdash's REST API under `/api/v1`, and the
 API is described in [`api/openapi.yaml`](../api/openapi.yaml). Scripts, CI pipelines and other
@@ -116,3 +116,8 @@ zones this is a zone transfer: `allow-transfer` of each zone must contain dcdash
 On a smart proxy with an address in each of the hosts' networks, the plugin setting
 `:next_server: local` gives each reservation the smart proxy's address in the host's subnet
 as next server, instead of Foreman's single TFTP server name.
+
+For UEFI HTTP boot, use smart_proxy_dcdash 0.1.2 or later: it stores the boot URL as option 67
+(`bootFileOption`) with the smart proxy's address instead of its name, because neither UEFI
+firmware nor GRUB's UEFI HTTP driver resolve names, and the Debian installer would load a URL
+in the `file` field as its preseed file. See [dhcp.md](dhcp.md#boot-fields-and-subnet-options).

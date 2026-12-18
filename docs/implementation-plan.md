@@ -61,6 +61,7 @@ These apply to every task:
 | 27 | `sprint/27-workflow-triggers` | Workflow triggers: schedules, API tokens and webhooks, dcdash events | v0.11.0 | done |
 | 28 | `sprint/28-workflow-editors` | Workflow and form editors (code and graph side by side), manual tests, **v0.11.0** | v0.11.0 | done |
 | 29 | `sprint/29-api-tokens` | API tokens for the whole REST API; DNS record filters, DHCP boot options and subnet options for the Foreman proxy plugins | v0.12.0 | done |
+| 30 | `sprint/30-http-boot` | UEFI HTTP boot for the Foreman proxy plugins: the boot file as DHCP option 67, **v0.12.1** | v0.12.1 | in progress |
 
 ---
 
@@ -1210,3 +1211,21 @@ interface can do is also available to scripts, with the permissions of the token
     counts as created (checked after one second)
   - [x] **29.7.3** bind9: recognize refused zone transfers (`bad xfr rcode: 5`) as refused
     by the backend, with the hint on `allow-transfer`
+
+## Sprint 30 — UEFI HTTP boot for the Foreman proxy plugins
+
+UEFI HTTP boot of a Debian installer failed: the installer's `network-preseed` loads a DHCP
+boot file name (the `file` field) that contains `://` as a preseed file, so it loaded
+GRUB's `boot.efi` and stopped. UEFI firmware takes the boot URL from option 67
+(boot-file-name) first; the installer neither requests option 67 nor reads it. So a
+reservation can carry the HTTP boot URL in option 67 instead of the `file` field
+(decided 2026-12-18 after a manual test with option 67 in Stork).
+
+- [x] **30.1** DHCP: the boot file option (option 67, `boot-file-name`, always sent) of
+  DHCPv4 reservations: API field `bootFileOption`, dialog, list, workflow action
+  `dhcp.reservation.create`, audit details
+- [x] **30.2** Kea: keep `always-send`, `never-send` and `csv-format` of option data when
+  dcdash updates a reservation (they were dropped)
+- [x] **30.3** Tests, English and German texts, light and dark mode, OpenAPI, documentation
+- [ ] **30.4** smart_proxy_dcdash: `http://` and `https://` boot files as `bootFileOption`
+  (plugin release); `CHANGELOG.md`, dependency updates, tag `v0.12.1`

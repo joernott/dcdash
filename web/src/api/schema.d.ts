@@ -4627,12 +4627,14 @@ export interface components {
       prefixes?: string[]
       hostname?: string
       clientClasses?: string[]
-      /** @description Number of option values (not editable in dcdash). */
+      /** @description Number of option values; of them, dcdash edits only option 67 (bootFileOption). */
       options?: number
       /** @description DHCPv4: the boot server (Kea next-server). */
       nextServer?: string
       /** @description DHCPv4: the boot file name (Kea boot-file-name). */
       bootFileName?: string
+      /** @description DHCPv4: option 67 (boot-file-name), e.g. the URL for UEFI HTTP boot. */
+      bootFileOption?: string
       /** @enum {string} */
       source: 'config' | 'database'
       readOnly: boolean
@@ -4660,6 +4662,8 @@ export interface components {
       nextServer?: string
       /** @description DHCPv4: boot file name (Kea boot-file-name), e.g. pxelinux.0 or an http:// URL; missing keeps it, empty removes it. */
       bootFileName?: string
+      /** @description DHCPv4: option 67 (boot-file-name), always sent; for UEFI HTTP boot, whose firmware prefers it to the file field while the Debian installer ignores it. Other options of the reservation stay. Missing keeps it, empty removes it. */
+      bootFileOption?: string
       /** @description Required for updates. */
       version?: string
     }

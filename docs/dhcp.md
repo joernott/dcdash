@@ -171,12 +171,21 @@ it until it renews, and then gets a new lease.
 ## Boot fields and subnet options
 
 A DHCPv4 reservation can carry a **next server** (the IPv4 address of the TFTP or boot server,
-Kea's `next-server`) and a **boot file name** (`boot-file-name`, for example `pxelinux.0`,
-`grub2/grubx64.efi` or an `http://` URL for UEFI HTTP boot). They apply to this host only and
-take precedence over the values of client classes and subnets. The Foreman smart proxy plugin
-sets them for hosts that Foreman builds (see [api.md](api.md#foreman-smart-proxy)). Kea's
-`server-hostname` and other option values of a reservation are shown as a count and kept
-unchanged.
+Kea's `next-server`) and a **boot file name** (the `file` field, Kea's `boot-file-name`, for
+example `pxelinux.0` or `grub2/grubx64.efi`). They apply to this host only and take
+precedence over the values of client classes and subnets.
+
+For UEFI HTTP boot, put the URL into the **boot file option** instead: option 67
+(`boot-file-name`), which dcdash stores in the reservation with `always-send`. UEFI firmware
+takes the boot URL from option 67 before the `file` field. The Debian installer, in contrast,
+loads a `file` field that contains `://` as its preseed file, so with the URL in the `file`
+field the installation stops with "the preconfiguration file may be corrupt"; option 67 it
+neither requests nor reads.
+
+The Foreman smart proxy plugin sets these values for hosts that Foreman builds (see
+[api.md](api.md#foreman-smart-proxy)). Kea's `server-hostname` and the other option values of
+a reservation are shown as a count and kept unchanged, with their flags (`always-send`,
+`never-send`, `csv-format`).
 
 The subnet list of the API also returns the option data configured for each subnet, such as
 `routers` and `domain-name-servers` (with `libdhcp_subnet_cmds.so`). Options inherited from

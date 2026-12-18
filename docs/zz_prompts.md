@@ -1000,3 +1000,11 @@ However, the boot fails again and in the foreman-proxy log, I can see
 the symlink worked and grub reached the menu, just to fail later with more missing files:
 
 (foreman-proxy log: grub.cfg 200, the .lst files 404, then HEAD /httpboot/host-config/74-78-27-6e-2a-49/grub2/boot/debian-mirror-GeGJdiScbECY-linux 404)
+
+## 2026-12-18 — Sprint 30 (UEFI HTTP boot for the Foreman proxy plugins)
+
+How does the script realize that foreman created a new host I want to install?
+
+With the manual fix, the installation started and now gets an error that the preconfiguration file may be corrupt. That one points to the boot file url and tries to load boot.efi, which is obviously a binary and not the debian preconfig
+
+the option 67 test worked, implement it

@@ -32,6 +32,9 @@ type ReservationInput struct {
 	// NextServer and BootFileName are the boot fields of a DHCPv4 reservation (task 29.4).
 	NextServer   string `json:"nextServer,omitempty"`
 	BootFileName string `json:"bootFileName,omitempty"`
+	// BootFileOption is option 67 (boot-file-name, always sent), e.g. for UEFI HTTP boot
+	// (task 30.1).
+	BootFileOption string `json:"bootFileOption,omitempty"`
 }
 
 // ReservationRef names a reservation: the input of dhcp.reservation.delete.
@@ -55,6 +58,7 @@ type ReservationOutput struct {
 	Hostname       string   `json:"hostname,omitempty"`
 	NextServer     string   `json:"nextServer,omitempty"`
 	BootFileName   string   `json:"bootFileName,omitempty"`
+	BootFileOption string   `json:"bootFileOption,omitempty"`
 	// StoredOn is the server that stores the reservation (an HA partner with the host
 	// database, if the server itself has none).
 	StoredOn string         `json:"storedOn"`
@@ -107,7 +111,8 @@ func (s *Service) actionCreateReservation(ctx context.Context, rc action.RunCont
 	}
 	res, err := q.reservation(ReservationRequest{SubnetID: subnetID, IdentifierType: in.IdentifierType, Identifier: in.Identifier,
 		IPAddresses: in.IPAddresses, Prefixes: in.Prefixes, Hostname: in.Hostname,
-		NextServer: optional(in.NextServer), BootFileName: optional(in.BootFileName)})
+		NextServer: optional(in.NextServer), BootFileName: optional(in.BootFileName),
+		BootFileOption: optional(in.BootFileOption)})
 	if err != nil {
 		return ReservationOutput{}, actionError(err)
 	}
@@ -122,7 +127,7 @@ func (s *Service) actionCreateReservation(ctx context.Context, rc action.RunCont
 	}
 	return ReservationOutput{Server: q.name, SubnetID: res.SubnetID, Subnet: subnetName(q.subnets, res.SubnetID),
 		IdentifierType: typ, Identifier: id, IPAddresses: addrs, Prefixes: res.Prefixes, Hostname: res.Hostname,
-		NextServer: bootServer(res.NextServer), BootFileName: res.BootFileName,
+		NextServer: bootServer(res.NextServer), BootFileName: res.BootFileName, BootFileOption: bootFileOption(res.Options),
 		StoredOn: b.Name(), NetBox: nb}, nil
 }
 

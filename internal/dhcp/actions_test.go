@@ -139,6 +139,16 @@ func TestReservationActionBootFields(t *testing.T) {
 	if o := out.(dhcp.ReservationOutput); o.NextServer != "192.0.2.5" || o.BootFileName != "pxelinux.0" {
 		t.Errorf("boot fields: %+v", o)
 	}
+	in["identifier"], in["ipAddresses"], in["bootFileName"] = "aa:bb:cc:00:00:0c", []any{"192.0.2.22"}, ""
+	in["bootFileOption"] = "http://192.0.2.5:8000/httpboot/grub2/grubx64.efi"
+	out, err = create.Run(context.Background(), runContext(t, "netops"), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := out.(dhcp.ReservationOutput); o.BootFileOption != "http://192.0.2.5:8000/httpboot/grub2/grubx64.efi" || o.BootFileName != "" {
+		t.Errorf("boot file option: %+v", o)
+	}
+	delete(in, "bootFileOption")
 	in["nextServer"], in["identifier"] = "pxe.example.com", "aa:bb:cc:00:00:0b"
 	if _, err := create.Run(context.Background(), runContext(t, "netops"), in); err == nil || !strings.Contains(err.Error(), "next server") {
 		t.Errorf("invalid next server: %v", err)

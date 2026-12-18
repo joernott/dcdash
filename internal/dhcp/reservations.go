@@ -46,6 +46,9 @@ type ReservationView struct {
 	// Kea's next-server and boot-file-name, e.g. for PXE.
 	NextServer   string `json:"nextServer,omitempty"`
 	BootFileName string `json:"bootFileName,omitempty"`
+	// BootFileOption is the value of option 67 (boot-file-name) of a DHCPv4 reservation
+	// (task 30.1): UEFI HTTP boot takes the boot URL from it, the Debian installer doesn't.
+	BootFileOption string `json:"bootFileOption,omitempty"`
 	// Source is "config" (configuration file, read-only) or "database".
 	Source   string `json:"source"`
 	ReadOnly bool   `json:"readOnly"`
@@ -73,6 +76,9 @@ type ReservationRequest struct {
 	// missing keeps them, empty removes them.
 	NextServer   *string `json:"nextServer,omitempty"`
 	BootFileName *string `json:"bootFileName,omitempty"`
+	// BootFileOption sets option 67 (boot-file-name, always sent) of a DHCPv4 reservation
+	// (task 30.1); missing keeps it, empty removes it.
+	BootFileOption *string `json:"bootFileOption,omitempty"`
 	// Projects of the reserved addresses in NetBox (task 12.8.3); missing
 	// keeps them.
 	Projects *[]string `json:"projects,omitempty"`
@@ -120,7 +126,7 @@ func (q request) reservationView(res kea.Reservation) ReservationView {
 		SubnetID: res.SubnetID, Subnet: subnetName(q.subnets, res.SubnetID),
 		IdentifierType: typ, Identifier: id, IPAddresses: ips, Prefixes: res.Prefixes, Hostname: res.Hostname,
 		ClientClasses: res.ClientClasses, Options: len(res.Options), Source: res.Source,
-		NextServer: bootServer(res.NextServer), BootFileName: res.BootFileName,
+		NextServer: bootServer(res.NextServer), BootFileName: res.BootFileName, BootFileOption: bootFileOption(res.Options),
 		ReadOnly: res.Source != kea.SourceDatabase || !q.info.Capabilities.ReservationWrite || !q.can(res.SubnetID, rbac.ActionWrite),
 	}
 }
@@ -261,7 +267,77 @@ func (q request) reservation(req ReservationRequest) (kea.Reservation, error) {
 	if err := setBootFields(&res, family, req.NextServer, req.BootFileName); err != nil {
 		return res, err
 	}
+	if req.BootFileOption != nil {
+		f, err := checkBootFile(family, *req.BootFileOption, maxBootFileOption, "boot file option")
+		if err != nil {
+			return res, err
+		}
+		if f != "" {
+			res.Options = []kea.Option{bootFileOptionData(f)}
+		}
+	}
 	return res, nil
+}
+
+// maxBootFileOption is the most an option value can hold.
+const maxBootFileOption = 255
+
+// checkBootFile checks a boot file name or URL of at most maxLen characters.
+func checkBootFile(family, value string, maxLen int, what string) (string, error) {
+	f := strings.TrimSpace(value)
+	if f == "" {
+		return "", nil
+	}
+	if family != "v4" {
+		return "", invalid("the %s exists only in DHCPv4", what)
+	}
+	if len(f) > maxLen {
+		return "", invalid("the %s has more than %d characters", what, maxLen)
+	}
+	for _, c := range f {
+		if c <= ' ' || c > '~' {
+			return "", invalid("the %s may only contain printable ASCII characters without spaces", what)
+		}
+	}
+	return f, nil
+}
+
+// isBootFileOption reports whether o is option 67 of DHCPv4.
+func isBootFileOption(o kea.Option) bool {
+	return (o.Code == 67 || o.Name == "boot-file-name") && (o.Space == "" || o.Space == "dhcp4")
+}
+
+// bootFileOption returns the value of option 67 in opts, or "".
+func bootFileOption(opts []kea.Option) string {
+	for _, o := range opts {
+		if isBootFileOption(o) {
+			return o.Data
+		}
+	}
+	return ""
+}
+
+// bootFileOptionData is option 67 with value f. It is always sent: UEFI firmware asks for
+// it, but sending it unasked doesn't hurt, and the Debian installer ignores it.
+func bootFileOptionData(f string) kea.Option {
+	always := true
+	return kea.Option{Name: "boot-file-name", Code: 67, Space: "dhcp4", Data: f, AlwaysSend: &always}
+}
+
+// withBootFileOption returns opts with option 67 replaced by the one in set (none if set
+// has none), keeping all other options.
+func withBootFileOption(opts, set []kea.Option) []kea.Option {
+	out := make([]kea.Option, 0, len(opts)+1)
+	for _, o := range opts {
+		if !isBootFileOption(o) {
+			out = append(out, o)
+		}
+	}
+	out = append(out, set...)
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // maxBootFileName is the size of the file field of a DHCPv4 message.
@@ -285,14 +361,9 @@ func setBootFields(res *kea.Reservation, family string, nextServer, bootFileName
 		res.NextServer = s
 	}
 	if bootFileName != nil {
-		f := strings.TrimSpace(*bootFileName)
-		if len(f) > maxBootFileName {
-			return invalid("the boot file name has more than %d characters", maxBootFileName)
-		}
-		for _, c := range f {
-			if c <= ' ' || c > '~' {
-				return invalid("the boot file name may only contain printable ASCII characters without spaces")
-			}
+		f, err := checkBootFile(family, *bootFileName, maxBootFileName, "boot file name")
+		if err != nil {
+			return err
 		}
 		res.BootFileName = f
 	}
@@ -352,6 +423,9 @@ func reservationDetails(res kea.Reservation) map[string]any {
 	}
 	if res.BootFileName != "" {
 		d["bootFileName"] = res.BootFileName
+	}
+	if f := bootFileOption(res.Options); f != "" {
+		d["bootFileOption"] = f
 	}
 	return d
 }
@@ -526,8 +600,13 @@ func (s *Service) handleUpdateReservation(w http.ResponseWriter, r *http.Request
 		writeChangeError(w, r, err)
 		return
 	}
-	// Keep what dcdash does not edit.
-	res.ClientClasses, res.Options, res.ServerHostname = cur.ClientClasses, cur.Options, cur.ServerHostname
+	// Keep what dcdash does not edit; of the options, dcdash edits only option 67.
+	res.ClientClasses, res.ServerHostname = cur.ClientClasses, cur.ServerHostname
+	if req.BootFileOption != nil {
+		res.Options = withBootFileOption(cur.Options, res.Options)
+	} else {
+		res.Options = cur.Options
+	}
 	if req.NextServer == nil {
 		res.NextServer = cur.NextServer
 	}
