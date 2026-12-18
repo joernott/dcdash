@@ -1,4 +1,4 @@
-, `bootFileName` and `bootFileOption` (option 67) |# REST API and API tokens
+# REST API and API tokens
 
 Everything the web interface does goes through dcdash's REST API under `/api/v1`, and the
 API is described in [`api/openapi.yaml`](../api/openapi.yaml). Scripts, CI pipelines and other
@@ -74,7 +74,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 | `GET .../zones/{zone}/records?name=www&type=A` | Only the matching records (`name` relative to the zone or fully qualified, `type`, `content`) |
 | `GET /api/v1/dhcp/servers/{server}/subnets` | The readable subnets with their pools and option data (routers, name servers, ...) |
 | `GET /api/v1/dhcp/servers/{server}/leases?subnet=ID` or `?by=hw-address&q=MAC` | The leases of a subnet, or a search |
-| `GET /api/v1/dhcp/servers/{server}/reservations?subnet=ID` | The reservations of a subnet, with `nextServer` and `bootFileName` |
+| `GET /api/v1/dhcp/servers/{server}/reservations?subnet=ID` | The reservations of a subnet, with `nextServer`, `bootFileName` and `bootFileOption` (option 67) |
 
 ## Foreman smart proxy
 

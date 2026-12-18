@@ -1,5 +1,4 @@
- or `grub2/grubx64.efi` |
-| `bootFileOption` | string | Optional; DHCPv4 option 67, always sent, e.g. an `http://` URL for UEFI HTTP boot |# Workflows
+# Workflows
 
 A workflow is a process that dcdash runs step by step: it calls the same actions as the web
 interface (create a DNS record, configure a switch port, create a VM, ...), decides between
@@ -840,7 +839,8 @@ server and writes its addresses to NetBox. Needs `dhcp:<server>:<subnet>:write`.
 | `prefixes` | list of strings | Optional; delegated prefixes (DHCPv6) |
 | `hostname` | string | Optional |
 | `nextServer` | string | Optional; DHCPv4 boot server (an IPv4 address) |
-| `bootFileName` | string | Optional; DHCPv4 boot file name, e.g. `pxelinux.0` or an `http://` URL |
+| `bootFileName` | string | Optional; DHCPv4 boot file name, e.g. `pxelinux.0` or `grub2/grubx64.efi` |
+| `bootFileOption` | string | Optional; DHCPv4 option 67, always sent, e.g. an `http://` URL for UEFI HTTP boot |
 
 Output: `server`, `subnetId`, `subnet`, `identifierType`, `identifier`, `ipAddresses`,
 `prefixes`, `hostname`, `nextServer`, `bootFileName`, `bootFileOption`, `storedOn` (the server that stores it: an HA partner with the host database if the server has none), `netbox`.
