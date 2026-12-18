@@ -52,21 +52,14 @@ func (s *Service) actionFindRecords(ctx context.Context, rc action.RunContext, i
 	if perm := rbac.P(Module, p.Name(), zone, rbac.ActionRead); !rc.Subject.Can(perm) {
 		return FindOutput{}, &rbac.DeniedError{Permission: perm}
 	}
-	name := NormalizeName(in.Name)
-	switch {
-	case name == "@":
-		name = zone
-	case name != "" && name != zone && !strings.HasSuffix(name, "."+zone):
-		name += "." + zone
-	}
 	set, err := p.Records(ctx, zone)
 	if err != nil {
 		return FindOutput{}, actionError(err)
 	}
+	match := recordFilter(zone, in.Name, in.Type, in.Content)
 	out := FindOutput{Provider: p.Name(), Zone: zone, Records: []Record{}}
 	for _, r := range set.Records {
-		if (name == "" || NormalizeName(r.Name) == name) && (in.Type == "" || strings.EqualFold(r.Type, in.Type)) &&
-			(in.Content == "" || strings.EqualFold(strings.TrimSuffix(r.Content, "."), strings.TrimSuffix(in.Content, "."))) {
+		if match(r) {
 			out.Records = append(out.Records, r)
 			if len(out.Records) == maxFound {
 				break
@@ -74,4 +67,22 @@ func (s *Service) actionFindRecords(ctx context.Context, rc action.RunContext, i
 		}
 	}
 	return out, nil
+}
+
+// recordFilter matches the records of a zone by name (fully qualified or relative to the
+// zone, "@" for the apex), type and content (trailing dots and case ignored); empty fields
+// match every record. Used by dns.record.find and the record list (task 29.3).
+func recordFilter(zone, name, typ, content string) func(Record) bool {
+	name = NormalizeName(name)
+	switch {
+	case name == "@":
+		name = zone
+	case name != "" && name != zone && !strings.HasSuffix(name, "."+zone):
+		name += "." + zone
+	}
+	content = strings.TrimSuffix(content, ".")
+	return func(r Record) bool {
+		return (name == "" || NormalizeName(r.Name) == name) && (typ == "" || strings.EqualFold(r.Type, typ)) &&
+			(content == "" || strings.EqualFold(strings.TrimSuffix(r.Content, "."), content))
+	}
 }

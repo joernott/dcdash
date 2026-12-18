@@ -308,14 +308,27 @@ workflows that start each other are limited by `workflows.max_event_depth`.
 
 ### API tokens
 
-API tokens start workflows from scripts (see [workflows.md](workflows.md#api-tokens)). Only
+API tokens let scripts and services use dcdash without a login (see [api.md](api.md)). Only
 `root` creates and revokes them, in the web interface or with `dcdash token`. A token is bound
-to one role other than `root` and to a list of workflows; it can do nothing else, not even
-read. Its instances run with the permissions of the role as configured now, with the actor
-`token:<name>` and the source `token`. dcdash stores only the SHA-256 hash of the secret and
-compares it in constant time. Tokens expire (90 days by default, at most 366); a revoked or
-expired token also stops its running instances at their next action. Every use, also a
-refused one, is audited as `api_token.use`.
+to one role other than `root`, and it may use the whole REST API (`api`), start a list of
+workflows (see [workflows.md](workflows.md#api-tokens)), or both. A token without `api` can do
+nothing but start its workflows, not even read.
+
+- **Permissions:** a token's requests and instances have the permissions of its role as
+  configured now, with the actor `token:<name>` and the source `token`. Changing the role
+  changes what all its tokens can do.
+- **Requests:** a token for the API replaces the session of a request. It needs no CSRF
+  token, because browsers don't send the `Authorization` header to other sites on their own.
+  Endpoints bound to a person (login, TOTP, the user's preferences, sessions, consoles and
+  the administration) refuse tokens with `session_required`.
+- **Secrets:** dcdash stores only the SHA-256 hash of the secret and compares it in constant
+  time. Protect a token like a password of its role, and send it only over HTTPS.
+- **Lifetime:** tokens expire (90 days by default, at most 366); a revoked or expired token
+  is refused at once and also stops its running instances at their next action. The last
+  use is recorded at most once a minute.
+- **Audit:** every start of a workflow, and every refused token, is audited as
+  `api_token.use`. Requests to the API aren't audited as such, but the changes they make are,
+  with the token as the actor.
 
 ### The root role
 
@@ -591,8 +604,8 @@ entry can't be stored, it is written to the application log as an error instead.
 | `workflow.incident`, `workflow.retry` | An instance stopped with an incident (`details` contain the element and the error) or a user retried it |
 | `workflow.task.complete` | A user filled in the form of a user task; `details` name the fields, never their values |
 | `webhook.receive` | A webhook request (`POST /api/v1/webhooks/<name>`); actor `webhook:<name>`, `result` `denied` for a wrong signature, `failure` for an unreadable body, `success` with the started instances and the workflows that failed in `details` |
-| `api_token.create`, `api_token.revoke` | `root` created or revoked an API token in the web interface or with `dcdash token`; `target` is its name, `details` contain the ID, the role, the workflows and the expiry |
-| `api_token.use` | A start with an API token; actor `token:<name>` (or anonymous for an unknown token), `target` is the workflow, `result` `success`, `denied` (invalid token, workflow not allowed) or `failure`, `details` contain the instance or the error |
+| `api_token.create`, `api_token.revoke` | `root` created or revoked an API token in the web interface or with `dcdash token`; `target` is its name, `details` contain the ID, the role, the workflows, whether the API is allowed and the expiry |
+| `api_token.use` | A start with an API token, or a refused request to the REST API; actor `token:<name>` (or anonymous for an unknown token), `target` is the workflow or the path, `result` `success`, `denied` (invalid token, workflow or API not allowed, role not configured) or `failure`, `details` contain the instance, or the method, the path and the error |
 | `project.tags` | dcdash created or changed project tags in NetBox; actor `dcdash`, `details` list the created, changed and renamed tags |
 
 ## Security review

@@ -270,6 +270,17 @@ func (s *Service) handleRecords(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, err)
 		return
 	}
+	// Filters (task 29.3), for example for the Foreman smart proxy, which looks up one name.
+	if q := r.URL.Query(); q.Has("name") || q.Has("type") || q.Has("content") {
+		match := recordFilter(zone, q.Get("name"), q.Get("type"), q.Get("content"))
+		all := rs.Records
+		rs.Records = []Record{}
+		for _, rec := range all {
+			if match(rec) {
+				rs.Records = append(rs.Records, rec)
+			}
+		}
+	}
 	if rs.Records == nil {
 		rs.Records = []Record{}
 	}

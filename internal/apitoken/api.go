@@ -54,6 +54,8 @@ type CreateBody struct {
 	Name      string   `json:"name"`
 	Role      string   `json:"role"`
 	Workflows []string `json:"workflows"`
+	// API allows the token the whole REST API with the permissions of its role.
+	API bool `json:"api"`
 	// Days is the lifetime in days (default 90, at most 366).
 	Days int `json:"days"`
 }
@@ -92,7 +94,7 @@ func (a *API) handleCreate(w http.ResponseWriter, r *http.Request) {
 	if s := session.FromContext(r.Context()); s != nil {
 		by = s.Username
 	}
-	n := New{Name: strings.TrimSpace(body.Name), Role: body.Role, Workflows: body.Workflows,
+	n := New{Name: strings.TrimSpace(body.Name), Role: body.Role, Workflows: body.Workflows, API: body.API,
 		Lifetime: time.Duration(days) * 24 * time.Hour, CreatedBy: by}
 	if err := n.Validate(a.roles()); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_input", err.Error())
@@ -108,7 +110,7 @@ func (a *API) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.audit.RecordRequest(r, AuditCreate, t.Name, audit.ResultSuccess,
-		map[string]any{"id": t.ID, "role": t.Role, "workflows": t.Workflows, "expires": t.Expires.Format(time.RFC3339)})
+		map[string]any{"id": t.ID, "role": t.Role, "workflows": t.Workflows, "api": t.API, "expires": t.Expires.Format(time.RFC3339)})
 	httpx.WriteJSON(w, http.StatusCreated, Created{Token: t, Secret: secret})
 }
 

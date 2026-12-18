@@ -16,17 +16,20 @@ import (
 	"github.com/joernott/dcdash/internal/rbac"
 )
 
-// newTokenCommand manages the API tokens that start workflows (task 27.3).
+// newTokenCommand manages the API tokens that start workflows (task 27.3) and use the REST
+// API (task 29.1).
 func newTokenCommand(configPath *string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "token",
-		Short: "Manage API tokens that start workflows",
-		Long: "Manage the API tokens that start workflows with POST /api/v1/workflows/{name}/start.\n" +
+		Short: "Manage API tokens for the REST API and for starting workflows",
+		Long: "Manage the API tokens that use the REST API (--api) or start workflows with\n" +
+			"POST /api/v1/workflows/{name}/start (--workflow), with the permissions of their role.\n" +
 			"Run these commands as the user dcdash runs as (e.g. sudo -u dcdash dcdash token ...).",
 	}
 	var (
 		role      string
 		workflows []string
+		apiAccess bool
 		days      int
 	)
 	create := &cobra.Command{
@@ -45,7 +48,7 @@ func newTokenCommand(configPath *string) *cobra.Command {
 					roles = append(roles, r.Name)
 				}
 			}
-			n := apitoken.New{Name: args[0], Role: role, Workflows: workflows, Lifetime: time.Duration(days) * 24 * time.Hour,
+			n := apitoken.New{Name: args[0], Role: role, Workflows: workflows, API: apiAccess, Lifetime: time.Duration(days) * 24 * time.Hour,
 				CreatedBy: cliActor()}
 			if err := n.Validate(roles); err != nil {
 				return err
@@ -55,15 +58,17 @@ func newTokenCommand(configPath *string) *cobra.Command {
 				return err
 			}
 			s.record(cmd.Context(), apitoken.AuditCreate, t.Name, audit.ResultSuccess,
-				map[string]any{"id": t.ID, "role": t.Role, "workflows": t.Workflows, "expires": t.Expires.Format(time.RFC3339)})
+				map[string]any{"id": t.ID, "role": t.Role, "workflows": t.Workflows, "api": t.API, "expires": t.Expires.Format(time.RFC3339)})
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "Created the API token %s (role %s, expires %s). Its secret is shown only now:\n\n%s\n",
 				t.Name, t.Role, t.Expires.Format("2006-01-02"), secret)
 			return nil
 		},
 	}
-	create.Flags().StringVar(&role, "role", "", "the role the instances run as (required)")
-	create.Flags().StringSliceVar(&workflows, "workflow", nil, "a workflow the token may start (repeat, required)")
+	create.Flags().StringVar(&role, "role", "", "the role whose permissions the token has (required)")
+	create.Flags().StringSliceVar(&workflows, "workflow", nil,
+		"a workflow the token may start with POST /api/v1/workflows/{name}/start (repeat)")
+	create.Flags().BoolVar(&apiAccess, "api", false, "allow every request under /api/v1 with the permissions of the role")
 	create.Flags().IntVar(&days, "days", int(apitoken.DefaultLifetime.Hours()/24), "lifetime in days (at most 366)")
 
 	list := &cobra.Command{
@@ -81,7 +86,7 @@ func newTokenCommand(configPath *string) *cobra.Command {
 				return err
 			}
 			tw := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
-			fmt.Fprintln(tw, "ID\tNAME\tROLE\tWORKFLOWS\tEXPIRES\tLAST USED\tSTATE")
+			fmt.Fprintln(tw, "ID\tNAME\tROLE\tAPI\tWORKFLOWS\tEXPIRES\tLAST USED\tSTATE")
 			now := time.Now()
 			for _, t := range l {
 				state := "valid"
@@ -95,7 +100,11 @@ func newTokenCommand(configPath *string) *cobra.Command {
 				if !t.LastUsed.IsZero() {
 					used = t.LastUsed.Local().Format("2006-01-02 15:04")
 				}
-				fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Name, t.Role, strings.Join(t.Workflows, ","),
+				api := "no"
+				if t.API {
+					api = "yes"
+				}
+				fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, t.Name, t.Role, api, strings.Join(t.Workflows, ","),
 					t.Expires.Local().Format("2006-01-02"), used, state)
 			}
 			return tw.Flush()

@@ -1172,7 +1172,8 @@ export interface paths {
     }
     /**
      * List the records of a zone
-     * @description Requires `read` on the zone.
+     * @description Requires `read` on the zone. The filters `name`, `type` and `content` return only the
+     *     matching records; the version stays the zone's.
      */
     get: operations['listDNSRecords']
     put?: never
@@ -4551,6 +4552,20 @@ export interface components {
       sharedNetwork?: string
       pools: string[]
       pdPools?: string[]
+      /**
+       * @description The option data of the subnet itself (needs the subnet_cmds hook), e.g. routers and
+       *     domain-name-servers. Global and shared-network options aren't included.
+       */
+      options?: {
+        /** @example routers */
+        name?: string
+        /** @example 3 */
+        code?: number
+        /** @description Only for option spaces other than dhcp4 and dhcp6. */
+        space?: string
+        /** @example 192.0.2.1 */
+        data: string
+      }[]
       stats?: components['schemas']['DHCPSubnetStats']
     }
     DHCPSubnetList: {
@@ -4614,6 +4629,10 @@ export interface components {
       clientClasses?: string[]
       /** @description Number of option values (not editable in dcdash). */
       options?: number
+      /** @description DHCPv4: the boot server (Kea next-server). */
+      nextServer?: string
+      /** @description DHCPv4: the boot file name (Kea boot-file-name). */
+      bootFileName?: string
       /** @enum {string} */
       source: 'config' | 'database'
       readOnly: boolean
@@ -4637,6 +4656,10 @@ export interface components {
       /** @description Delegated prefixes (DHCPv6). */
       prefixes?: string[]
       hostname?: string
+      /** @description DHCPv4: IPv4 address of the boot server (Kea next-server); missing keeps it, empty removes it. */
+      nextServer?: string
+      /** @description DHCPv4: boot file name (Kea boot-file-name), e.g. pxelinux.0 or an http:// URL; missing keeps it, empty removes it. */
+      bootFileName?: string
       /** @description Required for updates. */
       version?: string
     }
@@ -4966,10 +4989,12 @@ export interface components {
     APIToken: {
       id: string
       name: string
-      /** @description The role the instances run as. */
+      /** @description The role whose permissions the token has. */
       role: string
-      /** @description The workflows the token may start. */
+      /** @description The workflows the token may start with POST /api/v1/workflows/{name}/start. */
       workflows: string[]
+      /** @description The token may use every endpoint under /api/v1 with the permissions of its role. */
+      api: boolean
       /** Format: date-time */
       created: string
       createdBy: string
@@ -4989,7 +5014,12 @@ export interface components {
       /** @description Lower case letters, digits, dashes and underscores. */
       name: string
       role: string
-      workflows: string[]
+      workflows?: string[]
+      /**
+       * @description Allow every endpoint under /api/v1. A token needs this or at least one workflow.
+       * @default false
+       */
+      api: boolean
       /**
        * @description The lifetime in days.
        * @default 90
@@ -7729,7 +7759,14 @@ export interface operations {
   }
   listDNSRecords: {
     parameters: {
-      query?: never
+      query?: {
+        /** @description Only records with this name: fully qualified (a trailing dot is ignored), relative to the zone, or @ for the apex. */
+        name?: string
+        /** @description Only records of this type, e.g. A or PTR (case ignored). */
+        type?: string
+        /** @description Only records with this content (case and a trailing dot ignored). */
+        content?: string
+      }
       header?: never
       path: {
         /** @description Provider name from the configuration. */

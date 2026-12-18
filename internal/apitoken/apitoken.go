@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Package apitoken keeps the API tokens that start workflows without a session (task 27.3,
-// ADR 0011 W9). A token is "dcd_<id>_<secret>"; dcdash stores the SHA-256 of the secret.
-// A token is bound to a role, which the instances it starts run as, and to the workflows
-// it may start.
+// ADR 0011 W9) and, with api, use the REST API (task 29.1). A token is "dcd_<id>_<secret>";
+// dcdash stores the SHA-256 of the secret. A token is bound to a role, whose permissions its
+// requests and the instances it starts have, to the workflows it may start with
+// POST /api/v1/workflows/{name}/start, and may be allowed the whole REST API.
 package apitoken
 
 import (
@@ -27,6 +28,8 @@ const (
 	DefaultLifetime = 90 * 24 * time.Hour
 	MaxLifetime     = 366 * 24 * time.Hour
 	prefix          = "dcd_"
+	// lastUsedPrecision is how often the last use of a token is written.
+	lastUsedPrecision = time.Minute
 )
 
 // Errors of the store.
@@ -41,10 +44,12 @@ var namePattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
 
 // Token is an API token without its secret.
 type Token struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Role      string    `json:"role"`
-	Workflows []string  `json:"workflows"`
+	ID        string   `json:"id"`
+	Name      string   `json:"name"`
+	Role      string   `json:"role"`
+	Workflows []string `json:"workflows"`
+	// API allows the token every request under /api/v1 with the permissions of its role.
+	API       bool      `json:"api"`
 	Created   time.Time `json:"created"`
 	CreatedBy string    `json:"createdBy"`
 	Expires   time.Time `json:"expires"`
@@ -82,6 +87,7 @@ type New struct {
 	Name      string
 	Role      string
 	Workflows []string
+	API       bool
 	Lifetime  time.Duration
 	CreatedBy string
 }
@@ -95,8 +101,8 @@ func (n New) Validate(roles []string) error {
 	if !contains(roles, n.Role) {
 		problems = append(problems, fmt.Sprintf("role: %q isn't a configured role (root can't be used)", n.Role))
 	}
-	if len(n.Workflows) == 0 {
-		problems = append(problems, "workflows: at least one")
+	if len(n.Workflows) == 0 && !n.API {
+		problems = append(problems, "workflows: at least one, unless the token may use the API")
 	}
 	if n.Lifetime <= 0 || n.Lifetime > MaxLifetime {
 		problems = append(problems, fmt.Sprintf("lifetime: between one second and %d days", int(MaxLifetime.Hours()/24)))
@@ -128,11 +134,12 @@ func (s *Store) Create(ctx context.Context, n New) (Token, string, error) {
 	}
 	now := s.now().UTC().Truncate(time.Second)
 	t := Token{ID: hex.EncodeToString(idBytes), Name: n.Name, Role: n.Role, Workflows: append([]string{}, n.Workflows...),
-		Created: now, CreatedBy: n.CreatedBy, Expires: now.Add(n.Lifetime)}
+		API: n.API, Created: now, CreatedBy: n.CreatedBy, Expires: now.Add(n.Lifetime)}
 	plain := base64.RawURLEncoding.EncodeToString(secret)
 	wf, _ := json.Marshal(t.Workflows)
-	_, err := s.db.ExecContext(ctx, `INSERT INTO api_tokens (id, name, role, workflows, hash, created, created_by, expires)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, t.ID, t.Name, t.Role, string(wf), hash(plain), now.Unix(), t.CreatedBy, t.Expires.Unix())
+	_, err := s.db.ExecContext(ctx, `INSERT INTO api_tokens (id, name, role, workflows, api, hash, created, created_by, expires)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, t.ID, t.Name, t.Role, string(wf), t.API, hash(plain), now.Unix(), t.CreatedBy,
+		t.Expires.Unix())
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return Token{}, "", ErrExists
@@ -147,7 +154,7 @@ func hash(secret string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-const columns = `id, name, role, workflows, created, created_by, expires, revoked, last_used`
+const columns = `id, name, role, workflows, api, created, created_by, expires, revoked, last_used`
 
 func scan(row interface{ Scan(...any) error }) (Token, error) {
 	var (
@@ -155,7 +162,7 @@ func scan(row interface{ Scan(...any) error }) (Token, error) {
 		wf                                  string
 		created, expires, revoked, lastUsed int64
 	)
-	if err := row.Scan(&t.ID, &t.Name, &t.Role, &wf, &created, &t.CreatedBy, &expires, &revoked, &lastUsed); err != nil {
+	if err := row.Scan(&t.ID, &t.Name, &t.Role, &wf, &t.API, &created, &t.CreatedBy, &expires, &revoked, &lastUsed); err != nil {
 		return Token{}, err
 	}
 	if err := json.Unmarshal([]byte(wf), &t.Workflows); err != nil {
@@ -231,7 +238,7 @@ func (s *Store) Verify(ctx context.Context, bearer string) (Token, error) {
 		wf                                  string
 		created, expires, revoked, lastUsed int64
 	)
-	if err := row.Scan(&t.ID, &t.Name, &t.Role, &wf, &created, &t.CreatedBy, &expires, &revoked, &lastUsed, &stored); err != nil {
+	if err := row.Scan(&t.ID, &t.Name, &t.Role, &wf, &t.API, &created, &t.CreatedBy, &expires, &revoked, &lastUsed, &stored); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Token{}, ErrInvalid
 		}
@@ -250,6 +257,12 @@ func (s *Store) Verify(ctx context.Context, bearer string) (Token, error) {
 		return t, ErrInvalid
 	}
 	t.LastUsed = now.UTC().Truncate(time.Second)
+	// Scripts using the API send many requests: the last use is written at most once a
+	// minute.
+	if t.LastUsed.Unix()-lastUsed < int64(lastUsedPrecision.Seconds()) {
+		t.LastUsed = time.Unix(lastUsed, 0).UTC()
+		return t, nil
+	}
 	if _, err := s.db.ExecContext(ctx, `UPDATE api_tokens SET last_used = ? WHERE id = ?`, t.LastUsed.Unix(), t.ID); err != nil {
 		return Token{}, err
 	}

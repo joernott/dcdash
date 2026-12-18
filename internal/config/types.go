@@ -105,8 +105,9 @@ func resolveSecret(raw string) (string, error) {
 			return "", fmt.Errorf("secret: %w", err)
 		}
 		checkSecretFile(path)
-		v := strings.TrimSuffix(string(b), "\n")
-		return strings.TrimSuffix(v, "\r"), nil
+		// Editors often add blank lines at the end; a secret never ends in a
+		// line break.
+		return strings.TrimRight(string(b), "\r\n"), nil
 	default:
 		return raw, nil
 	}

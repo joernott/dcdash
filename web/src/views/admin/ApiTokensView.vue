@@ -19,9 +19,9 @@ import { localized } from '@/workflows/workflows'
 type ApiToken = components['schemas']['APIToken']
 
 /**
- * /admin/api-tokens (root only, task 27.3): the API tokens that start workflows with
- * POST /api/v1/workflows/{name}/start. Lists, creates (the secret is shown once) and revokes
- * them.
+ * /admin/api-tokens (root only, tasks 27.3 and 29.1): the API tokens that use the REST API
+ * and start workflows with POST /api/v1/workflows/{name}/start. Lists, creates (the secret is
+ * shown once) and revokes them.
  */
 const toast = useToastStore()
 const i18n = useI18n()
@@ -36,6 +36,7 @@ const error = ref('')
 const columns = computed(() => [
   { key: 'name', label: t('apiTokens.name') },
   { key: 'role', label: t('apiTokens.role') },
+  { key: 'api', label: t('apiTokens.api') },
   { key: 'workflows', label: t('apiTokens.workflows') },
   { key: 'expires', label: t('apiTokens.expires'), class: 'whitespace-nowrap' },
   { key: 'lastUsed', label: t('apiTokens.lastUsed'), class: 'whitespace-nowrap' },
@@ -84,6 +85,7 @@ function date(s: string | undefined): string {
 const name = ref('')
 const role = ref('')
 const chosen = ref<string[]>([])
+const apiAccess = ref(false)
 const days = ref('90')
 const creating = ref(false)
 const secret = ref('')
@@ -101,6 +103,7 @@ async function create() {
           name: name.value.trim(),
           role: role.value,
           workflows: chosen.value,
+          api: apiAccess.value,
           days: Number(days.value) || 0,
         },
       }),
@@ -110,6 +113,7 @@ async function create() {
     secretOpen.value = true
     name.value = ''
     chosen.value = []
+    apiAccess.value = false
     await load()
   } catch (e) {
     toast.error(errorMessage(i18n, e))
@@ -202,6 +206,9 @@ onMounted(load)
           }}
         </div>
       </template>
+      <template #cell-api="{ row }">
+        <StatusBadge v-if="token(row).api" status="ok" :label="t('apiTokens.apiYes')" />
+      </template>
       <template #cell-workflows="{ row }">{{ token(row).workflows.join(', ') }}</template>
       <template #cell-expires="{ row }">{{ date(token(row).expires) }}</template>
       <template #cell-lastUsed="{ row }">{{ date(token(row).lastUsed) }}</template>
@@ -248,6 +255,13 @@ onMounted(load)
             class="w-40"
           />
         </div>
+        <label class="flex cursor-pointer items-start gap-2 text-sm" data-api>
+          <input v-model="apiAccess" type="checkbox" class="mt-0.5 size-4 accent-primary" />
+          <span>
+            <span class="font-medium">{{ t('apiTokens.apiLabel') }}</span>
+            <span class="block text-fg-muted">{{ t('apiTokens.apiHint') }}</span>
+          </span>
+        </label>
         <fieldset class="flex flex-col gap-1">
           <legend class="mb-1 text-sm font-medium">{{ t('apiTokens.workflows') }}</legend>
           <p v-if="workflows.length === 0" class="text-sm text-fg-muted">
@@ -270,7 +284,7 @@ onMounted(load)
             type="submit"
             variant="primary"
             :loading="creating"
-            :disabled="!name.trim() || chosen.length === 0"
+            :disabled="!name.trim() || (chosen.length === 0 && !apiAccess)"
           >
             {{ t('apiTokens.create') }}
           </BaseButton>

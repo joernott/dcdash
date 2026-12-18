@@ -176,7 +176,8 @@ Instance: always `core`.
 | `system:core:backupkeys:write` | Adding keys to the keyring (file or keyserver) and deleting them |
 
 Resetting another user's authenticator app and managing API tokens are reserved for the
-`root` role.
+`root` role. An API token has the permissions of its role (see [api.md](api.md)): give the
+role of a token no groups and only the permissions its script or service needs.
 
 ## Example roles
 

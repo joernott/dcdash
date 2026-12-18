@@ -83,6 +83,9 @@ type Service struct {
 	netbox *netbox.Service
 	// links are the configured UI, SSH and RDP links per server.
 	links map[string]*status.Links
+	// duplicateWait is how long createReservation waits before it checks whether a
+	// reservation that Kea reported as a duplicate was stored anyway.
+	duplicateWait time.Duration
 }
 
 // SetLinks sets the UI, SSH and RDP links per server name, shown on the DHCP page.
@@ -107,7 +110,7 @@ func NewService(cfgs []config.DHCPServer, auditLog *audit.Log, log zerolog.Logge
 
 func newService(backends []Backend, groups map[string]string, auditLog *audit.Log, log zerolog.Logger) *Service {
 	s := &Service{servers: map[string]*server{}, groups: map[string][]string{}, audit: auditLog,
-		log: log.With().Str("component", "dhcp").Logger(), now: time.Now}
+		log: log.With().Str("component", "dhcp").Logger(), now: time.Now, duplicateWait: time.Second}
 	for _, b := range backends {
 		g := groups[b.Name()]
 		s.servers[b.Name()] = &server{backend: b, group: g}

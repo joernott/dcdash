@@ -67,7 +67,7 @@ test('root enrolls TOTP at the first login and sees everything', async ({ page }
   await expect(page.getByRole('heading', { name: 'API tokens', level: 1 })).toBeVisible()
   await expect(page.getByText('No API tokens')).toBeVisible()
   await page.getByLabel('Name', { exact: true }).fill('e2e-ci')
-  await page.getByLabel('Role').selectOption('dns-editor')
+  await page.getByLabel('Role', { exact: true }).selectOption('dns-editor')
   await page.getByRole('checkbox', { name: /Add a DNS record/ }).check()
   await expectAccessible(page, 'API tokens')
   await page.getByRole('button', { name: 'Create token' }).click()

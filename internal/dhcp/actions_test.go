@@ -124,3 +124,23 @@ func TestDHCPActionSpecs(t *testing.T) {
 		}
 	}
 }
+
+func TestReservationActionBootFields(t *testing.T) {
+	e := newAPIEnv(t, nil)
+	reg := action.NewRegistry()
+	reg.Register(e.svc.Actions()...)
+	create, _ := reg.Get("dhcp.reservation.create")
+	in := map[string]any{"server": "kea4-a", "subnetId": 1, "identifierType": "hw-address", "identifier": "aa:bb:cc:00:00:0a",
+		"ipAddresses": []any{"192.0.2.20"}, "nextServer": "192.0.2.5", "bootFileName": "pxelinux.0"}
+	out, err := create.Run(context.Background(), runContext(t, "netops"), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o := out.(dhcp.ReservationOutput); o.NextServer != "192.0.2.5" || o.BootFileName != "pxelinux.0" {
+		t.Errorf("boot fields: %+v", o)
+	}
+	in["nextServer"], in["identifier"] = "pxe.example.com", "aa:bb:cc:00:00:0b"
+	if _, err := create.Run(context.Background(), runContext(t, "netops"), in); err == nil || !strings.Contains(err.Error(), "next server") {
+		t.Errorf("invalid next server: %v", err)
+	}
+}

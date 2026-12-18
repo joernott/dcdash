@@ -834,3 +834,132 @@ Findings:
 ## 2026-12-15 — Sprint 28 (Workflow and form editors, release v0.11.0)
 
 Manual tests passed, go ahead with 28.9
+
+## 2026-12-16 — Sprint 29 (API tokens, Foreman proxy plugins)
+
+pushed and deployed, PXE menus are built.
+
+Now I have a different problem. The forward DNS zone is handled by cloudflare and the reverse zones by our local bind server. Foreman-Proxy does not have a cloudflare plugin and can handle only one dns server per smart proxy. As I am working on dcdash as unified dashboard in our data center, I'd like you to develop a series of plugins for foreman-proxxy that use the dcdash API to
+- create DNS records with any DNS servers configured in dcdash
+- create DHCP records with any DNS servers configured in dcdash
+
+Those plugins should reside in the repository git@github.com:joernott/dcdash-foreman_proxy.git. I created a deploy key /c/Users/ext-se-jo/.ssh/id_ed25519_dcdash-foreman_proxy for you.
+
+Answers to the design questions:
+- dcdash access: All dcdash functionality that is accessible by the UI should also be accessible via its API, tokens should be a valid way to access the API
+- Packaging: One gem, two providers
+- Boot options: Yes, per reservation
+
+yes, push the sprint branch and tell me, where I can get the dcdash binary to deploy on the real dcdash server
+
+yes, add the release workflow for the gem
+
+The user claude on the dev vm is in the sudoers group, you should be able to do sudo with paassword
+
+I created a sudo rule for you. As this is a dev VM for AI development, you are not limited to specific commands there
+
+I have added the encrypted token to the control repo as thse_linux::server::foreman_proxy::dcdash_token and deployed the gem. I started modifying thse_linux/manifests/server/foreman_proxy.pp with creating the file containing the token. Implement managing the dcdash dns/dhcp functionality inside that class. It should deploy the config files as templates and I would like to configure them via the control repo. The control repo should contain settings in the foreman_aio.yaml for the DNS forward zone thse.net using the provider cloudflare-thse and the reverse zones using the provider bind-internal. The dhcp server thse-ipv4 should manage the dhcp reservations for the vlan 40,44,48,168,172,176. The kea ids for those zones are 15000 + vlan, while the ip range is 10.15.<vlan>.0/22
+
+Answers: dcdash URL https://dcdash.sf.thse.net; its certificate is trusted by the system CAs.
+
+yes, enable dhcp_proxy and ipam on those subnets. I have configured the role as described in the readme and installed the gem and file in bundler.d
+
+fix the ntp-server typo, it should be 10.15.176.1
+
+pushed and deployed, testing a host tomorrow morning
+
+We have moved ourt DNS zone to a different cloudflarre account. I have created the new token and stored in the configuration. I also changed the account ID but I am getting authentication issues. However, doing requests to the API with
+ curl -X GET "https://api.cloudflare.com/client/v4/zones/" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json"
+and
+ curl -X GET "https://api.cloudflare.com/client/v4/zones/fafe3dac6cf25acf3315bcf51616d1e7/dns_records" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" works fine.
+The UI setting https://dash.cloudflare.com/da238baeb35e296c78656ea7727747e4/thse.net/dns/records reflects the new customer ID
+
+an addtional return in the token file was the issue
+
+yes, push it
+
+I have tested the host creation with the dcdash-dns foreman-proxy configured. Suggesting an IP fails with
+Failed to fetch a free IP from proxy puppet.thse.net (https://puppet.thse.net:8443): ERF12-8202 [ProxyAPI::ProxyException]: Unable to retrieve unused IP ([RestClient::NotFound]: 404 Not Found) for proxy https://puppet.thse.net:8443/dhcp
+in the UI.
+
+the plugin logs
+2026-12-17T11:43:29 785e9fbd [W] dcdash: no DHCPv4 server thse-ipv4 (or the API token's role may not read it)
+2026-12-17T11:43:29 785e9fbd [E] Subnet 10.15.40.0 could not found
+
+And the log shows
+
+```
+2026-12-17T12:00:51 4c6901f0 [I] Started GET /dhcp/10.15.40.0/unused_ip
+2026-12-17T12:00:51 4c6901f0 [W] dcdash: no DHCPv4 server thse-ipv4 (or the API token's role may not read it)
+2026-12-17T12:00:51 4c6901f0 [E] Subnet 10.15.40.0 could not found
+2026-12-17T12:00:51 4c6901f0 [W] Error details for Subnet 10.15.40.0 could not found: <Exception>: Subnet 10.15.40.0 could not found
+2026-12-17T12:00:51 4c6901f0 [W] Subnet 10.15.40.0 could not found: <Exception>: Subnet 10.15.40.0 could not found
+2026-12-17T12:00:51 4c6901f0 [I] Finished GET /dhcp/10.15.40.0/unused_ip with 404 (15.61 ms)
+```
+
+Fixing the roles worked and I could suggest an IP. However, since the last update of kea, ke frequently reports duplicate id errors, even though the mac and IP didn't exist before. It does set the record though. It does so also when interacting with stork. I assume we should work around that issue and handle a "duplicate id" like
+- wait a second
+- query if our record actually exists now 
+- if it doesn't, report the error, otherwise report "OK"
+
+The next error I encontered when creating a host, is a DNS issue:
+The UI reports Create Reverse IPv4 DNS record for thse-nb-test.wan.test.sf.thse.net task failed with the following error: ERF12-2357 [ProxyAPI::ProxyException]: Unable to set DNS entry ([RestClient::BadRequest]: 400 Bad Request) for proxy https://puppet.thse.net:8443/dns
+
+The foreman-proxy lo shows
+2026-12-17T12:11:50 b933f3bd [E] dcdash: GET /api/v1/dns/providers/bind-internal/zones/42.15.10.in-addr.arpa/records?name=215.42.15.10.in-addr.arpa&type=PTR: 502 upstream_error: DNS request failed
+2026-12-17T12:11:50 b933f3bd [W] Error details for dcdash: GET /api/v1/dns/providers/bind-internal/zones/42.15.10.in-addr.arpa/records?name=215.42.15.10.in-addr.arpa&type=PTR: 502 upstream_error: DNS request failed: <Proxy::Dns::Error>: dcdash: GET /api/v1/dns/providers/bind-internal/zones/42.15.10.in-addr.arpa/records?name=215.42.15.10.in-addr.arpa&type=PTR: 502 upstream_error: DNS request failed
+
+and dcdash logs:
+Dec 17 12:11:50 dcdash dcdash[118861]: {"level":"error","req_id":"dchs6tleg6ih7gb016o0","ip":"10.15.44.5:46138","error":"bind bind-internal: zone transfer: dns: bad xfr rcode: 5","time":"2026-12-17T12:11:50.449946627+01:00","message":"dns request failed"}
+Dec 17 12:11:50 dcdash dcdash[118861]: {"level":"error","req_id":"dchs6tleg6ih7gb016o0","ip":"10.15.44.5:46138","method":"GET","path":"/api/v1/dns/providers/bind-internal/zones/42.15.10.in-addr.arpa/records","status":502,"size":67,"duration":2.438628,"time":"2026-12-17T12:11:50.450009968+01:00","message":"request"}
+
+The DNS server reports
+Dec 17 11:11:50 mgmt named[266222]: client @0x7f687501bc00 10.15.44.9#34688/key rndc-key (42.15.10.in-addr.arpa): zone transfer '42.15.10.in-addr.arpa/AXFR/IN' denied
+
+The rndc-key file is the same on both, dcdash server and dns server and the zone definition looks OK to me:
+
+```
+zone "42.15.10.in-addr.arpa" {
+  type master;
+  file "/var/cache/bind/zones/db.42.15.10.in-addr.arpa";
+  allow-update {
+    key "rndc-key";
+  };
+  notify yes;
+  also-notify {
+    10.15.44.3;
+    10.15.172.3;
+  };
+  allow-transfer {
+    10.15.44.3;
+    10.15.172.3;
+  };
+};
+```
+
+yes, push it
+
+deployed and the host creation works now after the dhcp fix and the change on the dns server
+
+deployed and the host creation works now after the dhcp fix and the change on the dns server. The server gets the dhcp reservation and the ips are configured.
+
+I am now trying to installa notebook via tftp and noticed the following problems:
+- next-server is set to 10.15.44.1 by foreman/foreman-proxy, overriding the correct default in kea
+- the boot file name is set to an non-existent pxlinux.efi by foreman/foreman-proxy, overriding the correct default grub2/shimx64.efi
+
+the problem is that there are 6 networks, the puppet server hosting tftp is present in all of them but ideally, the host should get the files from the IP in its local network, so 10.15.40.5 instead of 10.50.44.5
+
+I pushed everything
+
+everything is deployed. I changed PXE loader to "Grub2 UEFI" for the host and cancelled/triggered the build of the host again. Looking at kea, I see
+- next server: 10.15.44.5
+- boot fil name: host-config/74-78-27-6e-2a-49/grub2/boot.efi
+which fails because of the firewall rightfully blocking tftp between these networks. I can see ":next_server: local" in the smart proxy config (deployed by puppet) and I have restarted the smart proxy before. The smart proxy log does not give any hint that the setting has changed anything:
+
+(smart proxy log of the rebuild: GET /tftp/serverName, GET /dhcp/10.15.40.0/mac/74:78:27:6e:2a:49, GET /dhcp/10.15.40.0/ip/10.15.42.215, POST /tftp/PXELinux, /tftp/PXEGrub2, /tftp/iPXE, /tftp/fetch_boot_file, puppet CA autosign; no POST /dhcp)
+
+yes, push it. Also, the installation now works, the notebook is installing
+
+prepare the v0.12.0 release. Regarding the gem, I would like to add dependabot scans and a release should also contain a .deb and .rpm package that installs the gem and integrates it with foreman-proxy. I also crated a secret RUBYGEMS_TOKEN containing a token for rubygems.org. I'd like to publish the gem there, too. Tell me, if I need to prepare anything or if you need another secret with the username.
+
+yes, go ahead with both releases

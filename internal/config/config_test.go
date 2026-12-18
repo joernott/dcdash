@@ -192,10 +192,15 @@ func TestSecretSources(t *testing.T) {
 	if err := os.WriteFile(p, []byte("from-file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	p2 := filepath.Join(t.TempDir(), "secret")
+	if err := os.WriteFile(p2, []byte("crlf\r\n\r\n\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for raw, want := range map[string]string{
 		"literal":                "literal",
 		"env:DCDASH_TEST_SECRET": "from-env",
 		"file:" + p:              "from-file",
+		"file:" + p2:             "crlf",
 	} {
 		s, err := decodeSecret(t, raw)
 		if err != nil {

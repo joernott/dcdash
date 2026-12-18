@@ -197,11 +197,20 @@ func (p *Provider) transfer(ctx context.Context, zone string) (*mdns.SOA, []mdns
 	return soa, rrs, nil
 }
 
+// transferError maps an AXFR error. miekg/dns reports the rcode as a number ("bad xfr
+// rcode: 5"), older versions by name.
 func (p *Provider) transferError(err error) error {
 	msg := err.Error()
+	if _, num, ok := strings.Cut(msg, "bad xfr rcode: "); ok {
+		if rc, convErr := strconv.Atoi(strings.TrimSpace(num)); convErr == nil {
+			if name, known := mdns.RcodeToString[rc]; known {
+				msg += " " + name
+			}
+		}
+	}
 	switch {
 	case strings.Contains(msg, "NOTAUTH"), strings.Contains(msg, "REFUSED"):
-		return fmt.Errorf("bind %s: zone transfer refused (allow-transfer for the TSIG key?): %w", p.name, err)
+		return fmt.Errorf("bind %s: %w: zone transfer refused (allow-transfer for the TSIG key?): %w", p.name, dns.ErrForbidden, err)
 	case strings.Contains(msg, "NOTZONE"), strings.Contains(msg, "SERVFAIL"):
 		return fmt.Errorf("bind %s: %w: %w", p.name, dns.ErrNotFound, err)
 	}

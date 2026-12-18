@@ -209,8 +209,19 @@ type SubnetView struct {
 	SharedNetwork string   `json:"sharedNetwork,omitempty"`
 	Pools         []string `json:"pools"`
 	PDPools       []string `json:"pdPools,omitempty"`
+	// Options are the option data of the subnet itself (task 29.5), e.g. routers and
+	// domain-name-servers; global and shared-network options aren't included.
+	Options []SubnetOption `json:"options,omitempty"`
 	// Statistics (stat_cmds); absent without the hook.
 	Stats *kea.SubnetStats `json:"stats,omitempty"`
+}
+
+// SubnetOption is an option value of a subnet.
+type SubnetOption struct {
+	Name  string `json:"name,omitempty"`
+	Code  int    `json:"code,omitempty"`
+	Space string `json:"space,omitempty"`
+	Data  string `json:"data"`
 }
 
 // SubnetList is the response of GET .../subnets.
@@ -255,6 +266,13 @@ func (s *Service) handleSubnets(w http.ResponseWriter, r *http.Request) {
 			}
 			for _, p := range sn.PDPools {
 				v.PDPools = append(v.PDPools, p.Prefix+"/"+strconv.Itoa(p.PrefixLen)+" → /"+strconv.Itoa(p.DelegatedLen))
+			}
+			for _, o := range sn.Options {
+				space := o.Space
+				if space == "dhcp4" || space == "dhcp6" {
+					space = ""
+				}
+				v.Options = append(v.Options, SubnetOption{Name: o.Name, Code: o.Code, Space: space, Data: o.Data})
 			}
 		}
 		if st, ok := stats[ref.ID]; ok {

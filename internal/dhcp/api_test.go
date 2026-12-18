@@ -9,7 +9,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
 
@@ -41,7 +44,10 @@ type apiEnv struct {
 
 func subnets4() []keafake.Subnet {
 	return []keafake.Subnet{
-		{ID: 1, Prefix: "192.0.2.0/24", Pools: []string{"192.0.2.100-192.0.2.199"}, Total: 100},
+		{ID: 1, Prefix: "192.0.2.0/24", Pools: []string{"192.0.2.100-192.0.2.199"}, Total: 100, Options: []map[string]any{
+			{"name": "routers", "code": 3, "space": "dhcp4", "data": "192.0.2.1", "always-send": false},
+			{"name": "domain-name-servers", "code": 6, "space": "dhcp4", "data": "192.0.2.2, 192.0.2.3"},
+		}},
 		{ID: 2, Prefix: "198.51.100.0/24", Pools: []string{"198.51.100.10-198.51.100.19"}, Total: 10},
 	}
 }
@@ -390,5 +396,93 @@ func TestStatusChecks(t *testing.T) {
 	}
 	if c := byName["kea4-b"]; c.Status != "ok" || c.DetailCode != "dhcp.keaHA" || c.DetailParams["ha"] != "hot-standby: hot-standby" {
 		t.Errorf("kea4-b (HA): %+v", c)
+	}
+}
+
+func TestReservationBootFields(t *testing.T) {
+	e := newAPIEnv(t, nil)
+	path := base + "/kea4-a/reservations"
+	str := func(s string) *string { return &s }
+	req := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "hw-address", Identifier: "aa:bb:cc:00:00:07", IPAddresses: []string{"192.0.2.17"},
+		NextServer: str(" 192.0.2.5 "), BootFileName: str("grub2/grubx64.efi")}
+	var created dhcp.ReservationView
+	if code, c := e.do(t, "netops", "POST", path, req, &created); code != 201 || created.NextServer != "192.0.2.5" || created.BootFileName != "grub2/grubx64.efi" {
+		t.Fatalf("create: %d %s %+v", code, c, created)
+	}
+	if l := e.entries(t, "dhcp.reservation.create"); len(l) != 1 || l[0].Details["nextServer"] != "192.0.2.5" || l[0].Details["bootFileName"] != "grub2/grubx64.efi" {
+		t.Errorf("audit: %+v", l)
+	}
+	// Missing fields keep the boot fields.
+	upd := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "hw-address", Identifier: "aa:bb:cc:00:00:07", IPAddresses: []string{"192.0.2.17"},
+		Hostname: "pxe", Version: created.Version}
+	var updated dhcp.ReservationView
+	if code, c := e.do(t, "netops", "PUT", path+"/"+created.ID, upd, &updated); code != 200 || updated.NextServer != "192.0.2.5" || updated.BootFileName != "grub2/grubx64.efi" {
+		t.Fatalf("update keeping: %d %s %+v", code, c, updated)
+	}
+	// Empty fields remove them; an HTTP boot URL is a valid file name.
+	upd.Version, upd.NextServer, upd.BootFileName = updated.Version, str(""), str("http://192.0.2.5:8000/httpboot/grub2/grubx64.efi")
+	var changed dhcp.ReservationView
+	if code, c := e.do(t, "netops", "PUT", path+"/"+created.ID, upd, &changed); code != 200 || changed.NextServer != "" ||
+		changed.BootFileName != "http://192.0.2.5:8000/httpboot/grub2/grubx64.efi" {
+		t.Fatalf("update changing: %d %s %+v", code, c, changed)
+	}
+	for _, bad := range []dhcp.ReservationRequest{
+		{NextServer: str("pxe.example.com")},
+		{NextServer: str("2001:db8::1")},
+		{NextServer: str("0.0.0.0")},
+		{BootFileName: str("has space.efi")},
+		{BootFileName: str(strings.Repeat("a", 129))},
+	} {
+		bad.SubnetID, bad.IdentifierType, bad.Identifier, bad.IPAddresses = 1, "hw-address", "aa:bb:cc:00:00:08", []string{"192.0.2.18"}
+		if code, c := e.do(t, "netops", "POST", path, bad, nil); code != 400 || c != "invalid_reservation" {
+			t.Errorf("invalid %+v: %d %s", bad, code, c)
+		}
+	}
+	// DHCPv6 has no boot fields.
+	r6 := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "duid", Identifier: "00:01:02", IPAddresses: []string{"2001:db8:1::11"}, BootFileName: str("x.efi")}
+	if code, c := e.do(t, "admin", "POST", base+"/kea6/reservations", r6, nil); code != 400 || c != "invalid_reservation" {
+		t.Errorf("v6 boot file: %d %s", code, c)
+	}
+}
+
+func TestSubnetOptions(t *testing.T) {
+	e := newAPIEnv(t, nil)
+	var subs dhcp.SubnetList
+	if code, _ := e.do(t, "viewer", "GET", base+"/kea4-a/subnets", nil, &subs); code != 200 || len(subs.Subnets) != 2 {
+		t.Fatalf("subnets: %d %+v", code, subs)
+	}
+	want := []dhcp.SubnetOption{{Name: "routers", Code: 3, Data: "192.0.2.1"}, {Name: "domain-name-servers", Code: 6, Data: "192.0.2.2, 192.0.2.3"}}
+	if !reflect.DeepEqual(subs.Subnets[0].Options, want) || subs.Subnets[1].Options != nil {
+		t.Errorf("options: %+v / %+v", subs.Subnets[0].Options, subs.Subnets[1].Options)
+	}
+}
+
+// TestReservationDuplicateReported covers the Kea bug that reports a new reservation as a
+// duplicate although it stores it.
+func TestReservationDuplicateReported(t *testing.T) {
+	e := newAPIEnv(t, func(e *apiEnv) {
+		for _, f := range []*keafake.Server{e.a, e.b} {
+			f.Set(func(s *keafake.Settings) { s.ReportDuplicate = true })
+		}
+	})
+	e.svc.SetDuplicateWait(time.Millisecond)
+	path := base + "/kea4-a/reservations"
+	req := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "hw-address", Identifier: "aa:bb:cc:00:00:21", IPAddresses: []string{"192.0.2.21"}, Hostname: "dup"}
+	var created dhcp.ReservationView
+	if code, c := e.do(t, "netops", "POST", path, req, &created); code != 201 || created.Hostname != "dup" {
+		t.Fatalf("stored despite the duplicate report: %d %s %+v", code, c, created)
+	}
+	if l := e.entries(t, "dhcp.reservation.create"); len(l) != 1 || l[0].Result != audit.ResultSuccess || l[0].Details["duplicateReported"] != true {
+		t.Errorf("audit: %+v", l)
+	}
+	// A real duplicate (another address for the identifier) stays an error.
+	req.IPAddresses = []string{"192.0.2.22"}
+	if code, c := e.do(t, "netops", "POST", path, req, nil); code != 422 || c != "rejected" {
+		t.Errorf("real duplicate: %d %s", code, c)
+	}
+	// The same reservation again is stored as requested.
+	req.IPAddresses = []string{"192.0.2.21"}
+	if code, c := e.do(t, "netops", "POST", path, req, nil); code != 201 {
+		t.Errorf("same reservation again: %d %s", code, c)
 	}
 }

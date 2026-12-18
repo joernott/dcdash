@@ -299,8 +299,35 @@ func (s *Service) handleMe(w http.ResponseWriter, r *http.Request) {
 }
 
 // RequireAuthenticated rejects requests without a fully authenticated session.
+// Requests of an API token for the REST API (task 29.2) pass as well.
 func RequireAuthenticated(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if IsToken(r) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if s := session.FromContext(r.Context()); s == nil || !s.Authenticated() {
+			httpx.WriteError(w, http.StatusUnauthorized, "not_authenticated", "not logged in")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// IsToken reports whether the request is authenticated with an API token (task 29.2).
+func IsToken(r *http.Request) bool {
+	a, ok := audit.ActorFromContext(r.Context())
+	return ok && a.Source == audit.SourceToken && SubjectFromContext(r.Context()) != nil
+}
+
+// RequireSession rejects requests without a fully authenticated session: endpoints bound to
+// a person, such as the user's own preferences, refuse API tokens (task 29.2).
+func RequireSession(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if IsToken(r) {
+			httpx.WriteError(w, http.StatusForbidden, "session_required", "this endpoint needs a session; API tokens can't use it")
+			return
+		}
 		if s := session.FromContext(r.Context()); s == nil || !s.Authenticated() {
 			httpx.WriteError(w, http.StatusUnauthorized, "not_authenticated", "not logged in")
 			return

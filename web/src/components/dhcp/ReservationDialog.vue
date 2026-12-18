@@ -42,6 +42,8 @@ const form = ref({
   addresses: '',
   prefixes: '',
   hostname: '',
+  nextServer: '',
+  bootFileName: '',
 })
 
 const subnetOptions = computed(() => {
@@ -97,6 +99,8 @@ function create() {
     addresses: '',
     prefixes: '',
     hostname: '',
+    nextServer: '',
+    bootFileName: '',
   }
   projects.value = []
   open.value = true
@@ -112,6 +116,8 @@ function edit(r: DhcpReservation) {
     addresses: r.ipAddresses.join(', '),
     prefixes: (r.prefixes ?? []).join(', '),
     hostname: r.hostname ?? '',
+    nextServer: r.nextServer ?? '',
+    bootFileName: r.bootFileName ?? '',
   }
   void loadProjects(r.ipAddresses[0])
   open.value = true
@@ -127,6 +133,9 @@ async function save() {
     ipAddresses: splitList(form.value.addresses),
     prefixes: v6.value ? splitList(form.value.prefixes) : undefined,
     hostname: form.value.hostname.trim() || undefined,
+    // Boot fields of DHCPv4 (task 29.4): an empty field removes the value.
+    nextServer: v6.value ? undefined : form.value.nextServer.trim(),
+    bootFileName: v6.value ? undefined : form.value.bootFileName.trim(),
     version: editing.value?.version,
     projects: withProjects.value ? projects.value : undefined,
   }
@@ -197,6 +206,22 @@ defineExpose({ create, edit })
         autocomplete="off"
       />
       <BaseInput v-model="form.hostname" :label="t('dhcp.hostname')" autocomplete="off" />
+      <div v-if="!v6" class="grid gap-3 sm:grid-cols-[12rem_1fr]">
+        <BaseInput
+          v-model="form.nextServer"
+          :label="t('dhcp.nextServer')"
+          :hint="t('dhcp.nextServerHint')"
+          autocomplete="off"
+          data-next-server
+        />
+        <BaseInput
+          v-model="form.bootFileName"
+          :label="t('dhcp.bootFileName')"
+          :hint="t('dhcp.bootFileNameHint')"
+          autocomplete="off"
+          data-boot-file
+        />
+      </div>
       <ProjectPicker v-if="withProjects" v-model="projects" />
       <p
         v-if="editing && (editing.clientClasses?.length || editing.options)"

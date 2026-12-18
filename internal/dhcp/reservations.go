@@ -42,6 +42,10 @@ type ReservationView struct {
 	ClientClasses  []string `json:"clientClasses,omitempty"`
 	// Options is the number of option values; dcdash shows but does not edit them.
 	Options int `json:"options,omitempty"`
+	// NextServer and BootFileName are the boot fields of a DHCPv4 reservation (task 29.4):
+	// Kea's next-server and boot-file-name, e.g. for PXE.
+	NextServer   string `json:"nextServer,omitempty"`
+	BootFileName string `json:"bootFileName,omitempty"`
 	// Source is "config" (configuration file, read-only) or "database".
 	Source   string `json:"source"`
 	ReadOnly bool   `json:"readOnly"`
@@ -65,6 +69,10 @@ type ReservationRequest struct {
 	Prefixes       []string `json:"prefixes,omitempty"`
 	Hostname       string   `json:"hostname,omitempty"`
 	Version        string   `json:"version,omitempty"`
+	// NextServer and BootFileName set the boot fields of a DHCPv4 reservation (task 29.4);
+	// missing keeps them, empty removes them.
+	NextServer   *string `json:"nextServer,omitempty"`
+	BootFileName *string `json:"bootFileName,omitempty"`
 	// Projects of the reserved addresses in NetBox (task 12.8.3); missing
 	// keeps them.
 	Projects *[]string `json:"projects,omitempty"`
@@ -112,6 +120,7 @@ func (q request) reservationView(res kea.Reservation) ReservationView {
 		SubnetID: res.SubnetID, Subnet: subnetName(q.subnets, res.SubnetID),
 		IdentifierType: typ, Identifier: id, IPAddresses: ips, Prefixes: res.Prefixes, Hostname: res.Hostname,
 		ClientClasses: res.ClientClasses, Options: len(res.Options), Source: res.Source,
+		NextServer: bootServer(res.NextServer), BootFileName: res.BootFileName,
 		ReadOnly: res.Source != kea.SourceDatabase || !q.info.Capabilities.ReservationWrite || !q.can(res.SubnetID, rbac.ActionWrite),
 	}
 }
@@ -249,7 +258,53 @@ func (q request) reservation(req ReservationRequest) (kea.Reservation, error) {
 	if res.IPAddress == "" && len(res.IPAddresses) == 0 && len(res.Prefixes) == 0 && h == "" {
 		return res, invalid("give an address, a prefix or a host name")
 	}
+	if err := setBootFields(&res, family, req.NextServer, req.BootFileName); err != nil {
+		return res, err
+	}
 	return res, nil
+}
+
+// maxBootFileName is the size of the file field of a DHCPv4 message.
+const maxBootFileName = 128
+
+// setBootFields checks and sets the boot fields of a reservation (task 29.4); nil leaves a
+// field as it is, empty removes it.
+func setBootFields(res *kea.Reservation, family string, nextServer, bootFileName *string) error {
+	if family != "v4" && (nextServer != nil && *nextServer != "" || bootFileName != nil && *bootFileName != "") {
+		return invalid("next server and boot file name exist only in DHCPv4")
+	}
+	if nextServer != nil {
+		s := strings.TrimSpace(*nextServer)
+		if s != "" {
+			ip, err := netip.ParseAddr(s)
+			if err != nil || !ip.Is4() || ip.IsUnspecified() {
+				return invalid("the next server %q is not an IPv4 address", *nextServer)
+			}
+			s = ip.String()
+		}
+		res.NextServer = s
+	}
+	if bootFileName != nil {
+		f := strings.TrimSpace(*bootFileName)
+		if len(f) > maxBootFileName {
+			return invalid("the boot file name has more than %d characters", maxBootFileName)
+		}
+		for _, c := range f {
+			if c <= ' ' || c > '~' {
+				return invalid("the boot file name may only contain printable ASCII characters without spaces")
+			}
+		}
+		res.BootFileName = f
+	}
+	return nil
+}
+
+// bootServer returns a next server Kea reports, without its default 0.0.0.0.
+func bootServer(s string) string {
+	if s == "0.0.0.0" {
+		return ""
+	}
+	return s
 }
 
 func hwAddr(s string) (string, error) {
@@ -291,6 +346,12 @@ func reservationDetails(res kea.Reservation) map[string]any {
 	}
 	if res.Hostname != "" {
 		d["hostname"] = res.Hostname
+	}
+	if s := bootServer(res.NextServer); s != "" {
+		d["nextServer"] = s
+	}
+	if res.BootFileName != "" {
+		d["bootFileName"] = res.BootFileName
 	}
 	return d
 }
@@ -352,6 +413,11 @@ func (s *Service) createReservation(ctx context.Context, base audit.Entry, q req
 	if err == nil {
 		details["server"] = b.Name()
 		err = b.AddReservation(ctx, res)
+		if isDuplicate(err) && s.storedAnyway(ctx, b, res) {
+			s.log.Warn().Err(err).Str("server", b.Name()).Msg("kea reported a duplicate, but stored the reservation")
+			details["duplicateReported"] = true
+			err = nil
+		}
 	}
 	if err != nil {
 		details["error"] = err.Error()
@@ -461,8 +527,13 @@ func (s *Service) handleUpdateReservation(w http.ResponseWriter, r *http.Request
 		return
 	}
 	// Keep what dcdash does not edit.
-	res.ClientClasses, res.Options = cur.ClientClasses, cur.Options
-	res.NextServer, res.ServerHostname, res.BootFileName = cur.NextServer, cur.ServerHostname, cur.BootFileName
+	res.ClientClasses, res.Options, res.ServerHostname = cur.ClientClasses, cur.Options, cur.ServerHostname
+	if req.NextServer == nil {
+		res.NextServer = cur.NextServer
+	}
+	if req.BootFileName == nil {
+		res.BootFileName = cur.BootFileName
+	}
 	if !s.netbox.CheckAddressProjects(w, r, req.IPAddresses, req.Projects) {
 		return
 	}
@@ -503,4 +574,66 @@ func (s *Service) handleDeleteReservation(w http.ResponseWriter, r *http.Request
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// isDuplicate reports whether Kea rejected a reservation as a duplicate. Some Kea versions
+// report this for new reservations that they store nevertheless.
+func isDuplicate(err error) bool {
+	var ke *kea.Error
+	return errors.As(err, &ke) && strings.Contains(strings.ToLower(ke.Text), "duplicate")
+}
+
+// storedAnyway waits a moment and reports whether the host database now holds res: the same
+// identifier with the same addresses and host name.
+func (s *Service) storedAnyway(ctx context.Context, b Backend, res kea.Reservation) bool {
+	select {
+	case <-time.After(s.duplicateWait):
+	case <-ctx.Done():
+		return false
+	}
+	typ, id := res.Identifier()
+	got, found, err := b.Reservation(ctx, res.SubnetID, typ, id, kea.SourceDatabase)
+	if err != nil || !found {
+		return false
+	}
+	return sameAddrs(got.IPAddress, res.IPAddress) && sameAddrList(got.IPAddresses, res.IPAddresses) &&
+		sameAddrList(got.Prefixes, res.Prefixes) && strings.EqualFold(got.Hostname, res.Hostname)
+}
+
+// sameAddrs compares two addresses or prefixes; "" and Kea's default "0.0.0.0" are no address.
+func sameAddrs(a, b string) bool {
+	norm := func(s string) string {
+		if s == "0.0.0.0" {
+			return ""
+		}
+		if p, err := netip.ParsePrefix(s); err == nil {
+			return p.Masked().String()
+		}
+		if ip, err := netip.ParseAddr(s); err == nil {
+			return ip.String()
+		}
+		return s
+	}
+	return norm(a) == norm(b)
+}
+
+// sameAddrList compares two lists of addresses or prefixes, ignoring the order.
+func sameAddrList(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	used := make([]bool, len(b))
+	for _, x := range a {
+		match := false
+		for i, y := range b {
+			if !used[i] && sameAddrs(x, y) {
+				used[i], match = true, true
+				break
+			}
+		}
+		if !match {
+			return false
+		}
+	}
+	return true
 }

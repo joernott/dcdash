@@ -244,3 +244,26 @@ func TestZoneAPI(t *testing.T) {
 		t.Errorf("delete audit: %+v", l)
 	}
 }
+
+func TestRecordFilters(t *testing.T) {
+	e := newAPIEnv(t)
+	e.fake.Add("example.org", cffake.Record{Name: "www.example.org", Type: "AAAA", Content: "2001:db8::1", TTL: 300})
+	e.fake.Add("example.org", cffake.Record{Name: "mail.example.org", Type: "A", Content: "192.0.2.2", TTL: 300})
+	path := base + "/cf/zones/example.org/records"
+	for query, want := range map[string]int{
+		"":                                    3,
+		"?name=www":                           2,
+		"?name=www.example.org.":              2,
+		"?name=WWW.example.org&type=a":        1,
+		"?type=A":                             2,
+		"?content=192.0.2.2":                  1,
+		"?name=nothing":                       0,
+		"?name=@":                             0,
+		"?name=mail&type=A&content=192.0.2.1": 0,
+	} {
+		var rs dns.RecordSet
+		if code, _ := e.do(t, "viewer", "GET", path+query, nil, &rs); code != 200 || len(rs.Records) != want || rs.Records == nil {
+			t.Errorf("%q: %d %+v, want %d records", query, code, rs.Records, want)
+		}
+	}
+}

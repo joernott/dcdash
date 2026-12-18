@@ -128,6 +128,12 @@ database work side by side: dcdash shows both and marks where each one is stored
 dcdash doesn't write reservations into the configuration file (`config-write`). Those changes
 would rewrite the operator's file without its comments.
 
+Some Kea versions answer `reservation-add` with a *duplicate entry* error although they
+stored the new reservation (Stork shows the same error). When Kea reports a duplicate,
+dcdash waits one second and reads the reservation back: if the host database holds it with
+the requested addresses and host name, the change counts as successful. The audit entry has
+`duplicateReported: true` and the log a warning. Otherwise the error stands.
+
 ## Permissions
 
 The permission instance is the server name, the resource is the subnet prefix:
@@ -161,6 +167,20 @@ address, MAC address, client ID (DHCPv4), DUID (DHCPv6) or host name.
 
 Deleting a lease frees the address in Kea. A client that still uses the address keeps using
 it until it renews, and then gets a new lease.
+
+## Boot fields and subnet options
+
+A DHCPv4 reservation can carry a **next server** (the IPv4 address of the TFTP or boot server,
+Kea's `next-server`) and a **boot file name** (`boot-file-name`, for example `pxelinux.0`,
+`grub2/grubx64.efi` or an `http://` URL for UEFI HTTP boot). They apply to this host only and
+take precedence over the values of client classes and subnets. The Foreman smart proxy plugin
+sets them for hosts that Foreman builds (see [api.md](api.md#foreman-smart-proxy)). Kea's
+`server-hostname` and other option values of a reservation are shown as a count and kept
+unchanged.
+
+The subnet list of the API also returns the option data configured for each subnet, such as
+`routers` and `domain-name-servers` (with `libdhcp_subnet_cmds.so`). Options inherited from
+the global scope or a shared network aren't included.
 
 ## Troubleshooting
 
