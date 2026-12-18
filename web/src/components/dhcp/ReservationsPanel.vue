@@ -212,6 +212,13 @@ onMounted(load)
           >
             {{ t('dhcp.bootFile', { file: (row as DhcpReservation).bootFileName }) }}
           </span>
+          <span
+            v-if="(row as DhcpReservation).bootFileOption"
+            class="block font-mono text-xs break-all text-fg-muted"
+            data-boot-option
+          >
+            {{ t('dhcp.bootFileOptionShown', { file: (row as DhcpReservation).bootFileOption }) }}
+          </span>
         </template>
         <template #cell-subnet="{ row }">
           <span class="font-mono text-xs">{{

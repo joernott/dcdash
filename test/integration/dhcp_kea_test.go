@@ -7,6 +7,7 @@ package integration
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -194,12 +195,26 @@ func TestKeaReservations(t *testing.T) {
 		t.Errorf("config reservation: %v, %v", found, err)
 	}
 
+	// Option 67 for UEFI HTTP boot (task 30.1): Kea stores it with always-send and reports
+	// the flag back, so a later update keeps it (task 30.2).
+	always := true
+	url := "http://192.0.2.5:8000/httpboot/grub2/grubx64.efi"
 	res.IPAddress, res.Hostname = "192.0.2.12", "scanner-2"
+	res.Options = []kea.Option{{Name: "boot-file-name", Code: 67, Space: "dhcp4", Data: url, AlwaysSend: &always}}
 	if err := c.UpdateReservation(ctx, res); err != nil {
 		t.Errorf("update: %v", err)
 	}
-	if got, _, _ := c.Reservation(ctx, 1, "hw-address", "aa:bb:cc:00:00:02", kea.SourceDatabase); got.Hostname != "scanner-2" {
-		t.Errorf("after update: %+v", got)
+	got, _, _ = c.Reservation(ctx, 1, "hw-address", "aa:bb:cc:00:00:02", kea.SourceDatabase)
+	if got.Hostname != "scanner-2" || len(got.Options) != 1 || got.Options[0].Code != 67 || got.Options[0].Data != url ||
+		got.Options[0].AlwaysSend == nil || !*got.Options[0].AlwaysSend {
+		t.Errorf("after update: %+v (options %+v)", got, got.Options)
+	}
+	got.Hostname = "scanner-3"
+	if err := c.UpdateReservation(ctx, got); err != nil {
+		t.Errorf("update keeping the option: %v", err)
+	}
+	if again, _, _ := c.Reservation(ctx, 1, "hw-address", "aa:bb:cc:00:00:02", kea.SourceDatabase); !reflect.DeepEqual(again.Options, got.Options) {
+		t.Errorf("options after a second update: %+v, want %+v", again.Options, got.Options)
 	}
 	cfgRes := kea.Reservation{SubnetID: 1, HWAddress: "aa:bb:cc:00:00:01", IPAddress: "192.0.2.13"}
 	if err := c.UpdateReservation(ctx, cfgRes); err == nil {

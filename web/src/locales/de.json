@@ -1259,8 +1259,11 @@
     "nextServer": "Next Server",
     "nextServerHint": "IPv4-Adresse des TFTP- oder Boot-Servers, zum Beispiel für PXE. Leer: keiner.",
     "bootFileName": "Boot-Datei",
-    "bootFileNameHint": "Zum Beispiel pxelinux.0, grub2/grubx64.efi oder eine http://-URL für HTTP-Boot; höchstens 128 Zeichen. Leer: keine.",
+    "bootFileNameHint": "Zum Beispiel pxelinux.0 oder grub2/grubx64.efi; höchstens 128 Zeichen. Für UEFI-HTTP-Boot die Boot-Datei-Option verwenden. Leer: keine.",
     "bootFile": "Bootet {file}",
+    "bootFileOption": "Boot-Datei-Option (67)",
+    "bootFileOptionHint": "Für UEFI-HTTP-Boot, zum Beispiel http://192.0.2.5:8000/httpboot/grub2/grubx64.efi. Wird immer gesendet; die Firmware zieht sie der Boot-Datei vor, der Debian-Installer beachtet sie nicht. Höchstens 255 Zeichen. Leer: keine.",
+    "bootFileOptionShown": "Bootet {file} (Option 67)",
     "state": "Zustand",
     "expires": "Läuft ab",
     "leaseDeleted": "Lease {address} gelöscht.",
@@ -1323,7 +1326,7 @@
     "ipv6Addresses": "IPv6-Adressen",
     "delegatedPrefixes": "Delegierte Präfixe",
     "listHint": "Optional; mehrere durch Kommas getrennt.",
-    "keptFields": "Client-Klassen und Optionen dieser Reservierung bleiben unverändert."
+    "keptFields": "Client-Klassen und Optionen dieser Reservierung bleiben unverändert, außer der Boot-Datei-Option."
   },
   "netbox": {
     "writeBackFailed": "Die Änderung wurde durchgeführt, aber NetBox konnte nicht aktualisiert werden: {error}",

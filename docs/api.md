@@ -74,7 +74,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 | `GET .../zones/{zone}/records?name=www&type=A` | Only the matching records (`name` relative to the zone or fully qualified, `type`, `content`) |
 | `GET /api/v1/dhcp/servers/{server}/subnets` | The readable subnets with their pools and option data (routers, name servers, ...) |
 | `GET /api/v1/dhcp/servers/{server}/leases?subnet=ID` or `?by=hw-address&q=MAC` | The leases of a subnet, or a search |
-| `GET /api/v1/dhcp/servers/{server}/reservations?subnet=ID` | The reservations of a subnet, with `nextServer` and `bootFileName` |
+| `GET /api/v1/dhcp/servers/{server}/reservations?subnet=ID` | The reservations of a subnet, with `nextServer`, `bootFileName` and `bootFileOption` (option 67) |
 
 ## Foreman smart proxy
 
@@ -116,3 +116,8 @@ zones this is a zone transfer: `allow-transfer` of each zone must contain dcdash
 On a smart proxy with an address in each of the hosts' networks, the plugin setting
 `:next_server: local` gives each reservation the smart proxy's address in the host's subnet
 as next server, instead of Foreman's single TFTP server name.
+
+For UEFI HTTP boot, use smart_proxy_dcdash 0.1.2 or later: it stores the boot URL as option 67
+(`bootFileOption`) with the smart proxy's address instead of its name, because neither UEFI
+firmware nor GRUB's UEFI HTTP driver resolve names, and the Debian installer would load a URL
+in the `file` field as its preseed file. See [dhcp.md](dhcp.md#boot-fields-and-subnet-options).

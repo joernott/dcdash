@@ -445,6 +445,111 @@ func TestReservationBootFields(t *testing.T) {
 	}
 }
 
+// storedOptions returns the option-data of the reservation for mac in the fake's host
+// database.
+func storedOptions(t *testing.T, f *keafake.Server, mac string) []any {
+	t.Helper()
+	for _, h := range f.DatabaseReservations() {
+		if h["hw-address"] == mac {
+			opts, _ := h["option-data"].([]any)
+			return opts
+		}
+	}
+	t.Fatalf("no reservation for %s", mac)
+	return nil
+}
+
+func TestReservationBootFileOption(t *testing.T) {
+	e := newAPIEnv(t, nil)
+	path := base + "/kea4-a/reservations"
+	str := func(s string) *string { return &s }
+	const mac, url = "aa:bb:cc:00:00:09", "http://192.0.2.5:8000/httpboot/host-config/aa-bb-cc-00-00-09/grub2/boot.efi"
+	req := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "hw-address", Identifier: mac, IPAddresses: []string{"192.0.2.19"},
+		NextServer: str("192.0.2.5"), BootFileOption: str(" " + url + " ")}
+	var created dhcp.ReservationView
+	if code, c := e.do(t, "netops", "POST", path, req, &created); code != 201 || created.BootFileOption != url || created.BootFileName != "" {
+		t.Fatalf("create: %d %s %+v", code, c, created)
+	}
+	want := map[string]any{"name": "boot-file-name", "code": float64(67), "space": "dhcp4", "data": url, "always-send": true}
+	if opts := storedOptions(t, e.a, mac); len(opts) != 1 || !reflect.DeepEqual(opts[0], want) {
+		t.Errorf("stored option-data: %#v", opts)
+	}
+	if l := e.entries(t, "dhcp.reservation.create"); len(l) != 1 || l[0].Details["bootFileOption"] != url {
+		t.Errorf("audit: %+v", l)
+	}
+
+	// A missing field keeps option 67.
+	upd := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "hw-address", Identifier: mac, IPAddresses: []string{"192.0.2.19"},
+		Hostname: "nb", Version: created.Version}
+	var updated dhcp.ReservationView
+	if code, c := e.do(t, "netops", "PUT", path+"/"+created.ID, upd, &updated); code != 200 || updated.BootFileOption != url {
+		t.Fatalf("update keeping: %d %s %+v", code, c, updated)
+	}
+
+	// A new value replaces option 67, other options stay as they are.
+	const other = "aa:bb:cc:00:00:0a"
+	ntp := map[string]any{"name": "ntp-servers", "code": float64(42), "space": "dhcp4", "data": "192.0.2.123", "always-send": true, "csv-format": true}
+	e.a.AddDatabaseReservation(keafake.Host{"subnet-id": 1, "hw-address": other, "ip-address": "192.0.2.20",
+		"option-data": []any{ntp, map[string]any{"name": "boot-file-name", "code": 67, "space": "dhcp4", "data": "old.efi"}}})
+	var list dhcp.ReservationList
+	if code, c := e.do(t, "netops", "GET", path+"?subnet=1", nil, &list); code != 200 {
+		t.Fatalf("list: %d %s", code, c)
+	}
+	var cur dhcp.ReservationView
+	for _, r := range list.Reservations {
+		if r.Identifier == other {
+			cur = r
+		}
+	}
+	if cur.BootFileOption != "old.efi" || cur.Options != 2 {
+		t.Fatalf("listed: %+v", cur)
+	}
+	upd = dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "hw-address", Identifier: other, IPAddresses: []string{"192.0.2.20"},
+		Version: cur.Version, BootFileOption: str(url)}
+	if code, c := e.do(t, "netops", "PUT", path+"/"+cur.ID, upd, &updated); code != 200 || updated.BootFileOption != url {
+		t.Fatalf("update replacing: %d %s %+v", code, c, updated)
+	}
+	if opts := storedOptions(t, e.a, other); len(opts) != 2 || !reflect.DeepEqual(opts[0], ntp) || !reflect.DeepEqual(opts[1], want) {
+		t.Errorf("stored after replacing: %#v", opts)
+	}
+	// Without the boot file option field, the other option keeps its flags too.
+	upd.Version, upd.BootFileOption, upd.Hostname = updated.Version, nil, "other"
+	if code, c := e.do(t, "netops", "PUT", path+"/"+cur.ID, upd, &updated); code != 200 {
+		t.Fatalf("update keeping options: %d %s", code, c)
+	}
+	if opts := storedOptions(t, e.a, other); len(opts) != 2 || !reflect.DeepEqual(opts[0], ntp) {
+		t.Errorf("stored after keeping: %#v", opts)
+	}
+	// Empty removes option 67 only.
+	upd.Version, upd.BootFileOption = updated.Version, str("")
+	var removed dhcp.ReservationView
+	if code, c := e.do(t, "netops", "PUT", path+"/"+cur.ID, upd, &removed); code != 200 || removed.BootFileOption != "" || removed.Options != 1 {
+		t.Fatalf("update removing: %d %s %+v", code, c, removed)
+	}
+	if opts := storedOptions(t, e.a, other); len(opts) != 1 || !reflect.DeepEqual(opts[0], ntp) {
+		t.Errorf("stored after removing: %#v", opts)
+	}
+
+	for _, bad := range []string{"has space.efi", strings.Repeat("a", 256), "ünicode"} {
+		r := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "hw-address", Identifier: "aa:bb:cc:00:00:0b", IPAddresses: []string{"192.0.2.21"},
+			BootFileOption: str(bad)}
+		if code, c := e.do(t, "netops", "POST", path, r, nil); code != 400 || c != "invalid_reservation" {
+			t.Errorf("invalid %q: %d %s", bad, code, c)
+		}
+	}
+	// 255 characters fit an option, though not the file field.
+	long := "http://x/" + strings.Repeat("a", 246)
+	r := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "hw-address", Identifier: "aa:bb:cc:00:00:0c", IPAddresses: []string{"192.0.2.22"},
+		BootFileOption: str(long)}
+	if code, c := e.do(t, "netops", "POST", path, r, nil); code != 201 {
+		t.Errorf("255 characters: %d %s", code, c)
+	}
+	r6 := dhcp.ReservationRequest{SubnetID: 1, IdentifierType: "duid", Identifier: "00:01:03", IPAddresses: []string{"2001:db8:1::12"}, BootFileOption: str("x.efi")}
+	if code, c := e.do(t, "admin", "POST", base+"/kea6/reservations", r6, nil); code != 400 || c != "invalid_reservation" {
+		t.Errorf("v6 boot file option: %d %s", code, c)
+	}
+}
+
 func TestSubnetOptions(t *testing.T) {
 	e := newAPIEnv(t, nil)
 	var subs dhcp.SubnetList

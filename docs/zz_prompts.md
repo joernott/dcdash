@@ -963,3 +963,50 @@ yes, push it. Also, the installation now works, the notebook is installing
 prepare the v0.12.0 release. Regarding the gem, I would like to add dependabot scans and a release should also contain a .deb and .rpm package that installs the gem and integrates it with foreman-proxy. I also crated a secret RUBYGEMS_TOKEN containing a token for rubygems.org. I'd like to publish the gem there, too. Tell me, if I need to prepare anything or if you need another secret with the username.
 
 yes, go ahead with both releases
+
+## 2026-12-18 — After v0.12.0 (smart_proxy_dcdash HTTP boot)
+
+I found a small issue when testing http boot. Foreman reports
+2026-12-18T13:15:30 [W|app|2b38d4e2] DHCP proxy does not report dhcp_filename_ipv4 or dhcp_filename_hostname capability. Foreman will pass boot server puppet.thse.net as-is, the request might fail.
+and the DHCP record looks like this in stork (Server hostname is missing):
+
+Next server
+10.15.40.5
+Server hostname
+-
+Boot file name
+http://puppet.thse.net:8000/httpboot/host-config/74-78-27-6e-2a-49/grub2/boot.efi
+
+we are using our own smart_proxy_dcdash gem to interface with dcdash, which in turn configures kea
+
+with the above dhcp settings ( boot file nmehttp://puppet.thse.net:8000/httpboot/host-config/74-78-27-6e-2a-49/grub2/boot.efi ), the test notebook boots into the grub boot prompt, so the boot.efi file is fetched but the config isn't.
+
+Using the correct paths:
+
+(ls -lA /srv/tftp/host-config/74-78-27-6e-2a-49/grub2/: boot.efi, boot-sb.efi, grub.cfg-01-74-78-27-6e-2a-49, grub.cfg-74:78:27:6e:2a:49, grubx64.efi, shimx64.efi, all symlinks into ../../../grub2/; readlink -f boot.efi: /srv/tftp/grub2/grubx64.efi)
+
+the configfile statement returned error: Fail to send a request! status 0x8000000000000002
+
+the IP version loads the menu
+
+yes, push it and release v0.1.1
+
+deployed and restarted the foreman-proxy. After a rebuild, the boot file name is http://10.15.40.5:8000/httpboot/host-config/74-78-27-6e-2a-49/grub2/boot.efi
+
+However, the boot fails again and in the foreman-proxy log, I can see
+
+(foreman-proxy log: GET /httpboot/host-config/74-78-27-6e-2a-49/grub2/boot.efi 200, then HEAD .../grub2/grub.cfg 404 and .../grub2/x86_64-efi/{command,fs,crypto,terminal}.lst 404)
+
+the symlink worked and grub reached the menu, just to fail later with more missing files:
+
+(foreman-proxy log: grub.cfg 200, the .lst files 404, then HEAD /httpboot/host-config/74-78-27-6e-2a-49/grub2/boot/debian-mirror-GeGJdiScbECY-linux 404)
+
+## 2026-12-18 — Sprint 30 (UEFI HTTP boot for the Foreman proxy plugins)
+
+How does the script realize that foreman created a new host I want to install?
+
+With the manual fix, the installation started and now gets an error that the preconfiguration file may be corrupt. That one points to the boot file url and tries to load boot.efi, which is obviously a binary and not the debian preconfig
+
+the option 67 test worked, implement it
+
+yes, go ahead with all releases

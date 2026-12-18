@@ -44,6 +44,7 @@ const form = ref({
   hostname: '',
   nextServer: '',
   bootFileName: '',
+  bootFileOption: '',
 })
 
 const subnetOptions = computed(() => {
@@ -101,6 +102,7 @@ function create() {
     hostname: '',
     nextServer: '',
     bootFileName: '',
+    bootFileOption: '',
   }
   projects.value = []
   open.value = true
@@ -118,6 +120,7 @@ function edit(r: DhcpReservation) {
     hostname: r.hostname ?? '',
     nextServer: r.nextServer ?? '',
     bootFileName: r.bootFileName ?? '',
+    bootFileOption: r.bootFileOption ?? '',
   }
   void loadProjects(r.ipAddresses[0])
   open.value = true
@@ -136,6 +139,8 @@ async function save() {
     // Boot fields of DHCPv4 (task 29.4): an empty field removes the value.
     nextServer: v6.value ? undefined : form.value.nextServer.trim(),
     bootFileName: v6.value ? undefined : form.value.bootFileName.trim(),
+    // Option 67 for UEFI HTTP boot (task 30.1).
+    bootFileOption: v6.value ? undefined : form.value.bootFileOption.trim(),
     version: editing.value?.version,
     projects: withProjects.value ? projects.value : undefined,
   }
@@ -222,6 +227,14 @@ defineExpose({ create, edit })
           data-boot-file
         />
       </div>
+      <BaseInput
+        v-if="!v6"
+        v-model="form.bootFileOption"
+        :label="t('dhcp.bootFileOption')"
+        :hint="t('dhcp.bootFileOptionHint')"
+        autocomplete="off"
+        data-boot-file-option
+      />
       <ProjectPicker v-if="withProjects" v-model="projects" />
       <p
         v-if="editing && (editing.clientClasses?.length || editing.options)"
