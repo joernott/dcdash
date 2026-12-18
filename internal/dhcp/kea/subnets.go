@@ -43,12 +43,16 @@ type PDPool struct {
 	DelegatedLen int    `json:"delegated-len"`
 }
 
-// Option is an option value (option-data).
+// Option is an option value (option-data). The flags are pointers so that a reservation
+// dcdash updates keeps them as Kea reported them (task 30.2).
 type Option struct {
-	Name  string `json:"name,omitempty"`
-	Code  int    `json:"code,omitempty"`
-	Space string `json:"space,omitempty"`
-	Data  string `json:"data,omitempty"`
+	Name       string `json:"name,omitempty"`
+	Code       int    `json:"code,omitempty"`
+	Space      string `json:"space,omitempty"`
+	Data       string `json:"data,omitempty"`
+	CSVFormat  *bool  `json:"csv-format,omitempty"`
+	AlwaysSend *bool  `json:"always-send,omitempty"`
+	NeverSend  *bool  `json:"never-send,omitempty"`
 }
 
 // Subnet is a subnet with its pools (subnet4-get or subnet6-get).
